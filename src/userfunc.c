@@ -592,7 +592,7 @@ parse_argument_types(
 			}
 		    }
 		    else
-			type = parse_type(&p, &fp->uf_type_list, fp, cctx, TRUE);
+			type = parse_type(&p, &fp->uf_type_list, cctx, TRUE);
 		}
 		if (type == NULL || !valid_declaration_type(type))
 		    return FAIL;
@@ -628,7 +628,7 @@ parse_argument_types(
 	    fp->uf_va_type = &t_list_any;
 	else
 	{
-	    fp->uf_va_type = parse_type(&p, &fp->uf_type_list, fp, cctx, TRUE);
+	    fp->uf_va_type = parse_type(&p, &fp->uf_type_list, cctx, TRUE);
 	    if (fp->uf_va_type != NULL && fp->uf_va_type->tt_type != VAR_LIST)
 	    {
 		semsg(_(e_variable_arguments_type_must_be_list_str),
@@ -652,7 +652,7 @@ parse_return_type(ufunc_T *fp, char_u *ret_type, cctx_T *cctx)
     {
 	char_u *p = ret_type;
 
-	fp->uf_ret_type = parse_type(&p, &fp->uf_type_list, fp, cctx, TRUE);
+	fp->uf_ret_type = parse_type(&p, &fp->uf_type_list, cctx, TRUE);
 	if (fp->uf_ret_type == NULL)
 	{
 	    fp->uf_ret_type = &t_void;
@@ -869,6 +869,24 @@ is_function_cmd(char_u **cmd)
 }
 
 /*
+ * Set the block scope IDs of function "fp" to a copy of the "depth" IDs in
+ * "ids".  Does nothing when "depth" is zero.  On a memory allocation failure
+ * no IDs are set.
+ */
+    void
+function_set_block_ids(ufunc_T *fp, int *ids, int depth)
+{
+    if (depth <= 0)
+	return;
+    fp->uf_block_ids = ALLOC_MULT(int, depth);
+    if (fp->uf_block_ids != NULL)
+    {
+	mch_memmove(fp->uf_block_ids, ids, sizeof(int) * depth);
+	fp->uf_block_depth = depth;
+    }
+}
+
+/*
  * Called when defining a function: The context may be needed for script
  * variables declared in a block that is visible now but not when the function
  * is compiled or called later.
@@ -882,13 +900,7 @@ function_using_block_scopes(ufunc_T *fp, cstack_T *cstack)
     int	    count = cstack->cs_idx + 1;
     int	    i;
 
-    fp->uf_block_ids = ALLOC_MULT(int, count);
-    if (fp->uf_block_ids != NULL)
-    {
-	mch_memmove(fp->uf_block_ids, cstack->cs_block_id,
-		sizeof(int) * count);
-	fp->uf_block_depth = count;
-    }
+    function_set_block_ids(fp, cstack->cs_block_id, count);
 
     // Set flag in each block to indicate a function was defined.  This
     // is used to keep the variable when leaving the block, see
@@ -1240,7 +1252,7 @@ get_function_body(
 		if (vim9_function && *p == '<')
 		{
 		    // skip generic function
-		    if (skip_generic_func_type_args(&p) == FAIL)
+		    if (skip_generic_type_args(&p) == FAIL)
 			goto theend;
 		}
 		if (*skipwhite(p) == '(')
@@ -1464,6 +1476,46 @@ theend:
 }
 
 /*
+ * A lambda "fp" in a class variable initializer of a concrete generic class
+ * can use the type variables of the class when it is compiled.  "cctx" is
+ * the compile context, when not NULL the lambda is compiled there.
+ * The class is not referenced, see lambda_clear_defclass().
+ */
+    static void
+lambda_set_generic_class(ufunc_T *fp, cctx_T *cctx)
+{
+    class_T *cl = get_type_resolve_ctx_class();
+
+    if (cctx == NULL && cl != NULL && cl->class_generic_base != NULL)
+    {
+	fp->uf_defclass = cl;
+	cl->class_flags |= CLASS_LAMBDA_DEFCLASS;
+    }
+}
+
+/*
+ * Class "cl" is going to be freed.  Clear the class in the lambdas defined in
+ * it, a lambda can outlive the class (e.g. in a global variable) and may be
+ * compiled again (e.g. for profiling).
+ */
+    void
+lambda_clear_defclass(class_T *cl)
+{
+    hashitem_T	*hi;
+    long_u	todo = func_hashtab.ht_used;
+
+    FOR_ALL_HASHTAB_ITEMS(&func_hashtab, hi, todo)
+	if (!HASHITEM_EMPTY(hi))
+	{
+	    ufunc_T *fp = HI2UF(hi);
+
+	    if ((fp->uf_flags & FC_LAMBDA) && fp->uf_defclass == cl)
+		fp->uf_defclass = NULL;
+	    --todo;
+	}
+}
+
+/*
  * Handle the body of a lambda.  *arg points to the "{", process statements
  * until the matching "}".
  * When not evaluating "newargs" is NULL.
@@ -1630,8 +1682,8 @@ lambda_function_body(
     lnum_save = SOURCING_LNUM;
     SOURCING_LNUM = sourcing_lnum_top;
 
-    // parse argument types, the type variables of the function being
-    // compiled may be used
+    // parse argument types, the type variables of the function or class
+    // being compiled may be used
     if (parse_argument_types(ufunc, argtypes, varargs, NULL, NULL, 0,
 					    evalarg->eval_cctx) == FAIL)
     {
@@ -1642,6 +1694,8 @@ lambda_function_body(
     // parse the return type, if any
     if (parse_return_type(ufunc, ret_type, evalarg->eval_cctx) == FAIL)
 	goto erret;
+
+    lambda_set_generic_class(ufunc, evalarg->eval_cctx);
 
     pt = ALLOC_CLEAR_ONE(partial_T);
     if (pt == NULL)
@@ -1884,13 +1938,15 @@ get_lambda_tv(
 	    if (ret_type != NULL)
 	    {
 		fp->uf_ret_type = parse_type(&ret_type, &fp->uf_type_list,
-					     NULL, cctx, TRUE);
+					     cctx, TRUE);
 		if (fp->uf_ret_type == NULL)
 		    goto errret;
 	    }
 	    else
 		fp->uf_ret_type = &t_unknown;
 	}
+
+	lambda_set_generic_class(fp, cctx);
 
 	fp->uf_lines = newlines;
 	if (current_funccal != NULL && eval_lavars)
@@ -3027,6 +3083,7 @@ call_user_func(
     funccall_T	*fc;
     int		save_did_emsg;
     funcerror_T retval = FCERR_NONE;
+    type_resolve_ctx_T	save_trctx;
     int		default_arg_err = FALSE;
     dictitem_T	*v;
     int		fixvar_idx = 0;	// index in fc_fixvar[]
@@ -3061,6 +3118,12 @@ call_user_func(
     if (fc == NULL)
 	return FCERR_OTHER;
     fc->fc_level = ex_nesting_level;
+
+    // The type variables of a function or class being defined or created are
+    // not visible in the called function.
+    save_type_resolve_ctx(&save_trctx);
+    clear_type_resolve_ctx();
+
     // Check if this function has a breakpoint.
     fc->fc_breakpoint = dbg_find_breakpoint(FALSE, fp->uf_name, (linenr_T)0);
     fc->fc_dbg_tick = debug_tick;
@@ -3096,6 +3159,7 @@ call_user_func(
 #endif
 	remove_funccal();
 	sticky_cmdmod_flags = save_sticky_cmdmod_flags;
+	restore_type_resolve_ctx(&save_trctx);
 	return retval;
     }
 
@@ -3450,6 +3514,7 @@ call_user_func(
     for (i = 0; i < tv_to_free_len; ++i)
 	clear_tv(tv_to_free[i]);
     cleanup_function_call(fc);
+    restore_type_resolve_ctx(&save_trctx);
 
     return retval;
 }
@@ -3781,7 +3846,7 @@ func_call(
 
 	    if (p != NULL)
 	    {
-		if (skip_generic_func_type_args(&p) == FAIL)
+		if (skip_generic_type_args(&p) == FAIL)
 		    goto done;
 		namelen = p - name + 1;
 	    }
@@ -3950,7 +4015,10 @@ may_check_argument_types(
 	int	    base_included,
 	char_u	    *name)
 {
-    if (funcexe->fe_check_type != NULL && funcexe->fe_evaluate)
+    // A generic function without type arguments gives an error when called,
+    // its argument types may use type variables.
+    if (funcexe->fe_check_type != NULL && funcexe->fe_evaluate
+				&& !type_has_generic(funcexe->fe_check_type))
     {
 	// Check that the argument types are OK for the types of the funcref.
 	if (check_argument_types(funcexe->fe_check_type,
@@ -3996,13 +4064,13 @@ call_func(
     partial_T	*partial = funcexe->fe_partial;
     type_T	check_type;
     type_T	*check_type_args[MAX_FUNC_ARGS];
-    gfargs_tab_T gfatab;
+    generic_args_tab_T gatab;
 
     // Initialize rettv so that it is safe for caller to invoke clear_tv(rettv)
     // even when call_func() returns FAIL.
     rettv->v_type = VAR_UNKNOWN;
 
-    generic_func_args_table_init(&gfatab);
+    generic_args_table_init(&gatab);
 
     if (partial != NULL)
 	fp = partial->pt_func;
@@ -4018,7 +4086,7 @@ call_func(
 	    if (p != NULL)
 	    {
 		len = p - funcname;
-		if (parse_generic_func_type_args(funcname, len, p, &gfatab,
+		if (parse_generic_type_args(funcname, len, p, &gatab,
 						funcexe->fe_cctx) == NULL)
 		    goto theend;
 	    }
@@ -4141,18 +4209,24 @@ call_func(
 	    if (partial == NULL && fp != NULL && IS_GENERIC_FUNC(fp))
 	    {
 		// generic function call
-		fp = generic_func_get(fp, &gfatab);
+		fp = generic_func_get(fp, &gatab);
 		if (fp == NULL)
 		{
 		    error = FCERR_FAILED;
 		    goto theend;
 		}
 	    }
-	    else if (generic_func_args_table_size(&gfatab) > 0)
+	    else if (generic_args_table_size(&gatab) > 0)
 	    {
-		emsg_funcname(fp != NULL ? e_not_a_generic_function_str
-				: e_unknown_generic_function_str, rfname);
-		error = FCERR_FAILED;
+		if (fp == NULL && funcexe->fe_found_var)
+		    // a variable, e.g. a class with type arguments: "E1085"
+		    error = FCERR_UNKNOWN;
+		else
+		{
+		    emsg_funcname(fp != NULL ? e_not_a_generic_function_str
+				    : e_unknown_generic_function_str, rfname);
+		    error = FCERR_FAILED;
+		}
 		goto theend;
 	    }
 
@@ -4244,7 +4318,7 @@ theend:
 
     vim_free(tofree);
     vim_free(name);
-    generic_func_args_table_clear(&gfatab);
+    generic_args_table_clear(&gatab);
 
     return ret;
 }
@@ -5078,6 +5152,7 @@ define_function(
 {
     int		j;
     int		saved_did_emsg = FALSE;
+    type_resolve_ctx_T	save_trctx;
     char_u	*name = name_arg;
     size_t	namelen = 0;
     int		is_global = FALSE;
@@ -5090,7 +5165,7 @@ define_function(
     garray_T	arg_objm;
     garray_T	default_args;
     garray_T	newlines;
-    gfargs_tab_T gfatab;
+    generic_args_tab_T gatab;
     int		varargs = FALSE;
     int		flags = 0;
     char_u	*ret_type = NULL;
@@ -5106,6 +5181,9 @@ define_function(
     linenr_T	sourcing_lnum_top;
     int		vim9script = in_vim9script();
     imported_T	*import = NULL;
+
+    // Restored when done, it is changed below.
+    save_type_resolve_ctx(&save_trctx);
 
     // ":function" without argument: list functions.
     if (ends_excmd2(eap->cmd, eap->arg))
@@ -5130,7 +5208,7 @@ define_function(
     ga_init(&argtypes);
     ga_init(&arg_objm);
     ga_init(&default_args);
-    generic_func_args_table_init(&gfatab);
+    generic_args_table_init(&gatab);
 
     /*
      * Get the function name.  There are these situations:
@@ -5240,7 +5318,7 @@ define_function(
     if (vim9script && eap->cmdidx == CMD_def && *p == '<')
     {
 	// generic function
-	p = parse_generic_func_type_params(name, p, &gfatab, cctx);
+	p = parse_generic_type_params(name, p, &gatab, cctx);
 	if (p == NULL)
 	    goto ret_free;
     }
@@ -5690,11 +5768,11 @@ define_function(
 
 	fp->uf_def_status = UF_TO_BE_COMPILED;
 
-	if (generic_func_args_table_size(&gfatab) > 0)
+	if (generic_args_table_size(&gatab) > 0)
 	{
 	    // initialize generic function state
 	    flags |= FC_GENERIC;
-	    generic_func_init(fp, &gfatab);
+	    generic_func_init(fp, &gatab);
 	}
 
 	// error messages are for the first function line
@@ -5702,6 +5780,11 @@ define_function(
 
 	// The function may use script variables from the context.
 	function_using_block_scopes(fp, cstack);
+
+	// Only a method can use the type variables of the class.
+	if (class_flags == 0)
+	    clear_type_resolve_ctx();
+	set_type_resolve_ctx_ufunc(fp);
 
 	if (parse_argument_types(fp, &argtypes, varargs, &arg_objm,
 				obj_members, obj_member_count, cctx) == FAIL)
@@ -5800,7 +5883,7 @@ errret_2:
 	VIM_CLEAR(fp->uf_va_name);
 	VIM_CLEAR(fp->uf_name_exp);
 	clear_func_type_list(&fp->uf_type_list, &fp->uf_func_type);
-	// the generic types were moved from "gfatab" to "fp"
+	// the generic types were moved from "gatab" to "fp"
 	if (IS_GENERIC_FUNC(fp))
 	    generic_func_clear_items(fp);
     }
@@ -5813,14 +5896,12 @@ errret_keep:
 ret_free:
     ga_clear_strings(&argtypes);
     ga_clear(&arg_objm);
-    // The generic types are still in use and should not be freed.  Instead
-    // clear the grow array.
-    ga_clear(&gfatab.gfat_param_types);
-    generic_func_args_table_clear(&gfatab);
+    generic_args_table_clear(&gatab);
     vim_free(fudi.fd_newkey);
     if (name != name_arg)
 	vim_free(name);
     vim_free(ret_type);
+    restore_type_resolve_ctx(&save_trctx);
     did_emsg |= saved_did_emsg;
 
     return fp;
@@ -5917,9 +5998,12 @@ find_func_by_name(char_u *name, compiletype_T *compile_type)
     {
 	// First try finding a method in a class, trans_function_name() will
 	// give an error if the function is not found.
+	int called_emsg_before = called_emsg;
 	ufunc = find_class_func(&arg);
 	if (ufunc != NULL)
 	    return ufunc;
+	if (called_emsg != called_emsg_before)
+	    return NULL;	// error for a generic class
 
 	fname = trans_function_name_ext(&arg, &is_global, FALSE,
 		      TFN_INT | TFN_QUIET | TFN_NO_AUTOLOAD | TFN_NO_DECL,
@@ -5933,7 +6017,7 @@ find_func_by_name(char_u *name, compiletype_T *compile_type)
 	{
 	    generic_func_name = name;
 	    bracket_start = arg;
-	    if (skip_generic_func_type_args(&arg) == FAIL)
+	    if (skip_generic_type_args(&arg) == FAIL)
 	    {
 		vim_free(fname);
 		return NULL;
@@ -6070,6 +6154,7 @@ ex_defcompile(exarg_T *eap)
 	    if (ufunc != NULL)
 		defcompile_function(ufunc, NULL);
 	}
+	clear_tv(&tv);
     }
     else
     {

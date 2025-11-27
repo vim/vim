@@ -3636,8 +3636,24 @@ EXTERN char e_type_nested_too_deep[]
 	INIT(= N_("E1439: Type nested too deep"));
 EXTERN char e_class_variable_str_used_before_initialized[]
 	INIT(= N_("E1440: Class variable \"%s\" used before it is initialized"));
+EXTERN char e_generic_class_missing_type_args_str[]
+	INIT(= N_("E1441: Type arguments missing for generic class '%s'"));
+EXTERN char e_not_a_generic_class_str[]
+	INIT(= N_("E1442: Not a generic class: %s"));
+EXTERN char e_too_many_types_for_generic_class_str[]
+	INIT(= N_("E1443: Too many types specified for generic class '%s'"));
+EXTERN char e_not_enough_types_for_generic_class_str[]
+	INIT(= N_("E1444: Not enough types specified for generic class '%s'"));
+EXTERN char e_generic_class_str_nested_too_deep[]
+	INIT(= N_("E1445: Generic class '%s' nested too deep"));
+EXTERN char e_enum_cannot_be_generic_str[]
+	INIT(= N_("E1446: Enum cannot be generic: %s"));
+EXTERN char e_generic_class_str_deleted_while_creating_class[]
+	INIT(= N_("E1447: Generic class '%s' was deleted while creating a class from it"));
+EXTERN char e_generic_class_str_not_completely_defined[]
+	INIT(= N_("E1448: Generic class '%s' is not completely defined"));
 #endif
-// E1441 - E1499 unused (reserved for Vim9 class support)
+// E1449 - E1499 unused (reserved for Vim9 class support)
 EXTERN char e_cannot_mix_positional_and_non_positional_str[]
 	INIT(= N_("E1500: Cannot mix positional and non-positional arguments: %s"));
 EXTERN char e_fmt_arg_nr_unused_str[]
@@ -3761,12 +3777,12 @@ EXTERN char e_cannot_open_a_popup_window_to_a_closing_buffer[]
 #ifdef FEAT_EVAL
 EXTERN char e_type_var_name_must_start_with_uppercase_letter_str[]
 	INIT(= N_("E1552: Type variable name must start with an uppercase letter: %s"));
-EXTERN char e_missing_comma_in_generic_function_str[]
-	INIT(= N_("E1553: Missing comma after type in generic function: %s"));
-EXTERN char e_missing_closing_angle_bracket_in_generic_function_str[]
-	INIT(= N_("E1554: Missing '>' in generic function: %s"));
-EXTERN char e_empty_type_list_for_generic_function_str[]
-	INIT(= N_("E1555: Empty type list specified for generic function '%s'"));
+EXTERN char e_missing_comma_in_generic_str[]
+	INIT(= N_("E1553: Missing comma after type in generic: %s"));
+EXTERN char e_missing_closing_angle_bracket_in_generic_str[]
+	INIT(= N_("E1554: Missing '>' in generic: %s"));
+EXTERN char e_empty_type_list_for_generic_str[]
+	INIT(= N_("E1555: Empty type list specified for generic '%s'"));
 EXTERN char e_too_many_types_for_generic_function_str[]
 	INIT(= N_("E1556: Too many types specified for generic function '%s'"));
 EXTERN char e_not_enough_types_for_generic_function_str[]

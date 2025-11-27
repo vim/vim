@@ -1301,7 +1301,7 @@ def Test_typealias_trailing_type_text()
     endclass
     type A = C<number>
   END
-  v9.CheckSourceFailure(lines, 'E488: Trailing characters: <number>', 4)
+  v9.CheckSourceFailure(lines, 'E1442: Not a generic class: C', 4)
 
   # Type arguments after a type alias name
   lines =<< trim END
