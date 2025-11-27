@@ -537,6 +537,25 @@ def Test_type_nested_too_deep()
   v9.CheckSourceFailure(lines, 'E1439: Type nested too deep', 9)
 enddef
 
+" White space before the ">" of a list or dict type is skipped
+def Test_type_with_white_before_closing_angle()
+  var lines =<< trim END
+      var x: list<number > = [1]
+      var y: dict<list<number> > = {a: [2]}
+      assert_equal([[1], {a: [2]}], [x, y])
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+
+  lines =<< trim END
+      vim9script
+      def Fn(a: dict<list<number> >): list<number >
+        return a.k
+      enddef
+      assert_equal([3], Fn({k: [3]}))
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
 def Test_keep_type_after_assigning_null()
   var lines =<< trim END
       var b: blob
