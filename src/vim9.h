@@ -857,6 +857,9 @@ typedef struct {
  */
 struct cctx_S {
     ufunc_T	*ctx_ufunc;	    // current function
+    class_T	*ctx_generic_class; // class for the type variables, when
+				    // NULL the class defining "ctx_ufunc"
+				    // is used
     int		ctx_lnum;	    // line number in current function
     char_u	*ctx_line_start;    // start of current line or NULL
     garray_T	ctx_instr;	    // generated instructions

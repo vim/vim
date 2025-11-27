@@ -3832,7 +3832,7 @@ find_ex_command(
 			++cmdp;
 
 		// generic function type args
-		if (cmdp != p && skip_generic_func_type_args(&p) == FAIL)
+		if (cmdp != p && skip_generic_type_args(&p) == FAIL)
 		{
 		    eap->cmdidx = CMD_SIZE;
 		    return p;

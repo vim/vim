@@ -1578,7 +1578,6 @@ def Test_implements_with_parent_interface()
   v9.CheckSourceSuccess(lines)
 enddef
 
-" Test interface garbage collection {{{1
 func Test_interface_garbagecollect()
   let lines =<< trim END
     vim9script
