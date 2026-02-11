@@ -2719,7 +2719,10 @@ set_context_by_cmdname(
 	case CMD_echoconsole:
 	case CMD_echowindow:
 	case CMD_call:
+	case CMD_defer:
+	case CMD_eval:
 	case CMD_return:
+	case CMD_throw:
 	case CMD_cexpr:
 	case CMD_caddexpr:
 	case CMD_cgetexpr:
