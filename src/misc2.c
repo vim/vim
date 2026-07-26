@@ -3385,20 +3385,27 @@ base64_encode(const char_u *data, size_t len)
     return encoded;
 }
 
+    char_u *
+base64_encode_bytes(const char_u *data, size_t len)
+{
+    return base64_encode(data, len);
+}
+
 /*
  * Decode base64 text "data[len]" (len must be a multiple of 4) into growarray
  * "out" (appended byte-by-byte, e.g. a blob's bv_ga). Returns OK on success and
  * FAIL on failure.
  */
     int
-base64_decode(const char_u *data, size_t len, garray_T *out)
+base64_decode_bytes(const char_u *data, size_t len, garray_T *out, int message)
 {
     if (len == 0)
 	return OK;
 
     if (len % 4 != 0)
     {
-	semsg(_(e_invalid_argument_str), data);
+	if (message)
+	    semsg(_(e_invalid_argument_str), data);
 	return FAIL;
     }
 
@@ -3421,7 +3428,8 @@ base64_decode(const char_u *data, size_t len, garray_T *out)
 	if (sextet_a == 0xFF || sextet_b == 0xFF || sextet_c == 0xFF
 							|| sextet_d == 0xFF)
 	{
-	    semsg(_(e_invalid_argument_str), data);
+	    if (message)
+		semsg(_(e_invalid_argument_str), data);
 	    ga_clear(out);
 	    return FAIL;
 	}
@@ -3450,11 +3458,18 @@ base64_decode(const char_u *data, size_t len, garray_T *out)
 	    if ((data[len - 2] == '=' && ((sextet_b & 0xF) != 0))
 		|| ((data[len - 1] == '=') && ((sextet_c & 0x3) != 0)))
 	    {
-		semsg(_(e_invalid_argument_str), data);
+		if (message)
+		    semsg(_(e_invalid_argument_str), data);
 		ga_clear(out);
 		return FAIL;
 	    }
 	}
     }
     return OK;
+}
+
+    int
+base64_decode(const char_u *data, size_t len, garray_T *out)
+{
+    return base64_decode_bytes(data, len, out, TRUE);
 }
