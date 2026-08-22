@@ -2185,7 +2185,6 @@ gui_mch_dialog(int	type,	    // type of dialog
     int		response;
 # ifdef HAVE_GTK3_OVERLAY_DIALOG
     {
-	GtkWidget	*box;
 	OverlayDialog overlay_dialog;
 
 	if (gui.dialog_active)
