@@ -2668,16 +2668,25 @@ gui_gtk_update_find_replace_overlap(void)
 	return;
 
     row = scol = ccol = ecol = 0;
+    bool overlap = false;
+
     if (sfr->searched)
+    {
+	int row = 0, scol = 0, ccol = 0, ecol = 0;
+
 	textpos2screenpos(sfr->match_win, &sfr->match_pos,
 		&row, &scol, &ccol, &ecol);
-    cursor_x = FILL_X(ccol - 1);
-    cursor_y = FILL_Y(row - 1);
-    overlap = row > 0 && ccol > 0
-	    && cursor_x < sfr->allocation.x + sfr->allocation.width
-	    && cursor_x + gui.char_width > sfr->allocation.x
-	    && cursor_y < sfr->allocation.y + sfr->allocation.height
-	    && cursor_y + gui.char_height > sfr->allocation.y;
+	if (row > 0 && ccol > 0)
+	{
+	    int cx = FILL_X(ccol - 1);
+	    int cy = FILL_Y(row - 1);
+	    GtkAllocation *a = &sfr->allocation;
+
+	    overlap = cx < a->x + a->width && cx + gui.char_width > a->x
+		   && cy < a->y + a->height && cy + gui.char_height > a->y;
+	}
+    }
+
     context = gtk_widget_get_style_context(sfr->dialog);
     if (overlap)
 	gtk_style_context_add_class(context, "match-overlap");
