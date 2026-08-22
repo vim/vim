@@ -1556,19 +1556,23 @@ overlay_textentry_key_press_cb(
 {
     OverlayDialog *dlg = (OverlayDialog *)data;
 
+    // Keep an explicit tab cycle; GTK's natural focus order does not match it.
+
     switch (event->keyval)
     {
 	case GDK_KEY_Escape:
 	    return overlay_dialog_cancel(dlg);
 
-	case GDK_KEY_Tab:
 	case GDK_KEY_ISO_Left_Tab:
-	case GDK_KEY_KP_Tab:
-	{
-	    GtkDirectionType dir = (event->state & GDK_SHIFT_MASK)
-		? GTK_DIR_TAB_BACKWARD : GTK_DIR_TAB_FORWARD;
-	    return gtk_widget_child_focus(dlg->root, dir);
-	}
+	case GDK_KEY_3270_BackTab:
+	    overlay_dialog_focus_button(dlg, dlg->buttons->len - 1);
+	    return true;
+
+	case GDK_KEY_Tab:
+	    overlay_dialog_focus_button(dlg,
+		    (event->state & GDK_SHIFT_MASK) != 0
+		    ? dlg->buttons->len - 1 : 0);
+	    return true;
 
 	default:
 	    return false;
@@ -2547,39 +2551,40 @@ find_replace_overlay_key_press_cb(
 	return true;
     }
 
-    if (event->keyval == GDK_KEY_Tab
-	    || event->keyval == GDK_KEY_ISO_Left_Tab
-	    || event->keyval == GDK_KEY_KP_Tab)
+    if (event->keyval != GDK_KEY_Tab
+	    && event->keyval != GDK_KEY_ISO_Left_Tab
+	    && event->keyval != GDK_KEY_KP_Tab)
+	return false;
+
+    bool forward = event->keyval != GDK_KEY_ISO_Left_Tab
+	&& !(event->state & GDK_SHIFT_MASK);
+
+    order[count++] = frdp->what;
+    if (frdp->with != NULL)
+	order[count++] = frdp->with;
+    order[count++] = frdp->wword;
+    order[count++] = frdp->mcase;
+    order[count++] = gtk_toggle_button_get_active(
+	    GTK_TOGGLE_BUTTON(frdp->down)) ? frdp->down : frdp->up;
+    order[count++] = frdp->find;
+    if (frdp->replace != NULL)
+	order[count++] = frdp->replace;
+    if (frdp->all != NULL)
+	order[count++] = frdp->all;
+    order[count++] = frdp->close;
+
+    for (i = 0; i < count; ++i)
     {
-	bool forward = !(event->state & GDK_SHIFT_MASK);
-
-	order[count++] = frdp->what;
-	if (frdp->with != NULL)
-	    order[count++] = frdp->with;
-	order[count++] = frdp->wword;
-	order[count++] = frdp->mcase;
-	order[count++] = gtk_toggle_button_get_active(
-		GTK_TOGGLE_BUTTON(frdp->down)) ? frdp->down : frdp->up;
-	order[count++] = frdp->find;
-	if (frdp->replace != NULL)
-	    order[count++] = frdp->replace;
-	if (frdp->all != NULL)
-	    order[count++] = frdp->all;
-	order[count++] = frdp->close;
-
-	for (i = 0; i < count; ++i)
+	if (gtk_widget_has_focus(order[i]))
 	{
-	    if (gtk_widget_has_focus(order[i]))
-	    {
-		int step = forward ? 1 : count - 1;
-		int next = (i + step) % count;
+	    int step = forward ? 1 : count - 1;
+	    int next = (i + step) % count;
 
-		while (!gtk_widget_get_sensitive(order[next]))
-		    next = (next + step) % count;
+	    while (!gtk_widget_get_sensitive(order[next]))
+		next = (next + step) % count;
 
-		gtk_widget_grab_focus(order[next]);
-		return true;
-	    }
+	    gtk_widget_grab_focus(order[next]);
+	    return true;
 	}
     }
 
@@ -2592,11 +2597,9 @@ find_replace_overlay_visibility_cb(
 	GParamSpec *pspec UNUSED,
 	gpointer data)
 {
-    bool was_visible = active_find_replace != NULL;
-
     gui.dialog_textentry_active = gtk_widget_get_visible(widget);
     active_find_replace = gui.dialog_textentry_active ? data : NULL;
-    if (!was_visible && active_find_replace != NULL)
+    if (active_find_replace != NULL)
 	active_find_replace->searched = false;
     gui_gtk_update_find_replace_overlap();
 }
@@ -2656,34 +2659,30 @@ gui_gtk_update_find_replace_overlap(void)
 {
     SharedFindReplace *sfr = active_find_replace;
     GtkStyleContext *context;
-    bool overlap;
-    int cursor_x;
-    int cursor_y;
+    bool overlap = false;
     int row;
     int scol;
     int ccol;
     int ecol;
+    int x;
+    int y;
 
     if (sfr == NULL)
 	return;
 
-    row = scol = ccol = ecol = 0;
-    bool overlap = false;
-
     if (sfr->searched)
     {
-	int row = 0, scol = 0, ccol = 0, ecol = 0;
-
 	textpos2screenpos(sfr->match_win, &sfr->match_pos,
 		&row, &scol, &ccol, &ecol);
 	if (row > 0 && ccol > 0)
 	{
-	    int cx = FILL_X(ccol - 1);
-	    int cy = FILL_Y(row - 1);
-	    GtkAllocation *a = &sfr->allocation;
-
-	    overlap = cx < a->x + a->width && cx + gui.char_width > a->x
-		   && cy < a->y + a->height && cy + gui.char_height > a->y;
+	    x = FILL_X(ccol - 1);
+	    y = FILL_Y(row - 1);
+	    overlap =
+		x < sfr->allocation.x + sfr->allocation.width
+		&& x + gui.char_width > sfr->allocation.x
+		&& y < sfr->allocation.y + sfr->allocation.height
+		&& y + gui.char_height > sfr->allocation.y;
 	}
     }
 
@@ -2693,7 +2692,6 @@ gui_gtk_update_find_replace_overlap(void)
     else
 	gtk_style_context_remove_class(context, "match-overlap");
 }
-
 #endif
 
     static GtkWidget *
