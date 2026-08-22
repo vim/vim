@@ -1476,7 +1476,7 @@ overlay_dialog_flash_timeout_cb(gpointer data)
 }
 
     static void
-gui_gtk_flash_dialog(int msec)
+overlay_dialog_flash(int msec)
 {
     if (active_overlay_dialog == NULL)
 	return;
@@ -1506,7 +1506,7 @@ overlay_dialog_button_press_cb(
 		|| gtk_widget_is_ancestor(target, dlg->frame)))
 	return false;
 
-    gui_gtk_flash_dialog(100);
+    overlay_dialog_flash(100);
     return true;
 }
 
