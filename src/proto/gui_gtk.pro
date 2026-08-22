@@ -15,7 +15,7 @@ void gui_mch_create_scrollbar(scrollbar_T *sb, int orient);
 void gui_mch_destroy_scrollbar(scrollbar_T *sb);
 char_u *gui_mch_browse(int saving, char_u *title, char_u *dflt, char_u *ext, char_u *initdir, char_u *filter);
 char_u *gui_mch_browsedir(char_u *title, char_u *initdir);
-void gui_gtk_get_overlay_dialog_min_size(int *min_width, int *min_height);
+void gui_gtk_adjust_overlay_dialog_min_size(int *min_width, int *min_height);
 int gui_mch_dialog(int type, char_u *title, char_u *message, char_u *buttons, int def_but, char_u *textfield, int ex_cmd);
 void gui_mch_show_popupmenu(vimmenu_T *menu);
 void gui_make_popup(char_u *path_name, int mouse_pos);

@@ -1427,7 +1427,7 @@ typedef struct
     GtkWidget *textentry;
 } OverlayDialog;
 
-static GtkWidget *overlay_dialog_flash_widget = NULL;
+static GtkWidget *active_overlay_dialog = NULL;
 static guint overlay_flash_timer = 0;
 
 static void overlay_dialog_focus_button(OverlayDialog *dlg, int idx);
@@ -1444,19 +1444,24 @@ overlay_dialog_get_child_position_cb(
 }
 
     void
-gui_gtk_get_overlay_dialog_min_size(int *min_width, int *min_height)
+gui_gtk_adjust_overlay_dialog_min_size(int *min_width, int *min_height)
 {
-    if (overlay_dialog_flash_widget != NULL)
-    {
-	GtkRequisition minimum;
+    GtkRequisition minimum;
+    int width;
+    int height;
 
-	gtk_widget_get_preferred_size(overlay_dialog_flash_widget,
-		&minimum, NULL);
-	*min_width = minimum.width;
-	*min_height = minimum.height;
-	*min_width += gui_get_base_width();
-	*min_height += gui_get_base_height() + 2 * gui.char_height;
-    }
+    if (active_overlay_dialog == NULL)
+	return;
+
+    gtk_widget_get_preferred_size(active_overlay_dialog, &minimum, NULL);
+
+    width = minimum.width + gui_get_base_width();
+    height = minimum.height + gui_get_base_height() + 2 * gui.char_height;
+
+    if (*min_width < width)
+	*min_width = width;
+    if (*min_height < height)
+	*min_height = height;
 }
 
     static gboolean
@@ -1473,18 +1478,18 @@ overlay_dialog_flash_timeout_cb(gpointer data)
     static void
 gui_gtk_flash_dialog(int msec)
 {
-    if (overlay_dialog_flash_widget == NULL)
+    if (active_overlay_dialog == NULL)
 	return;
 
     if (overlay_flash_timer != 0)
 	g_source_remove(overlay_flash_timer);
 
     gtk_style_context_add_class(
-	    gtk_widget_get_style_context(overlay_dialog_flash_widget), "flash");
+	    gtk_widget_get_style_context(active_overlay_dialog), "flash");
     overlay_flash_timer = g_timeout_add(
 	    msec > 0 ? (guint)msec : 1,
 	    overlay_dialog_flash_timeout_cb,
-	    overlay_dialog_flash_widget);
+	    active_overlay_dialog);
 }
 
     static gboolean
@@ -1825,7 +1830,7 @@ overlay_dialog_run(OverlayDialog *dlg)
     gtk_widget_show_all(dlg->root);
     gtk_grab_add(dlg->root);
     gui.dialog_active = true;
-    overlay_dialog_flash_widget = dlg->frame;
+    active_overlay_dialog = dlg->frame;
     g_signal_connect(gui.dialog_overlay, "get-child-position",
 	    G_CALLBACK(overlay_dialog_get_child_position_cb), NULL);
 
@@ -1856,7 +1861,7 @@ overlay_dialog_run(OverlayDialog *dlg)
     dlg->loop = NULL;
 
     gui.dialog_active = false;
-    overlay_dialog_flash_widget = NULL;
+    active_overlay_dialog = NULL;
     g_signal_handlers_disconnect_by_func(gui.dialog_overlay,
 	    G_CALLBACK(overlay_dialog_get_child_position_cb), NULL);
 
