@@ -1505,19 +1505,6 @@ overlay_dialog_button_press_cb(
     return true;
 }
 
-    static void
-overlay_dialog_clear_selected_button(OverlayDialog *dlg)
-{
-    GtkWidget *button;
-
-    if (dlg->sel < 0 || dlg->sel >= (int)dlg->buttons->len)
-	return;
-
-    button = g_ptr_array_index(dlg->buttons, dlg->sel);
-    gtk_style_context_remove_class(gtk_widget_get_style_context(button),
-	    "selected");
-}
-
     static bool
 overlay_dialog_cancel(OverlayDialog *dlg)
 {
@@ -1548,14 +1535,10 @@ overlay_textentry_activate_cb(GtkWidget *widget UNUSED, gpointer data)
     static void
 overlay_dialog_focus_textentry(OverlayDialog *dlg)
 {
-    overlay_dialog_clear_selected_button(dlg);
-
     if (dlg->textentry == NULL)
 	return;
 
     dlg->sel = -1;
-    gtk_style_context_add_class(gtk_widget_get_style_context(dlg->textentry),
-	    "vim-overlay");
     gtk_widget_grab_focus(dlg->textentry);
     gtk_editable_select_region(GTK_EDITABLE(dlg->textentry), -1, -1);
 }
@@ -1687,7 +1670,6 @@ overlay_dialog_focus_button(OverlayDialog *dlg, int idx)
 		"selected");
     }
 
-    overlay_dialog_clear_selected_button(dlg);
     dlg->sel = idx;
     button = g_ptr_array_index(dlg->buttons, dlg->sel);
     gtk_widget_grab_focus(button);
