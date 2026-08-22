@@ -2524,7 +2524,7 @@ static SharedFindReplace repl_widgets = {0};
 static SharedFindReplace *active_find_replace = NULL;
 
     static void
-find_replace_direction_focus_cb(
+find_replace_overlay_direction_focus_cb(
 	GtkWidget	*widget,
 	GParamSpec	*pspec UNUSED,
 	GtkWidget	*frame)
@@ -2630,7 +2630,7 @@ find_replace_overlay_button_press_cb(
 }
 
     static gboolean
-find_replace_get_child_position_cb(
+find_replace_overlay_get_child_pos_cb(
 	GtkOverlay	*overlay UNUSED,
 	GtkWidget	*widget,
 	GtkAllocation	*allocation,
@@ -2855,7 +2855,7 @@ find_replace_dialog_create(char_u *arg, int do_replace)
 	    "vim-overlay");
     gtk_overlay_add_overlay(GTK_OVERLAY(gui.dialog_overlay), frdp->dialog);
     g_signal_connect(gui.dialog_overlay, "get-child-position",
-	    G_CALLBACK(find_replace_get_child_position_cb), frdp);
+	    G_CALLBACK(find_replace_overlay_get_child_pos_cb), frdp);
     g_signal_connect(frdp->dialog, "notify::visible",
 	    G_CALLBACK(find_replace_overlay_visibility_cb), frdp);
     g_signal_connect(gui.dialog_overlay, "button-press-event",
@@ -3090,9 +3090,9 @@ find_replace_dialog_create(char_u *arg, int do_replace)
     gtk_box_pack_start(GTK_BOX(vbox), frdp->down, TRUE, TRUE, 0);
 #ifdef HAVE_GTK3_OVERLAY_DIALOG
     g_signal_connect(frdp->up, "notify::has-focus",
-	    G_CALLBACK(find_replace_direction_focus_cb), tmp);
+	    G_CALLBACK(find_replace_overlay_direction_focus_cb), tmp);
     g_signal_connect(frdp->down, "notify::has-focus",
-	    G_CALLBACK(find_replace_direction_focus_cb), tmp);
+	    G_CALLBACK(find_replace_overlay_direction_focus_cb), tmp);
 #endif
 
     // vbox to hold the action buttons
