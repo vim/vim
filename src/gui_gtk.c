@@ -1561,16 +1561,14 @@ overlay_textentry_key_press_cb(
 	case GDK_KEY_Escape:
 	    return overlay_dialog_cancel(dlg);
 
-	case GDK_KEY_ISO_Left_Tab:
-	case GDK_KEY_3270_BackTab:
-	    overlay_dialog_focus_button(dlg, dlg->buttons->len - 1);
-	    return true;
-
 	case GDK_KEY_Tab:
-	    overlay_dialog_focus_button(dlg,
-		    (event->state & GDK_SHIFT_MASK) != 0
-			? dlg->buttons->len - 1 : 0);
-	    return true;
+	case GDK_KEY_ISO_Left_Tab:
+	case GDK_KEY_KP_Tab:
+	{
+	    GtkDirectionType dir = (event->state & GDK_SHIFT_MASK)
+		? GTK_DIR_TAB_BACKWARD : GTK_DIR_TAB_FORWARD;
+	    return gtk_widget_child_focus(dlg->root, dir);
+	}
 
 	default:
 	    return false;
@@ -1614,20 +1612,14 @@ overlay_key_press_cb(GtkWidget *widget UNUSED, GdkEventKey *event, gpointer data
 	    overlay_dialog_activate_current(dlg);
 	    return true;
 
-	case GDK_KEY_ISO_Left_Tab:
-	case GDK_KEY_3270_BackTab:
-	case GDK_KEY_Left:
-	    overlay_dialog_focus_relative(dlg, -1);
-	    return true;
-
 	case GDK_KEY_Tab:
-	    overlay_dialog_focus_relative(dlg,
-		    (event->state & GDK_SHIFT_MASK) != 0 ? -1 : 1);
-	    return true;
-
-	case GDK_KEY_Right:
-	    overlay_dialog_focus_relative(dlg, 1);
-	    return true;
+	case GDK_KEY_ISO_Left_Tab:
+	case GDK_KEY_KP_Tab:
+	{
+	    GtkDirectionType dir = (event->state & GDK_SHIFT_MASK)
+		? GTK_DIR_TAB_BACKWARD : GTK_DIR_TAB_FORWARD;
+	    return gtk_widget_child_focus(dlg->root, dir);
+	}
 
 	default:
 	    break;
@@ -2528,12 +2520,12 @@ find_replace_overlay_direction_focus_cb(
 	GParamSpec	*pspec UNUSED,
 	GtkWidget	*frame)
 {
+    GtkStyleContext *ctx = gtk_widget_get_style_context(frame);
+
     if (gtk_widget_has_focus(widget))
-	gtk_style_context_add_class(
-		gtk_widget_get_style_context(frame), "focused");
+	gtk_style_context_add_class(ctx, "focused");
     else
-	gtk_style_context_remove_class(
-		gtk_widget_get_style_context(frame), "focused");
+	gtk_style_context_remove_class(ctx, "focused");
 }
 
     static gboolean
