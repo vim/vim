@@ -1672,10 +1672,6 @@ overlay_dialog_focus_button(OverlayDialog *dlg, int idx)
 
     dlg->sel = idx;
     button = g_ptr_array_index(dlg->buttons, dlg->sel);
-    gtk_widget_grab_focus(button);
-    gtk_window_set_focus(GTK_WINDOW(gui.mainwin), button);
-    gtk_style_context_add_class(gtk_widget_get_style_context(button),
-	    "selected");
 }
 
     static GtkWidget *
