@@ -1674,8 +1674,8 @@ overlay_dialog_focus_button(OverlayDialog *dlg, int idx)
     button = g_ptr_array_index(dlg->buttons, dlg->sel);
 }
 
-    static GtkWidget *
-create_overlay_dialog(
+    static void
+overlay_dialog_create(
 	int type,
 	char_u *title,
 	char_u *message,
@@ -1768,7 +1768,6 @@ create_overlay_dialog(
     gtk_box_pack_start(GTK_BOX(vbox), dlg->actions, FALSE, FALSE, 0);
 
     dlg->root = eventbox;
-    return dlg->root;
 }
 
 static char **split_button_translation(const char *message);
@@ -2182,17 +2181,17 @@ gui_mch_dialog(int	type,	    // type of dialog
 # ifdef HAVE_GTK3_OVERLAY_DIALOG
     {
 	GtkWidget	*box;
-	static OverlayDialog overlay_dialog;
+	OverlayDialog overlay_dialog;
 
 	if (gui.dialog_active)
 	    return 0;
 
-	box = create_overlay_dialog(type, title, message, textfield,
+	overlay_dialog_create(type, title, message, textfield,
 		&overlay_dialog);
 
-	gtk_overlay_add_overlay(GTK_OVERLAY(gui.dialog_overlay), box);
+	gtk_overlay_add_overlay(GTK_OVERLAY(gui.dialog_overlay), overlay_dialog.root);
 	gtk_overlay_set_overlay_pass_through(
-		GTK_OVERLAY(gui.dialog_overlay), box, FALSE);
+		GTK_OVERLAY(gui.dialog_overlay), overlay_dialog.root, false);
 
 	overlay_dialog_add_buttons(&overlay_dialog, buttons, def_but);
 	response = overlay_dialog_run(&overlay_dialog);
