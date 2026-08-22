@@ -2555,13 +2555,9 @@ find_replace_overlay_key_press_cb(
 	gtk_widget_hide(frdp->dialog);
 	return true;
     }
-    if (event->keyval != GDK_KEY_Tab
-	    && event->keyval != GDK_KEY_ISO_Left_Tab
-	    && event->keyval != GDK_KEY_3270_BackTab)
-	return false;
+    GtkDirectionType dir = (event->state & GDK_SHIFT_MASK)
+	? GTK_DIR_TAB_BACKWARD : GTK_DIR_TAB_FORWARD;
 
-    forward = event->keyval == GDK_KEY_Tab
-			    && (event->state & GDK_SHIFT_MASK) == 0;
     order[count++] = frdp->what;
     if (frdp->with != NULL)
 	order[count++] = frdp->with;
