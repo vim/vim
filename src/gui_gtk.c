@@ -2545,7 +2545,6 @@ find_replace_overlay_key_press_cb(
     SharedFindReplace *frdp = (SharedFindReplace *)data;
     GtkWidget *order[10];
     int count = 0;
-    int forward;
     int i;
 
     if (active_find_replace != frdp)
@@ -2555,33 +2554,43 @@ find_replace_overlay_key_press_cb(
 	gtk_widget_hide(frdp->dialog);
 	return true;
     }
-    GtkDirectionType dir = (event->state & GDK_SHIFT_MASK)
-	? GTK_DIR_TAB_BACKWARD : GTK_DIR_TAB_FORWARD;
 
-    order[count++] = frdp->what;
-    if (frdp->with != NULL)
-	order[count++] = frdp->with;
-    order[count++] = frdp->wword;
-    order[count++] = frdp->mcase;
-    order[count++] = gtk_toggle_button_get_active(
+    if (event->keyval == GDK_KEY_Tab
+	    || event->keyval == GDK_KEY_ISO_Left_Tab
+	    || event->keyval == GDK_KEY_KP_Tab)
+    {
+	bool forward = !(event->state & GDK_SHIFT_MASK);
+
+	order[count++] = frdp->what;
+	if (frdp->with != NULL)
+	    order[count++] = frdp->with;
+	order[count++] = frdp->wword;
+	order[count++] = frdp->mcase;
+	order[count++] = gtk_toggle_button_get_active(
 		GTK_TOGGLE_BUTTON(frdp->down)) ? frdp->down : frdp->up;
-    order[count++] = frdp->find;
-    if (frdp->replace != NULL)
-	order[count++] = frdp->replace;
-    if (frdp->all != NULL)
-	order[count++] = frdp->all;
-    order[count++] = frdp->close;
+	order[count++] = frdp->find;
+	if (frdp->replace != NULL)
+	    order[count++] = frdp->replace;
+	if (frdp->all != NULL)
+	    order[count++] = frdp->all;
+	order[count++] = frdp->close;
 
-    for (i = 0; i < count; ++i)
-	if (gtk_widget_has_focus(order[i]))
+	for (i = 0; i < count; ++i)
 	{
-	    int next = (i + (forward ? 1 : count - 1)) % count;
+	    if (gtk_widget_has_focus(order[i]))
+	    {
+		int step = forward ? 1 : count - 1;
+		int next = (i + step) % count;
 
-	    while (!gtk_widget_get_sensitive(order[next]))
-		next = (next + (forward ? 1 : count - 1)) % count;
-	    gtk_widget_grab_focus(order[next]);
-	    return true;
+		while (!gtk_widget_get_sensitive(order[next]))
+		    next = (next + step) % count;
+
+		gtk_widget_grab_focus(order[next]);
+		return true;
+	    }
 	}
+    }
+
     return false;
 }
 
