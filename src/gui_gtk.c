@@ -2535,7 +2535,7 @@ find_replace_overlay_key_press_cb(
 	gpointer	data)
 {
     SharedFindReplace *frdp = (SharedFindReplace *)data;
-    GtkWidget *order[10];
+    GtkWidget *order[9];
     int count = 0;
     int i;
 
