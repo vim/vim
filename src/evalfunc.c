@@ -11750,6 +11750,7 @@ repeat_blob(typval_T *blob_tv, varnumber_T n, typval_T *rettv)
     int		slen;
     int		len;
     int		i;
+    char_u	*data;
     blob_T	*blob = blob_tv->vval.v_blob;
 
     if (rettv_blob_alloc(rettv) == FAIL
@@ -11777,9 +11778,16 @@ repeat_blob(typval_T *blob_tv, varnumber_T n, typval_T *rettv)
 	// No need to copy since all bytes are already zero
 	return;
 
-    for (i = 0; i < (int)n; ++i)
-	blob_set_range(rettv->vval.v_blob,
-		(long)i * slen, ((long)i + 1) * slen - 1, blob_tv);
+    // Double the copied prefix until the result is filled.
+    data = rettv->vval.v_blob->bv_ga.ga_data;
+    mch_memmove(data, blob->bv_ga.ga_data, (size_t)slen);
+    for (i = slen; i < len; )
+    {
+	int copy_len = MIN(i, len - i);
+
+	mch_memmove(data + i, data, (size_t)copy_len);
+	i += copy_len;
+    }
 }
 
 /*
