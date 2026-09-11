@@ -1752,7 +1752,6 @@ overlay_dialog_create(
 	default:	    icon_name = "dialog-information";	break;
     }
 
-    CLEAR_POINTER(dlg);
     dlg->buttons = g_ptr_array_new();
     dlg->response = -1;
     dlg->sel = -1;
@@ -2235,7 +2234,7 @@ gui_mch_dialog(int	type,	    // type of dialog
     int		response;
 # ifdef HAVE_GTK3_OVERLAY_DIALOG
     {
-	OverlayDialog overlay_dialog;
+	OverlayDialog overlay_dialog = {0};
 
 	if (overlay_dialog_state.modal != NULL)
 	    return 0;
@@ -2250,7 +2249,7 @@ gui_mch_dialog(int	type,	    // type of dialog
 	overlay_dialog_add_buttons(&overlay_dialog, buttons, def_but);
 	response = overlay_dialog_run(&overlay_dialog);
 
-	if (textfield != NULL && overlay_dialog.textentry != NULL && response > 0)
+	if (textfield != NULL && response > 0)
 	{
 	    const char *entry_text;
 	    char_u *text;
@@ -2261,8 +2260,7 @@ gui_mch_dialog(int	type,	    // type of dialog
 	    CONVERT_FROM_UTF8_FREE(text);
 	}
 
-	if (overlay_dialog.root != NULL)
-	    gtk_container_remove(GTK_CONTAINER(gui.dialog_overlay),
+	gtk_container_remove(GTK_CONTAINER(gui.dialog_overlay),
 		    overlay_dialog.root);
 
 	return response;
