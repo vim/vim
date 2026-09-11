@@ -1438,34 +1438,51 @@ typedef struct
     GtkWidget *textentry;
 } OverlayDialog;
 
-static GtkWidget *active_overlay_dialog = NULL;
 static OverlayDialogState overlay_dialog_state = {0};
 static guint overlay_flash_timer = 0;
 
 static void overlay_dialog_focus_button(OverlayDialog *dlg, int idx);
 
     static gboolean
-overlay_dialog_get_child_position_cb(
-	GtkOverlay	*overlay UNUSED,
-	GtkWidget	*widget UNUSED,
-	GtkAllocation	*allocation,
-	gpointer	data UNUSED)
+overlay_dialog_get_child_pos_cb(
+	GtkOverlay   *overlay UNUSED,
+	GtkWidget    *widget,
+	GdkRectangle *allocation,
+	gpointer      user_data)
 {
-    gtk_widget_get_allocation(gui.drawarea, allocation);
+    OverlayDialog *dlg = (OverlayDialog *)user_data;
+    GtkAllocation area;
+    GtkRequisition natural;
+
+    if (widget != dlg->root)
+	return FALSE;
+
+    gtk_widget_get_allocation(gui.drawarea, &area);
+    gtk_widget_get_preferred_size(widget, NULL, &natural);
+
+    allocation->width = natural.width < area.width
+	? natural.width : area.width;
+    allocation->height = natural.height < area.height
+	? natural.height : area.height;
+    allocation->x = area.x + (area.width - allocation->width) / 2;
+    allocation->y = area.y + (area.height - allocation->height) / 2;
     return true;
 }
 
+// Raise minimum window size to accomodate visible dialog
     void
 gui_gtk_adjust_overlay_dialog_min_size(int *min_width, int *min_height)
 {
     GtkRequisition minimum;
+    GtkWidget *widget;
     int width;
     int height;
 
-    if (active_overlay_dialog == NULL)
+    widget = overlay_dialog_state.modal;
+    if (widget == NULL)
 	return;
 
-    gtk_widget_get_preferred_size(active_overlay_dialog, &minimum, NULL);
+    gtk_widget_get_preferred_size(widget, &minimum, NULL);
 
     width = minimum.width + gui_get_base_width();
     height = minimum.height + gui_get_base_height() + 2 * gui.char_height;
@@ -1746,13 +1763,8 @@ overlay_dialog_create(
     dlg->frame = gtk_frame_new(NULL);
     gtk_style_context_add_class(gtk_widget_get_style_context(dlg->frame),
 	    "vim-overlay");
-    gtk_widget_set_halign(dlg->frame, GTK_ALIGN_CENTER);
-    gtk_widget_set_valign(dlg->frame, GTK_ALIGN_CENTER);
-
     eventbox = gtk_event_box_new();
     gtk_event_box_set_visible_window(GTK_EVENT_BOX(eventbox), false);
-    gtk_widget_set_halign(eventbox, GTK_ALIGN_FILL);
-    gtk_widget_set_valign(eventbox, GTK_ALIGN_FILL);
     gtk_container_add(GTK_CONTAINER(eventbox), dlg->frame);
     gtk_widget_add_events(eventbox, GDK_BUTTON_PRESS_MASK);
     g_signal_connect(eventbox, "button-press-event",
@@ -1862,6 +1874,7 @@ overlay_dialog_run(OverlayDialog *dlg)
     gulong mainwin_key_handler;
     gulong drawarea_key_handler;
     gulong box_key_handler;
+    gulong position_handler;
 
     // Overlay dialogs share Vim's window, which may still have a hidden cursor.
     gui_mch_mousehide(FALSE);
@@ -1869,10 +1882,11 @@ overlay_dialog_run(OverlayDialog *dlg)
     gtk_widget_show_all(dlg->root);
     gtk_grab_add(dlg->root);
     gui.dialog_active = true;
-    active_overlay_dialog = dlg->frame;
     overlay_dialog_state.modal = dlg->frame;
-    g_signal_connect(gui.dialog_overlay, "get-child-position",
-	    G_CALLBACK(overlay_dialog_get_child_position_cb), NULL);
+
+    position_handler = g_signal_connect(gui.dialog_overlay,
+	    "get-child-position",
+	    G_CALLBACK(overlay_dialog_get_child_pos_cb), dlg);
 
     if (dlg->textentry != NULL)
 	overlay_dialog_focus_textentry(dlg);
@@ -1901,10 +1915,7 @@ overlay_dialog_run(OverlayDialog *dlg)
     dlg->loop = NULL;
 
     gui.dialog_active = false;
-    active_overlay_dialog = NULL;
     overlay_dialog_state.modal = NULL;
-    g_signal_handlers_disconnect_by_func(gui.dialog_overlay,
-	    G_CALLBACK(overlay_dialog_get_child_position_cb), NULL);
 
     if (overlay_flash_timer != 0)
     {
@@ -1919,6 +1930,7 @@ overlay_dialog_run(OverlayDialog *dlg)
     g_signal_handler_disconnect(G_OBJECT(gui.drawarea),
 	    drawarea_key_handler);
     g_signal_handler_disconnect(G_OBJECT(gui.mainwin), mainwin_key_handler);
+    g_signal_handler_disconnect(G_OBJECT(gui.dialog_overlay), position_handler);
 
     gtk_grab_remove(dlg->root);
     g_ptr_array_free(dlg->buttons, false);
