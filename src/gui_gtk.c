@@ -1424,6 +1424,7 @@ typedef struct
     GPtrArray *buttons;
     int response;
     int sel;
+    int default_button_idx;
     GtkWidget *textentry;
 } OverlayDialog;
 
@@ -1523,12 +1524,14 @@ overlay_dialog_cancel(OverlayDialog *dlg)
     static void
 overlay_dialog_activate_current(OverlayDialog *dlg)
 {
-    if (dlg->buttons->len == 0)
+    int idx = dlg->sel;
+
+    if (idx < 0 || idx >= (int)dlg->buttons->len)
+	idx = dlg->default_button_idx;
+    if (idx < 0 || idx >= (int)dlg->buttons->len)
 	return;
-    if (dlg->sel < 0 || dlg->sel >= (int)dlg->buttons->len)
-	dlg->sel = 0;
-    gtk_button_clicked(GTK_BUTTON(g_ptr_array_index(dlg->buttons,
-		    dlg->sel)));
+
+    gtk_button_clicked(GTK_BUTTON(g_ptr_array_index(dlg->buttons, idx)));
 }
 
     static void
@@ -1569,26 +1572,16 @@ overlay_textentry_key_press_cb(
 	    return true;
 
 	case GDK_KEY_Tab:
-	    overlay_dialog_focus_button(dlg,
-		    (event->state & GDK_SHIFT_MASK) != 0
-		    ? dlg->buttons->len - 1 : 0);
+	case GDK_KEY_KP_Tab:
+	    if (event->state & GDK_SHIFT_MASK)
+		overlay_dialog_focus_button(dlg, dlg->buttons->len - 1);
+	    else
+		overlay_dialog_focus_button(dlg, 0);
 	    return true;
 
 	default:
 	    return false;
     }
-}
-
-    static void
-overlay_dialog_focus_relative(OverlayDialog *dlg, int offset)
-{
-    int idx = dlg->sel + offset;
-
-    if (dlg->textentry != NULL
-	    && (idx < 0 || idx >= (int)dlg->buttons->len))
-	overlay_dialog_focus_textentry(dlg);
-    else
-	overlay_dialog_focus_button(dlg, idx);
 }
 
     static gboolean
@@ -1619,11 +1612,39 @@ overlay_key_press_cb(GtkWidget *widget UNUSED, GdkEventKey *event, gpointer data
 	case GDK_KEY_Tab:
 	case GDK_KEY_ISO_Left_Tab:
 	case GDK_KEY_KP_Tab:
-	{
-	    GtkDirectionType dir = (event->state & GDK_SHIFT_MASK)
-		? GTK_DIR_TAB_BACKWARD : GTK_DIR_TAB_FORWARD;
-	    return gtk_widget_child_focus(dlg->root, dir);
-	}
+	case GDK_KEY_3270_BackTab:
+	    {
+		bool is_backward = (event->state & GDK_SHIFT_MASK) != 0
+		    || event->keyval == GDK_KEY_ISO_Left_Tab
+		    || event->keyval == GDK_KEY_3270_BackTab;
+
+		if (is_backward)
+		{
+		    if (dlg->sel <= 0)
+		    {
+			if (dlg->textentry != NULL)
+			    overlay_dialog_focus_textentry(dlg);
+			else
+			    overlay_dialog_focus_button(dlg,
+				    dlg->buttons->len - 1);
+		    }
+		    else
+			overlay_dialog_focus_button(dlg, dlg->sel - 1);
+		}
+		else
+		{
+		    if (dlg->sel >= (int)dlg->buttons->len - 1)
+		    {
+			if (dlg->textentry != NULL)
+			    overlay_dialog_focus_textentry(dlg);
+			else
+			    overlay_dialog_focus_button(dlg, 0);
+		    }
+		    else
+			overlay_dialog_focus_button(dlg, dlg->sel + 1);
+		}
+		return true;
+	    }
 
 	default:
 	    break;
@@ -1666,13 +1687,11 @@ overlay_dialog_focus_button(OverlayDialog *dlg, int idx)
     if (dlg->textentry != NULL)
     {
 	gtk_editable_select_region(GTK_EDITABLE(dlg->textentry), 0, 0);
-	gtk_style_context_remove_class(
-		gtk_widget_get_style_context(dlg->textentry),
-		"selected");
     }
 
     dlg->sel = idx;
     button = g_ptr_array_index(dlg->buttons, dlg->sel);
+    gtk_widget_grab_focus(button);
 }
 
     static void
@@ -1702,6 +1721,7 @@ overlay_dialog_create(
     dlg->buttons = g_ptr_array_new();
     dlg->response = -1;
     dlg->sel = -1;
+    dlg->default_button_idx = -1;
 
     dlg->frame = gtk_frame_new(NULL);
     gtk_style_context_add_class(gtk_widget_get_style_context(dlg->frame),
@@ -1752,7 +1772,6 @@ overlay_dialog_create(
     {
 	char_u *entry_text;
 	dlg->textentry = gtk_entry_new();
-	gtk_widget_set_can_focus(dlg->textentry, true);
 	g_signal_connect(dlg->textentry, "activate",
 		G_CALLBACK(overlay_textentry_activate_cb), dlg);
 	g_signal_connect(dlg->textentry, "key-press-event",
@@ -1791,13 +1810,11 @@ overlay_dialog_add_buttons(
     {
 	GtkWidget *button;
 	char_u *button_text;
+	bool is_default_button;
 
 	button_text = CONVERT_TO_UTF8((char_u *)button_array[i]);
 	button = gtk_button_new_with_mnemonic((const char *)button_text);
 	CONVERT_TO_UTF8_FREE(button_text);
-
-	gtk_widget_set_can_focus(button, true);
-	gtk_widget_set_can_default(button, true);
 
 	g_signal_connect(button, "key-press-event",
 		G_CALLBACK(overlay_key_press_cb), dlg);
@@ -1809,7 +1826,10 @@ overlay_dialog_add_buttons(
 	gtk_box_pack_start(GTK_BOX(dlg->actions), button, FALSE, FALSE, 0);
 	g_ptr_array_add(dlg->buttons, button);
 
-	if (dlg->sel < 0 || i + 1 == def_but)
+	is_default_button = (i + 1 == def_but);
+	if (is_default_button)
+	    dlg->default_button_idx = i;
+	if (dlg->sel < 0 || is_default_button)
 	    dlg->sel = i;
     }
     vim_free(button_array[0]);
