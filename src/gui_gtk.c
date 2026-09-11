@@ -2556,13 +2556,14 @@ typedef struct _SharedFindReplace
     GtkWidget *find;	// 'Find Next' action button
     GtkWidget *replace;	// 'Replace With' action button
     GtkWidget *all;	// 'Replace All' action button
-    GtkWidget *close;	// Close action button
-    bool searched;	// a search was performed while the overlay was visible
+#ifdef HAVE_GTK3_OVERLAY_DIALOG
+    GtkWidget *close;   // Close action button
+    bool searched;	// search performed while the overlay was visible
     win_T *match_win;	// window containing the current match
     pos_T match_pos;	// buffer position of the current match
     GtkAllocation allocation;
+#endif
 } SharedFindReplace;
-
 
 static SharedFindReplace find_widgets = {0};
 static SharedFindReplace repl_widgets = {0};
