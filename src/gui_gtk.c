@@ -1862,6 +1862,9 @@ overlay_dialog_run(OverlayDialog *dlg)
     gulong mainwin_key_handler;
     gulong drawarea_key_handler;
     gulong box_key_handler;
+
+    // Overlay dialogs share Vim's window, which may still have a hidden cursor.
+    gui_mch_mousehide(FALSE);
     gtk_window_set_mnemonics_visible(GTK_WINDOW(gui.mainwin), true);
     gtk_widget_show_all(dlg->root);
     gtk_grab_add(dlg->root);
