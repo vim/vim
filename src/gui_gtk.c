@@ -1929,7 +1929,7 @@ overlay_dialog_run(OverlayDialog *dlg)
     g_signal_handler_disconnect(G_OBJECT(gui.dialog_overlay), position_handler);
 
     gtk_grab_remove(dlg->root);
-    g_ptr_array_free(dlg->buttons, false);
+    g_ptr_array_free(dlg->buttons, true);
 
     return dlg->response;
 }
