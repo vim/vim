@@ -1429,7 +1429,7 @@ typedef struct
 {
     GtkWidget *root; // overlay encapsulating child and event box
     GtkWidget *frame;
-    GMainLoop *loop;
+    GMainLoop *loop; // modal-only
     GtkWidget *actions; // buttons container
     GPtrArray *buttons;
     int response;
@@ -1552,8 +1552,7 @@ overlay_dialog_button_press_cb(
 overlay_dialog_cancel(OverlayDialog *dlg)
 {
     dlg->response = 0;
-    if (dlg->loop != NULL)
-	g_main_loop_quit(dlg->loop);
+    g_main_loop_quit(dlg->loop);
 
     return true;
 }
@@ -1704,8 +1703,7 @@ overlay_response_cb(GtkWidget *widget UNUSED, gpointer data)
     dlg->response = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(widget),
 		"vim-response"));
 
-    if (dlg->loop != NULL)
-	g_main_loop_quit(dlg->loop);
+    g_main_loop_quit(dlg->loop);
 }
 
     static void
@@ -1912,7 +1910,6 @@ overlay_dialog_run(OverlayDialog *dlg)
     dlg->loop = g_main_loop_new(NULL, false);
     g_main_loop_run(dlg->loop);
     g_main_loop_unref(dlg->loop);
-    dlg->loop = NULL;
 
     gui.dialog_active = false;
     overlay_dialog_state.modal = NULL;
