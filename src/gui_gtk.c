@@ -1729,9 +1729,7 @@ overlay_dialog_focus_button(OverlayDialog *dlg, int idx)
 
     // Stale focus border in textentry if unhandled
     if (dlg->textentry != NULL)
-    {
 	gtk_editable_select_region(GTK_EDITABLE(dlg->textentry), 0, 0);
-    }
 
     dlg->sel = idx;
     button = g_ptr_array_index(dlg->buttons, dlg->sel);
