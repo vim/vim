@@ -1507,7 +1507,7 @@ overlay_dialog_flash_timeout_cb(gpointer data)
 }
 
 // Visual feedback; Flash border on press outside exclusive input modal dialog
-static void
+    static void
 overlay_dialog_flash_widget(GtkWidget *widget)
 {
     if (overlay_flash_timer != 0)
@@ -1518,7 +1518,7 @@ overlay_dialog_flash_widget(GtkWidget *widget)
 	overlay_dialog_flash_timeout_cb, widget);
 }
 
-static void
+    static void
 overlay_dialog_flash(void)
 {
     overlay_dialog_flash_widget(overlay_dialog_state.modal);
