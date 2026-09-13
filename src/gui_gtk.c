@@ -1422,7 +1422,7 @@ gui_mch_browsedir(
 typedef struct // Tracks independently active overlay dialog types
 {
     GtkWidget *modal; // Synchronous, nested GMainLoop
-    gpointer find_replace; // Vim's GTK loop.
+    gpointer find_replace; // Integrates with main GTK loop.
 } OverlayDialogState;
 
 typedef struct
@@ -1431,11 +1431,11 @@ typedef struct
     GtkWidget *frame;
     GMainLoop *loop; // modal-only
     GtkWidget *actions; // buttons container
-    GPtrArray *buttons;
-    int response;
-    int sel;
-    int default_button_idx;
-    GtkWidget *textentry;
+    GPtrArray *buttons; // buttons ordered by focus-shift on TAB/S-TAB
+    int response; // number selected by user
+    int sel; // selected index; -1 means none.
+    int default_button_idx; // default button selection; -1 means none.
+    GtkWidget *textentry; // optional textentry widget, present when text input
 } OverlayDialog;
 
 static OverlayDialogState overlay_dialog_state = {0};
@@ -1469,7 +1469,7 @@ overlay_dialog_get_child_pos_cb(
     return true;
 }
 
-// Raise minimum window size to accomodate visible dialog
+// Raise minimum window size to accomodate overlay dialog
     void
 gui_gtk_adjust_overlay_dialog_min_size(int *min_width, int *min_height)
 {
@@ -1522,7 +1522,8 @@ overlay_dialog_flash(void)
     overlay_dialog_flash_widget(overlay_dialog_state.modal);
 }
 
-static gboolean
+// Prevent gui.drawarea input and instead flash overlay dialog
+    static gboolean
 overlay_dialog_drawarea_key_press_cb(
 	GtkWidget *widget UNUSED, GdkEventKey *event UNUSED, gpointer data UNUSED)
 {
@@ -1530,6 +1531,7 @@ overlay_dialog_drawarea_key_press_cb(
 	return true;
 }
 
+// Handle mouse only inside overlay dialog
     static gboolean
 overlay_dialog_button_press_cb(
 	GtkWidget	*widget UNUSED,
@@ -1551,7 +1553,7 @@ overlay_dialog_button_press_cb(
     static bool
 overlay_dialog_cancel(OverlayDialog *dlg)
 {
-    dlg->response = 0;
+    dlg->response = 0; // default: 0 is cancelled dialog for vim
     g_main_loop_quit(dlg->loop);
 
     return true;
@@ -1576,6 +1578,7 @@ overlay_textentry_activate_cb(GtkWidget *widget UNUSED, gpointer data)
     overlay_dialog_activate_current((OverlayDialog *)data);
 }
 
+// Transfer focus from button back to textentry.
     static void
 overlay_dialog_focus_textentry(OverlayDialog *dlg)
 {
@@ -1595,13 +1598,13 @@ overlay_textentry_key_press_cb(
 {
     OverlayDialog *dlg = (OverlayDialog *)data;
 
-    // Keep an explicit tab cycle; GTK's natural focus order does not match it.
 
     switch (event->keyval)
     {
 	case GDK_KEY_Escape:
 	    return overlay_dialog_cancel(dlg);
 
+	// Explicit (shift)tab focus cycle; focus ordering is otherwise illogical.
 	case GDK_KEY_ISO_Left_Tab:
 	case GDK_KEY_3270_BackTab:
 	    overlay_dialog_focus_button(dlg, dlg->buttons->len - 1);
@@ -1620,6 +1623,9 @@ overlay_textentry_key_press_cb(
     }
 }
 
+/*
+   Handle modal keys; focus-switching is manually handled due illogical native ordering.
+*/
     static gboolean
 overlay_key_press_cb(GtkWidget *widget UNUSED, GdkEventKey *event, gpointer data)
 {
@@ -1654,6 +1660,7 @@ overlay_key_press_cb(GtkWidget *widget UNUSED, GdkEventKey *event, gpointer data
 		    || event->keyval == GDK_KEY_ISO_Left_Tab
 		    || event->keyval == GDK_KEY_3270_BackTab;
 
+		// Explicit (shift)tab focus cycle; focus ordering is otherwise illogical.
 		if (is_backward)
 		{
 		    if (dlg->sel <= 0)
@@ -1719,6 +1726,7 @@ overlay_dialog_focus_button(OverlayDialog *dlg, int idx)
     if (idx >= (int)dlg->buttons->len)
 	idx = 0;
 
+    // Stale focus border in textentry if unhandled
     if (dlg->textentry != NULL)
     {
 	gtk_editable_select_region(GTK_EDITABLE(dlg->textentry), 0, 0);
@@ -1873,8 +1881,8 @@ overlay_dialog_run(OverlayDialog *dlg)
     gulong box_key_handler;
     gulong position_handler;
 
-    // Overlay dialogs share Vim's window, which may still have a hidden cursor.
-    gui_mch_mousehide(FALSE);
+    // Editor may still have a hidden cursor.
+    gui_mch_mousehide(false);
     gtk_window_set_mnemonics_visible(GTK_WINDOW(gui.mainwin), true);
     gtk_widget_show_all(dlg->root);
     gtk_grab_add(dlg->root);
@@ -1913,6 +1921,7 @@ overlay_dialog_run(OverlayDialog *dlg)
     gui.dialog_active = false;
     overlay_dialog_state.modal = NULL;
 
+    // Cancel pending timeout before removing to prevent stale ptr
     if (overlay_flash_timer != 0)
     {
 	g_source_remove(overlay_flash_timer);
