@@ -1466,6 +1466,7 @@ overlay_dialog_get_child_pos_cb(
 	? natural.height : area.height;
     allocation->x = area.x + (area.width - allocation->width) / 2;
     allocation->y = area.y + (area.height - allocation->height) / 2;
+
     return true;
 }
 
@@ -1501,6 +1502,7 @@ overlay_dialog_flash_timeout_cb(gpointer data)
     gtk_style_context_remove_class(
 	    gtk_widget_get_style_context(frame), "flash");
     overlay_flash_timer = 0;
+
     return G_SOURCE_REMOVE;
 }
 
@@ -1547,6 +1549,7 @@ overlay_dialog_button_press_cb(
 	return false;
 
     overlay_dialog_flash();
+
     return true;
 }
 
@@ -1706,10 +1709,8 @@ overlay_key_press_cb(GtkWidget *widget UNUSED, GdkEventKey *event, gpointer data
 overlay_response_cb(GtkWidget *widget UNUSED, gpointer data)
 {
     OverlayDialog *dlg = (OverlayDialog *)data;
-
     dlg->response = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(widget),
 		"vim-response"));
-
     g_main_loop_quit(dlg->loop);
 }
 
@@ -1864,11 +1865,14 @@ overlay_dialog_add_buttons(
 	g_ptr_array_add(dlg->buttons, button);
 
 	is_default_button = (i + 1 == def_but);
+
 	if (is_default_button)
 	    dlg->default_button_idx = i;
+
 	if (dlg->sel < 0 || is_default_button)
 	    dlg->sel = i;
     }
+
     vim_free(button_array[0]);
     vim_free(button_array);
 }
