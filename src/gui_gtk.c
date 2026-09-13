@@ -1455,7 +1455,7 @@ overlay_dialog_get_child_pos_cb(
     GtkRequisition natural;
 
     if (widget != dlg->root)
-	return FALSE;
+	return false;
 
     gtk_widget_get_allocation(gui.drawarea, &area);
     gtk_widget_get_preferred_size(widget, NULL, &natural);
