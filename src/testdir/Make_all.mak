@@ -241,6 +241,7 @@ NEW_TESTS = \
 	test_number \
 	test_options \
 	test_options_all \
+	test_osc52 \
 	test_packadd \
 	test_partial \
 	test_paste \
@@ -528,6 +529,7 @@ NEW_TESTS_RES = \
 	test_number.res \
 	test_options.res \
 	test_options_all.res \
+	test_osc52.res \
 	test_packadd.res \
 	test_partial.res \
 	test_paste.res \
