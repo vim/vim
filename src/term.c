@@ -1672,9 +1672,14 @@ term_osc52_request(int regname)
 {
     int		idx = regname == '*' ? 0 : 1;
     unsigned	count;
-    long	elapsed = 0;
     long	timeout = 100L;
+    long	remaining;
     char	*msg;
+#ifdef ELAPSED_FUNC
+    elapsed_T	start_tv;
+#else
+    long	elapsed = 0;
+#endif
 
     if (!term_osc52_is_enabled() || !can_get_termresponse())
 	return;
@@ -1691,15 +1696,35 @@ term_osc52_request(int regname)
     if (p_ost < timeout)
 	timeout = p_ost;
 
-    while (!got_int && elapsed < timeout
-	    && count == osc52_response_count[idx])
+#ifdef ELAPSED_FUNC
+    ELAPSED_INIT(start_tv);
+#endif
+
+    while (!got_int && count == osc52_response_count[idx])
     {
-	(void)vpeekc_nomap();
-	if (count != osc52_response_count[idx])
+#ifdef ELAPSED_FUNC
+	remaining = timeout - ELAPSED_FUNC(start_tv);
+#else
+	remaining = timeout - elapsed;
+#endif
+	if (remaining <= 0)
 	    break;
 
-	ui_delay(10L, FALSE);
+	(void)vpeekc_nomap();
+	if (got_int || count != osc52_response_count[idx])
+	    break;
+
+#ifdef ELAPSED_FUNC
+	remaining = timeout - ELAPSED_FUNC(start_tv);
+	if (remaining <= 0)
+	    break;
+#endif
+
+	// ui_delay() may return early when input is available.
+	ui_delay(remaining < 10 ? remaining : 10, FALSE);
+#ifndef ELAPSED_FUNC
 	elapsed += 10;
+#endif
     }
 }
 
