@@ -1322,6 +1322,17 @@ clip_gen_set_selection(Clipboard_T *cbd)
 	    clip_xterm_set_selection(cbd);
 #  endif
 	}
+#ifdef FEAT_CLIPBOARD_OSC52
+	else if (clipmethod == CLIPMETHOD_OSC52)
+	{
+	    int	    regname = (cbd == &clip_plus) ? '+' : '*';
+
+	    // The terminal takes over the text; nothing to own or serve.
+	    osc52_send_yankreg(regname,
+		    get_y_register(regname == '+' ? PLUS_REGISTER
+						     : STAR_REGISTER));
+	}
+#endif
     }
 # else
     clip_mch_set_selection(cbd);
@@ -2091,6 +2102,17 @@ clip_get_selection(Clipboard_T *cbd)
     pos_T	old_op_start, old_op_end;
     oparg_T	oa;
     cmdarg_T	ca;
+
+#ifdef FEAT_CLIPBOARD_OSC52
+    // OSC52 replies import straight into the '*' or '+' register via
+    // the terminal-response hook; there is no selection object to convert
+    // afterwards.  Respect postponed updates like the other methods.
+    if (clipmethod == CLIPMETHOD_OSC52 && !is_clipboard_needs_update())
+    {
+	term_osc52_request(cbd == &clip_plus ? '+' : '*');
+	return;
+    }
+#endif
 
     if (cbd->owned)
     {
@@ -3029,6 +3051,16 @@ get_clipmethod(char_u *str)
 # endif
 	    }
 	}
+#if defined(FEAT_CLIPBOARD_OSC52) && defined(FEAT_CLIPBOARD)
+	// A compiled OSC52 backend is preferred over a same-named provider,
+	// but only with explicit runtime opt-in.  Without it the name falls
+	// through to provider lookup below, so the plugin keeps working and
+	// unknown names still fail.  Builds without the normal clipboard
+	// machinery (e.g. exclusive backends, wired up separately) do not
+	// offer the method at all.
+	else if (STRCMP(buf, "osc52") == 0 && term_osc52_is_enabled())
+	    method = CLIPMETHOD_OSC52;
+#endif
 	else
 	{
 # ifdef FEAT_CLIPBOARD_PROVIDER
@@ -3083,9 +3115,16 @@ clipmethod_to_str(clipmethod_T method)
 	    return (char_u *)"wayland";
 	case CLIPMETHOD_X11:
 	    return (char_u *)"x11";
+#ifdef FEAT_CLIPBOARD_OSC52
+	case CLIPMETHOD_OSC52:
+	    return (char_u *)"osc52";
+#endif
 	case CLIPMETHOD_PROVIDER:
-# ifdef FEAT_EVAL
+# ifdef FEAT_CLIPBOARD_PROVIDER
 	    return clip_provider;
+# else
+	    // No provider support in this build; fall through to "none".
+	    return (char_u *)"none";
 # endif
 	default:
 	    return (char_u *)"none";
@@ -3100,6 +3139,20 @@ clipmethod_to_str(clipmethod_T method)
 choose_clipmethod(void)
 {
     clipmethod_T method = get_clipmethod(p_cpm);
+
+#if defined(FEAT_CLIPBOARD_OSC52) && defined(FEAT_CLIPBOARD)
+    // With explicit runtime opt-in and no explicit user ordering, prefer
+    // OSC52 without rewriting 'clipmethod'.
+    if (method != CLIPMETHOD_OSC52
+	    && !option_was_set((char_u *)"clipmethod")
+	    && term_osc52_is_enabled())
+    {
+	clipmethod_T osc52 = get_clipmethod((char_u *)"osc52");
+
+	if (osc52 == CLIPMETHOD_OSC52)
+	    method = osc52;
+    }
+#endif
 
     if (method == CLIPMETHOD_FAIL)
 	return e_invalid_argument;

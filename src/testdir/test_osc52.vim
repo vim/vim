@@ -2,8 +2,8 @@
 
 CheckFeature osc52
 
-" Core OSC52 handling requires explicit opt-in.  Set before the first OSC
-" response is processed in this process: the enabled state is cached.
+" Core OSC52 handling requires explicit opt-in, read from the environment
+" on every use.
 let $VIMOSC52 = '1'
 
 func Test_osc52_plus_bel()
@@ -58,4 +58,24 @@ func Test_osc52_preserves_current_register()
   call feedkeys("\<Esc>]52;c;aGVsbG8=\x07", 'Lx!')
   call assert_equal('hello', getreg('+'))
   call assert_equal("keepme\n", @")
+endfunc
+
+func Test_osc52_clipmethod_selected()
+  if !exists('&clipmethod')
+    throw 'Skipped: clipmethod option not supported'
+  endif
+  " This file runs with VIMOSC52=1 (see top), so the compiled backend is
+  " usable wherever the normal clipboard machinery exists.
+  let save_cpm = &clipmethod
+  try
+    silent! set clipmethod=osc52
+    if v:clipmethod == 'osc52'
+      call assert_equal(1, has('clipboard_working'))
+    else
+      " Build without the normal clipboard machinery: cleanly unavailable.
+      call assert_equal('none', v:clipmethod)
+    endif
+  finally
+    let &clipmethod = save_cpm
+  endtry
 endfunc

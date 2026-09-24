@@ -2316,6 +2316,9 @@ typedef enum {
     CLIPMETHOD_NONE,
     CLIPMETHOD_WAYLAND,
     CLIPMETHOD_X11,
+#ifdef FEAT_CLIPBOARD_OSC52
+    CLIPMETHOD_OSC52,
+#endif
     CLIPMETHOD_PROVIDER
 } clipmethod_T;
 #endif

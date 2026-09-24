@@ -56,11 +56,14 @@ may_get_osc52_register(int regname)
 	    && term_osc52_is_enabled())
 	term_osc52_request('+');
 }
+#endif
 
 /*
- * Send "reg" to the terminal clipboard.
+ * Send "reg" to the terminal clipboard.  Shared by the Tiny register
+ * path and the NORMAL clipboard method.
  */
-    static void
+#ifdef FEAT_CLIPBOARD_OSC52
+    void
 osc52_send_yankreg(int regname, yankreg_T *reg)
 {
     char_u	*text;

@@ -1617,15 +1617,12 @@ static unsigned osc52_response_count[2] = {0, 0};
     bool
 term_osc52_is_enabled(void)
 {
-    static int enabled = -1;
+    // Read the environment on every call: startup selection runs before
+    // tests or sessions can set it, and the cost is noise next to a
+    // terminal round trip.
+    char_u *value = mch_getenv((char_u *)"VIMOSC52");
 
-    if (enabled < 0)
-    {
-	char_u *value = mch_getenv((char_u *)"VIMOSC52");
-
-	enabled = value != NULL && STRCMP(value, "1") == 0;
-    }
-    return enabled;
+    return value != NULL && STRCMP(value, "1") == 0;
 }
 
     static char
