@@ -2323,7 +2323,7 @@ typedef enum {
 } clipmethod_T;
 #endif
 
-#ifdef FEAT_CLIPBOARD
+#if defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52)
 
 // VIM_ATOM_NAME is the older Vim-specific selection type for X11.  Still
 // supported for when a mix of Vim versions is used. VIMENC_ATOM_NAME includes

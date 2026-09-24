@@ -36,7 +36,8 @@
 static int clip_provider_is_available(char_u *provider);
 #endif
 
-#if defined(FEAT_CLIPBOARD)
+#if defined(FEAT_CLIPBOARD) \
+	|| (defined(FEAT_CLIPBOARD_OSC52) && defined(HAVE_CLIPMETHOD))
 
 # if defined(FEAT_WAYLAND_CLIPBOARD)
 
@@ -184,30 +185,34 @@ clip_update_selection(Clipboard_T *clip)
     static int
 clip_gen_own_selection(Clipboard_T *cbd)
 {
-# if defined(FEAT_XCLIPBOARD) || defined(FEAT_WAYLAND_CLIPBOARD)
-#  ifdef FEAT_GUI
+#if defined(FEAT_XCLIPBOARD) || defined(FEAT_WAYLAND_CLIPBOARD)
+# ifdef FEAT_GUI
     if (gui.in_use)
 	return clip_mch_own_selection(cbd);
     else
-#  endif
+# endif
     {
 	if (clipmethod == CLIPMETHOD_WAYLAND)
 	{
-#  ifdef FEAT_WAYLAND_CLIPBOARD
+# ifdef FEAT_WAYLAND_CLIPBOARD
 	    return clip_wl_own_selection(cbd);
-#  endif
+# endif
 	}
 	else if (clipmethod == CLIPMETHOD_X11)
 	{
-#  ifdef FEAT_XCLIPBOARD
+# ifdef FEAT_XCLIPBOARD
 	    return clip_xterm_own_selection(cbd);
-#  endif
+# endif
 	}
     }
     return FAIL;
-# else
+#elif defined(FEAT_CLIPBOARD_OSC52)
+    // No ownership to take; reads always re-query the terminal.
+    (void)cbd;
+    return FAIL;
+#else
     return clip_mch_own_selection(cbd);
-# endif
+#endif
 }
 
     void
@@ -249,29 +254,32 @@ clip_own_selection(Clipboard_T *cbd)
     static void
 clip_gen_lose_selection(Clipboard_T *cbd)
 {
-# if defined(FEAT_XCLIPBOARD) || defined(FEAT_WAYLAND_CLIPBOARD)
-#  ifdef FEAT_GUI
+#if defined(FEAT_XCLIPBOARD) || defined(FEAT_WAYLAND_CLIPBOARD)
+# ifdef FEAT_GUI
     if (gui.in_use)
 	clip_mch_lose_selection(cbd);
     else
-#  endif
+# endif
     {
 	if (clipmethod == CLIPMETHOD_WAYLAND)
 	{
-#  ifdef FEAT_WAYLAND_CLIPBOARD
+# ifdef FEAT_WAYLAND_CLIPBOARD
 	    clip_wl_lose_selection(cbd);
-#  endif
+# endif
 	}
 	else if (clipmethod == CLIPMETHOD_X11)
 	{
-#  ifdef FEAT_XCLIPBOARD
+# ifdef FEAT_XCLIPBOARD
 	    clip_xterm_lose_selection(cbd);
-#  endif
+# endif
 	}
     }
-# else
+#elif defined(FEAT_CLIPBOARD_OSC52)
+    // Nothing to release; the terminal holds the text.
+    (void)cbd;
+#else
     clip_mch_lose_selection(cbd);
-# endif
+#endif
 }
 
     void
@@ -1303,6 +1311,18 @@ clip_gen_set_selection(Clipboard_T *cbd)
 	    return;
 	}
     }
+#ifdef FEAT_CLIPBOARD_OSC52
+    if (clipmethod == CLIPMETHOD_OSC52)
+    {
+	int	    regname = (cbd == &clip_plus) ? '+' : '*';
+
+	// The terminal takes over the text; nothing to own or serve.
+	osc52_send_yankreg(regname,
+		get_y_register(regname == '+' ? PLUS_REGISTER
+						 : STAR_REGISTER));
+	return;
+    }
+#endif
 # if defined(FEAT_XCLIPBOARD) || defined(FEAT_WAYLAND_CLIPBOARD)
 #  ifdef FEAT_GUI
     if (gui.in_use)
@@ -1322,18 +1342,9 @@ clip_gen_set_selection(Clipboard_T *cbd)
 	    clip_xterm_set_selection(cbd);
 #  endif
 	}
-#ifdef FEAT_CLIPBOARD_OSC52
-	else if (clipmethod == CLIPMETHOD_OSC52)
-	{
-	    int	    regname = (cbd == &clip_plus) ? '+' : '*';
-
-	    // The terminal takes over the text; nothing to own or serve.
-	    osc52_send_yankreg(regname,
-		    get_y_register(regname == '+' ? PLUS_REGISTER
-						     : STAR_REGISTER));
-	}
-#endif
     }
+# elif defined(FEAT_CLIPBOARD_OSC52)
+    // Handled above; no machine layer exists here.
 # else
     clip_mch_set_selection(cbd);
 # endif
@@ -1362,6 +1373,10 @@ clip_gen_request_selection(Clipboard_T *cbd)
 #  endif
 	}
     }
+# elif defined(FEAT_CLIPBOARD_OSC52)
+    // OSC52 requests are synchronous inside clip_get_selection; this async
+    // entry point is never used for the method.
+    (void)cbd;
 # else
     clip_mch_request_selection(cbd);
 # endif

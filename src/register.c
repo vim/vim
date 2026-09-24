@@ -316,7 +316,7 @@ get_yank_register(int regname, int writing)
     }
     else if (regname == '-')
 	i = DELETION_REGISTER;
-#ifdef FEAT_CLIPBOARD
+#if defined(HAVE_CLIPMETHOD) || defined(FEAT_CLIPBOARD)
     // When selection is not available, use register 0 instead of '*'
     else if (clip_star.available && regname == '*')
     {
@@ -386,7 +386,8 @@ get_register(
 #ifdef FEAT_CLIPBOARD_PROVIDER
     call_clip_provider_request(name);
 #endif
-#if defined(FEAT_CLIPBOARD)
+#if defined(HAVE_CLIPMETHOD) \
+	&& (defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52))
     if (clipmethod != CLIPMETHOD_PROVIDER)
     {
 	// When Visual area changed, may have to update selection.  Obtain the
@@ -456,7 +457,8 @@ put_register(int name, void *reg)
     free_yank_all();
     *y_current = *(yankreg_T *)reg;
     vim_free(reg);
-#if defined(FEAT_CLIPBOARD) && defined(HAVE_CLIPMETHOD)
+#if defined(HAVE_CLIPMETHOD) \
+	&& (defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52))
     // Send text written to clipboard register to the clipboard.
     may_set_selection();
 #elif defined(FEAT_CLIPBOARD_OSC52_TINY)
@@ -1652,7 +1654,8 @@ op_yank(oparg_T *oap, int deleting, int mess)
     }
 #endif
 
-#if defined(FEAT_CLIPBOARD)
+#if defined(HAVE_CLIPMETHOD) \
+	&& (defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52))
     if (clipmethod != CLIPMETHOD_PROVIDER)
     {
 	// If we were yanking to the '*' register, send result to clipboard. If
@@ -1671,7 +1674,8 @@ op_yank(oparg_T *oap, int deleting, int mess)
 	    clip_gen_set_selection(&clip_star);
 	}
 
-# if defined(FEAT_X11) || defined(FEAT_WAYLAND_CLIPBOARD)
+# if defined(FEAT_X11) || defined(FEAT_WAYLAND_CLIPBOARD) \
+	|| defined(FEAT_CLIPBOARD_OSC52)
 	// If we were yanking to the '+' register, send result to selection.
 	if (clip_plus.available
 		&& (curr == &(y_regs[PLUS_REGISTER])
@@ -1833,7 +1837,8 @@ do_put(
     inc_clip_provider();
     call_clip_provider_request(regname);
 #endif
-#if defined(FEAT_CLIPBOARD) && defined(HAVE_CLIPMETHOD)
+#if defined(HAVE_CLIPMETHOD) \
+	&& (defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52))
     if (clipmethod != CLIPMETHOD_PROVIDER)
 	// Adjust register name for "unnamed" in 'clipboard'.
 	(void)may_get_selection(regname);

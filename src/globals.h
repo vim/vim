@@ -1002,9 +1002,10 @@ EXTERN int	gui_win_x INIT(= -1);
 EXTERN int	gui_win_y INIT(= -1);
 #endif
 
-#ifdef FEAT_CLIPBOARD
+#if defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52)
 EXTERN Clipboard_T clip_star;	// PRIMARY selection in X11/Wayland
-# if defined(FEAT_X11) || defined(FEAT_WAYLAND_CLIPBOARD)
+# if defined(FEAT_X11) || defined(FEAT_WAYLAND_CLIPBOARD) \
+	|| defined(FEAT_CLIPBOARD_OSC52)
 EXTERN Clipboard_T clip_plus;	// CLIPBOARD selection in X11/Wayland
 # else
 #  define clip_plus clip_star	// there is only one clipboard
@@ -1018,11 +1019,13 @@ EXTERN Clipboard_T clip_plus;	// CLIPBOARD selection in X11/Wayland
 EXTERN int	clip_unnamed INIT(= 0); // above two values or'ed
 
 # ifdef FEAT_CLIPBOARD
+EXTERN int	clip_html INIT(= FALSE);
+EXTERN regprog_T *clip_exclude_prog INIT(= NULL);
+# endif
+# if defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52)
 EXTERN int	clip_autoselect_star INIT(= FALSE);
 EXTERN int	clip_autoselect_plus INIT(= FALSE);
 EXTERN int	clip_autoselectml INIT(= FALSE);
-EXTERN int	clip_html INIT(= FALSE);
-EXTERN regprog_T *clip_exclude_prog INIT(= NULL);
 EXTERN int	clip_unnamed_saved INIT(= 0);
 # endif
 #endif
