@@ -1158,28 +1158,35 @@ list2items(typval_T *argvars, typval_T *rettv)
     list_T	*l = argvars[0].vval.v_list;
     listitem_T	*li;
     varnumber_T	idx;
+    list_T	*result;
+    listitem_T	*result_item;
 
-    if (rettv_list_alloc(rettv) == FAIL)
+    if (l != NULL)
+	CHECK_LIST_MATERIALIZE(l);
+    result = list_alloc_with_items(list_len(l));
+    if (result == NULL)
 	return;
-    if (l == NULL)
-	return;  // null list behaves like an empty list
-
-    // TODO: would be more efficient to not materialize the argument
-    CHECK_LIST_MATERIALIZE(l);
-    for (idx = 0, li = l->lv_first; li != NULL; li = li->li_next, ++idx)
+    rettv_list_set(rettv, result);
+    result_item = result->lv_first;
+    for (idx = 0, li = l == NULL ? NULL : l->lv_first; li != NULL;
+						     li = li->li_next, ++idx)
     {
-	list_T	    *l2 = list_alloc();
+	list_T	    *l2 = list_alloc_with_items(2);
 
 	if (l2 == NULL)
-	    break;
-	if (list_append_list(rettv->vval.v_list, l2) == FAIL)
 	{
-	    list_free(l2);
-	    break;
+	    list_unref(result);
+	    rettv_list_set(rettv, NULL);
+	    return;
 	}
-	if (list_append_number(l2, idx) == FAIL
-		|| list_append_tv(l2, &li->li_tv) == FAIL)
-	    break;
+	result_item->li_tv.v_type = VAR_LIST;
+	result_item->li_tv.vval.v_list = l2;
+	++l2->lv_refcount;
+	result_item = result_item->li_next;
+
+	l2->lv_first->li_tv.v_type = VAR_NUMBER;
+	l2->lv_first->li_tv.vval.v_number = idx;
+	copy_tv(&li->li_tv, &l2->lv_u.mat.lv_last->li_tv);
     }
 }
 
@@ -1205,7 +1212,7 @@ string2items(typval_T *argvars, typval_T *rettv)
 
 	if (len == 0)
 	    break;
-	l2 = list_alloc();
+	l2 = list_alloc_with_items(2);
 	if (l2 == NULL)
 	    break;
 	if (list_append_list(rettv->vval.v_list, l2) == FAIL)
@@ -1213,8 +1220,11 @@ string2items(typval_T *argvars, typval_T *rettv)
 	    list_free(l2);
 	    break;
 	}
-	if (list_append_number(l2, idx) == FAIL
-		|| list_append_string(l2, p, len) == FAIL)
+	l2->lv_first->li_tv.v_type = VAR_NUMBER;
+	l2->lv_first->li_tv.vval.v_number = idx;
+	l2->lv_u.mat.lv_last->li_tv.v_type = VAR_STRING;
+	l2->lv_u.mat.lv_last->li_tv.vval.v_string = vim_strnsave(p, len);
+	if (l2->lv_u.mat.lv_last->li_tv.vval.v_string == NULL)
 	    break;
 	p += len;
     }

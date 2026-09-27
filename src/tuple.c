@@ -870,28 +870,32 @@ tuple2items(typval_T *argvars, typval_T *rettv)
 {
     tuple_T	*tuple = argvars[0].vval.v_tuple;
     varnumber_T	idx;
+    list_T	*result;
+    listitem_T	*result_item;
 
-    if (rettv_list_alloc(rettv) == FAIL)
+    result = list_alloc_with_items(tuple_len(tuple));
+    if (result == NULL)
 	return;
-
-    if (tuple == NULL)
-	return;  // null tuple behaves like an empty list
-
-    for (idx = 0; idx < TUPLE_LEN(tuple); idx++)
+    rettv_list_set(rettv, result);
+    result_item = result->lv_first;
+    for (idx = 0; idx < tuple_len(tuple); idx++)
     {
-	list_T	*l = list_alloc();
+	list_T	*l = list_alloc_with_items(2);
 
 	if (l == NULL)
-	    break;
-
-	if (list_append_list(rettv->vval.v_list, l) == FAIL)
 	{
-	    list_free(l);
-	    break;
+	    list_unref(result);
+	    rettv_list_set(rettv, NULL);
+	    return;
 	}
-	if (list_append_number(l, idx) == FAIL
-		|| list_append_tv(l, TUPLE_ITEM(tuple, idx)) == FAIL)
-	    break;
+	result_item->li_tv.v_type = VAR_LIST;
+	result_item->li_tv.vval.v_list = l;
+	++l->lv_refcount;
+	result_item = result_item->li_next;
+
+	l->lv_first->li_tv.v_type = VAR_NUMBER;
+	l->lv_first->li_tv.vval.v_number = idx;
+	copy_tv(TUPLE_ITEM(tuple, idx), &l->lv_u.mat.lv_last->li_tv);
     }
 }
 
