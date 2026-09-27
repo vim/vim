@@ -2006,27 +2006,23 @@ f_tuple2list(typval_T *argvars, typval_T *rettv)
 {
     list_T	*l;
     tuple_T	*tuple;
-
-    if (rettv_list_alloc(rettv) == FAIL)
-	return;
+    listitem_T	*li;
 
     if (check_for_tuple_arg(argvars, 0) == FAIL)
+    {
+	(void)rettv_list_alloc(rettv);
 	return;
+    }
 
     tuple = argvars[0].vval.v_tuple;
-    if (tuple == NULL)
-	return;  // empty tuple results in empty list
+    l = list_alloc_with_items(tuple_len(tuple));
+    if (l == NULL)
+	return;
+    rettv_list_set(rettv, l);
 
-    l = rettv->vval.v_list;
-    for (int i = 0; i < tuple_len(tuple); i++)
-	if (list_append_tv(l, TUPLE_ITEM(tuple, i)) == FAIL)
-	{
-	    // out of memory
-	    clear_tv(rettv);
-	    rettv->v_type = VAR_NUMBER;
-	    rettv->vval.v_number = 0;
-	    return;
-	}
+    li = l->lv_first;
+    for (int i = 0; i < tuple_len(tuple); i++, li = li->li_next)
+	copy_tv(TUPLE_ITEM(tuple, i), &li->li_tv);
 }
 
 /*
