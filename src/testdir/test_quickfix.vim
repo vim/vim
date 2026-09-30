@@ -7419,4 +7419,25 @@ func Test_resize_stack_while_jumping()
   call Xtest_resize_stack_while_jumping('l')
 endfunc
 
+func Test_qf_expr_skipped()
+  let lines =<< trim END
+    if 0 | cexpr    execute("let s:x ..= '_'") | endif | let s:x ..= 'a'
+    if 0 | caddexpr execute("let s:x ..= '_'") | endif | let s:x ..= 'b'
+    if 0 | cgetexpr execute("let s:x ..= '_'") | endif | let s:x ..= 'c'
+    if 0 | lexpr    execute("let s:x ..= '_'") | endif | let s:x ..= 'd'
+    if 0 | laddexpr execute("let s:x ..= '_'") | endif | let s:x ..= 'e'
+    if 0 | lgetexpr execute("let s:x ..= '_'") | endif | let s:x ..= 'f'
+  END
+  let s:x = ''
+  autocmd QuickFixCmdPre  * let s:x ..= '[QuickFixCmdPre]'
+  autocmd QuickFixCmdPost * let s:x ..= '[QuickFixCmdPost]'
+  for line in lines
+    call execute(line)
+  endfor
+  autocmd! QuickFixCmdPre
+  autocmd! QuickFixCmdPost
+  call assert_equal('abcdef', s:x)
+  unlet s:x
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
