@@ -328,17 +328,15 @@ parse_generic_func_type_args(
 	}
 	generic_arg = (generic_T *)gfatab->gfat_args.ga_data +
 						gfatab->gfat_args.ga_len;
-	gfatab->gfat_args.ga_len++;
 
-	// copy the type name
-	generic_arg->gt_name = alloc(STRLEN(ret_name) + 1);
+	// copy the type name and add the new type, only count it when the name
+	// was copied
+	generic_arg->gt_name = vim_strsave((char_u *)ret_name);
+	vim_free(ret_free);
 	if (generic_arg->gt_name == NULL)
 	    return NULL;
-	STRCPY(generic_arg->gt_name, ret_name);
-	vim_free(ret_free);
-
-	// add the new type
 	generic_arg->gt_type = type_arg;
+	gfatab->gfat_args.ga_len++;
 
 	p = skipwhite(p);
 
@@ -680,21 +678,29 @@ generic_func_args_table_clear(gfargs_tab_T *gfatab)
 
 /*
  * When a cloning a function "fp" to "new_fp", copy the generic function
- * related information.
+ * related information.  Returns FAIL when out of memory, "new_fp" is not a
+ * generic function then.
  */
-    void
+    int
 copy_generic_function(ufunc_T *fp, ufunc_T *new_fp)
 {
     int		i;
     int		sz;
 
     if (!IS_GENERIC_FUNC(fp))
-	return;
+	return OK;
+
+    // "new_fp" is a copy of "fp", don't keep the generic state of "fp".  If
+    // memory allocation fails "new_fp" is not a generic function.
+    new_fp->uf_flags &= ~FC_GENERIC;
+    new_fp->uf_generic_args = NULL;
+    ga_init(&new_fp->uf_generic_arg_types);
+    hash_init(&new_fp->uf_generic_functab);
 
     sz = fp->uf_generic_argcount * sizeof(type_T);
     new_fp->uf_generic_param_types = alloc_clear(sz);
     if (new_fp->uf_generic_param_types == NULL)
-	return;
+	return FAIL;
 
     memcpy(new_fp->uf_generic_param_types, fp->uf_generic_param_types, sz);
 
@@ -703,20 +709,30 @@ copy_generic_function(ufunc_T *fp, ufunc_T *new_fp)
     if (new_fp->uf_generic_args == NULL)
     {
 	VIM_CLEAR(new_fp->uf_generic_param_types);
-	return;
+	return FAIL;
     }
     memcpy(new_fp->uf_generic_args, fp->uf_generic_args, sz);
 
     for (i = 0; i < fp->uf_generic_argcount; i++)
+    {
 	new_fp->uf_generic_args[i].gt_name =
 	    vim_strsave(fp->uf_generic_args[i].gt_name);
+	if (new_fp->uf_generic_args[i].gt_name == NULL)
+	{
+	    while (--i >= 0)
+		vim_free(new_fp->uf_generic_args[i].gt_name);
+	    VIM_CLEAR(new_fp->uf_generic_args);
+	    VIM_CLEAR(new_fp->uf_generic_param_types);
+	    return FAIL;
+	}
+    }
 
     for (i = 0; i < fp->uf_generic_argcount; i++)
 	new_fp->uf_generic_args[i].gt_type =
 	    &new_fp->uf_generic_param_types[i];
 
-    ga_init(&new_fp->uf_generic_arg_types);
-    hash_init(&new_fp->uf_generic_functab);
+    new_fp->uf_flags |= FC_GENERIC;
+    return OK;
 }
 
 /*
@@ -896,8 +912,9 @@ update_generic_type(
  * function type of the generic function "fp" for "new_fp", a copy of "fp".
  * The type variables of "fp" in these types are replaced with the types of
  * the type variables of "new_fp", see update_generic_type().
+ * Returns FAIL when out of memory, the types of "new_fp" are not updated then.
  */
-    void
+    int
 generic_func_copy_types(ufunc_T *fp, ufunc_T *new_fp)
 {
     int		i;
@@ -908,22 +925,40 @@ generic_func_copy_types(ufunc_T *fp, ufunc_T *new_fp)
     // - vararg type
     // - function type
     // if any generic type is used, it will be replaced below).
+    // When out of memory copy_type_deep() returns the type itself, it must
+    // not be changed, the function cannot be used then.
     if (fp->uf_arg_types != NULL)
 	for (i = 0; i < fp->uf_args.ga_len; i++)
+	{
 	    new_fp->uf_arg_types[i] = copy_type_deep(fp->uf_arg_types[i],
 						&new_fp->uf_type_list);
+	    if (new_fp->uf_arg_types[i] == fp->uf_arg_types[i])
+		return FAIL;
+	}
 
     if (fp->uf_ret_type != NULL)
+    {
 	new_fp->uf_ret_type = copy_type_deep(fp->uf_ret_type,
 						&new_fp->uf_type_list);
+	if (new_fp->uf_ret_type == fp->uf_ret_type)
+	    return FAIL;
+    }
 
     if (fp->uf_va_type != NULL)
+    {
 	new_fp->uf_va_type = copy_type_deep(fp->uf_va_type,
 						&new_fp->uf_type_list);
+	if (new_fp->uf_va_type == fp->uf_va_type)
+	    return FAIL;
+    }
 
     if (fp->uf_func_type != NULL)
+    {
 	new_fp->uf_func_type = copy_type_deep(fp->uf_func_type,
 						&new_fp->uf_type_list);
+	if (new_fp->uf_func_type == fp->uf_func_type)
+	    return FAIL;
+    }
 
     type_T	*ft = new_fp->uf_func_type;
 
@@ -952,6 +987,8 @@ generic_func_copy_types(ufunc_T *fp, ufunc_T *new_fp)
     if (fp->uf_ret_type != NULL)
 	update_generic_type(fp, new_fp, fp->uf_ret_type, &new_fp->uf_ret_type,
 			    ft != NULL ? &ft->tt_member : NULL);
+
+    return OK;
 }
 
 /*
@@ -1048,11 +1085,17 @@ generic_func_add(ufunc_T *fp, char_u *key, gfargs_tab_T *gfatab)
 	gt->gt_type = generic_arg->gt_type;
     }
 
-    generic_func_copy_types(fp, new_fp);
+    if (generic_func_copy_types(fp, new_fp) == FAIL)
+	goto fail;
 
     hash_add_item(ht, hi, gfitem->gfi_name, hash);
 
     return new_fp;
+
+fail:
+    func_ptr_unref(new_fp);
+    vim_free(gfitem);
+    return NULL;
 }
 
 /*
