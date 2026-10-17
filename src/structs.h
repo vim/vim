@@ -1964,6 +1964,7 @@ struct tuplevar_S
     tuple_T	*tv_used_prev;	// previous tuple in used tuples list
     int		tv_refcount;	// reference count
     int		tv_copyID;	// ID used by deepcopy()
+    int		tv_for_count;	// number of ":for" loops using the tuple
     char	tv_lock;	// zero, VAR_LOCKED, VAR_FIXED
 };
 

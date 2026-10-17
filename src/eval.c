@@ -2994,6 +2994,9 @@ eval_for_line(
 		    // the tuple being used in "tv".
 		    fi->fi_tuple = tuple;
 		    fi->fi_tuple_idx = 0;
+		    // The tuple is only referenced from "fi", tell the garbage
+		    // collector that it is in use.
+		    ++tuple->tv_for_count;
 		}
 	    }
 	    else if (tv.v_type == VAR_BLOB)
@@ -3155,7 +3158,10 @@ free_for_info(void *fi_void)
     else if (fi->fi_blob != NULL)
 	blob_unref(fi->fi_blob);
     else if (fi->fi_tuple != NULL)
+    {
+	--fi->fi_tuple->tv_for_count;
 	tuple_unref(fi->fi_tuple);
+    }
     else
 	vim_free(fi->fi_string);
     vim_free(fi);
