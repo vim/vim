@@ -158,9 +158,26 @@ tuple_free_contents(tuple_T *tuple)
 }
 
 /*
+ * Mark the tuples used by a ":for" loop and the items in them with "copyID".
+ * These tuples are only referenced from the ":for" loop information, which
+ * is not reachable by the garbage collector.
+ * Returns TRUE if setting references failed somehow.
+ */
+    int
+set_ref_in_for_tuples(int copyID)
+{
+    tuple_T	*tt;
+    int		abort = FALSE;
+
+    for (tt = first_tuple; !abort && tt != NULL; tt = tt->tv_used_next)
+	if (tt->tv_for_count > 0)
+	    abort = set_ref_in_tuple(tt, copyID);
+    return abort;
+}
+
+/*
  * Go through the list of tuples and free items without the copyID.
- * But don't free a tuple that has a watcher (used in a for loop), these
- * are not referenced anywhere.
+ * A tuple used in a ":for" loop has been marked by set_ref_in_for_tuples().
  */
     int
 tuple_free_nonref(int copyID)

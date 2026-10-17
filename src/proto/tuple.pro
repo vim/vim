@@ -6,6 +6,7 @@ int rettv_tuple_alloc(typval_T *rettv);
 void rettv_tuple_set(typval_T *rettv, tuple_T *tuple);
 int rettv_tuple_set_with_items(typval_T *rettv, int count);
 void tuple_unref(tuple_T *tuple);
+int set_ref_in_for_tuples(int copyID);
 int tuple_free_nonref(int copyID);
 void tuple_free_items(int copyID);
 void tuple_free(tuple_T *tuple);
