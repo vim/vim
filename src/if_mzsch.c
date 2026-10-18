@@ -3051,6 +3051,8 @@ vim_to_mzscheme_impl(
 	list_T		*list = vim_value->vval.v_list;
 	listitem_T	*curr;
 
+	if (list != NULL)
+	    CHECK_LIST_MATERIALIZE(list);
 	if (list == NULL || list->lv_first == NULL)
 	    result = scheme_null;
 	else
