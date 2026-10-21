@@ -12566,6 +12566,89 @@ def Test_class_body_skipped()
   unlet g:skipped
 enddef
 
+" this used to crash after v9.2.1132
+def Test_class_skip_no_getline_crash_djk()
+  var lines = ["call execute('if 0 | class | endif')"]
+  v9.CheckSourceSuccess(lines)
+  lines =<< trim END
+    vim9script
+    execute('if 0 | class | endif')
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+def Test_class_skip_heredoc_djk()
+  var lines =<< trim END
+    vim9script
+    if false
+      class Foo
+        def Bar()
+          var baz =<< trim EOF
+            endclass
+            endif
+          EOF
+        enddef
+      endclass
+    endif
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+def Test_class_skip_body_legacy_djk()
+  var lines =<< trim END
+    if 0
+      endclass
+      endinterface
+      endenum
+      abstract
+      class
+      interface
+      enum
+    endif
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+def Test_enum_skip_values_djk()
+  var lines =<< trim END
+    vim9script
+    if false
+      enum Foo
+        Bar({
+          endenum: 42,
+          endif: 42
+        }),
+        Baz({
+          endenum: 42,
+          endif: 42
+        })
+        var guz: dict<number>
+      endenum
+    endif
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+def Test_class_skip_members_djk()
+  var lines =<< trim END
+    vim9script
+    if false
+      class Foo
+        var bar = {
+          endclass: 42,
+          endif: 42
+        }
+        var Baz = () => {
+          var endclass = 0
+          endclass = 42
+          return endclass
+        }
+      endclass
+    endif
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " Indexing an object of type "any" with a non-string value
 def Test_index_object()
   # Used to write past the end of the object member array.
