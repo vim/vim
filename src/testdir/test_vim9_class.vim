@@ -2538,7 +2538,7 @@ def Test_class_defcompile()
 
     defcompile C.new
   END
-  v9.CheckSourceFailure(lines, 'E1370: Cannot define a "new" method as static', 5)
+  v9.CheckSourceFailureList(lines, ['E1370: Cannot define a "new" method as static', 'E1370: Cannot define a "new" method as static'], 5)
 
   # Trying to compile a function using a non-existing class variable
   lines =<< trim END
@@ -3339,7 +3339,7 @@ def Test_abstract_class()
       enddef
     endclass
   END
-  v9.CheckSourceFailure(lines, 'E1359: Cannot define a "new" method in an abstract class', 4)
+  v9.CheckSourceFailureList(lines, ['E1359: Cannot define a "new" method in an abstract class', 'E1359: Cannot define a "new" method in an abstract class'], 4)
 
   # extending an abstract class with class methods and variables
   lines =<< trim END
@@ -3972,7 +3972,7 @@ def Test_new_return_type()
       enddef
     endclass
   END
-  v9.CheckSourceFailure(lines, 'E1365: Cannot use a return type with the "new" method', 11)
+  v9.CheckSourceFailureList(lines, ['E1365: Cannot use a return type with the "new" method', 'E1365: Cannot use a return type with the "new" method'], 11)
 
   # new() uses 'Dict' return type and returns a Dict
   lines =<< trim END
@@ -3990,7 +3990,7 @@ def Test_new_return_type()
     var c = C.new()
     assert_equal('object<C>', typename(c))
   END
-  v9.CheckSourceFailure(lines, 'E1365: Cannot use a return type with the "new" method', 9)
+  v9.CheckSourceFailureList(lines, ['E1365: Cannot use a return type with the "new" method', 'E1365: Cannot use a return type with the "new" method'], 9)
 enddef
 
 " Test for sourcing the script again from a class variable initializer.

@@ -2764,9 +2764,7 @@ early_ret:
 		if (is_new && !is_valid_constructor(uf, is_abstract,
 								has_static))
 		{
-		    // private variables are not supported in an interface
-		    semsg(_(e_protected_method_not_supported_in_interface),
-			    uf->uf_name);
+		    // is_valid_constructor() already gave an error
 		    func_clear_free(uf, FALSE);
 		    break;
 		}
