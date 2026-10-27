@@ -6311,7 +6311,7 @@ exec_instructions(ectx_T *ectx)
 			(void) dict_stack_save(tv);
 			tv->v_type = VAR_NUMBER;
 			tv->vval.v_number = 0;
-			goto on_fatal_error;
+			goto on_error;
 		    }
 		    clear_tv(tv);
 		    --ectx->ec_stack.ga_len;

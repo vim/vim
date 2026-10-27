@@ -4268,6 +4268,30 @@ def Test_dict_member_with_silent()
   v9.CheckScriptSuccess(lines)
 enddef
 
+" ":silent!" inside the function ignores a missing dict key, for both d[key]
+" and d.key
+def Test_dict_missing_key_with_silent()
+  var lines =<< trim END
+    vim9script
+    def Func(): list<string>
+      var d = {a: 1}
+      var k = 'zz'
+      var r: list<string>
+      silent! var x = d[k]
+      r->add('idx')
+      silent! var y = d['zz']
+      r->add('const')
+      silent! var z = d.zz
+      r->add('dot')
+      silent! var w = d[k] .. 'w'
+      r->add('concat')
+      return r
+    enddef
+    assert_equal(['idx', 'const', 'dot', 'concat'], Func())
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
 def Test_skip_cmds_with_silent()
   var lines =<< trim END
       vim9script
