@@ -1091,12 +1091,20 @@ eval_dict(char_u **arg, typval_T *rettv, evalarg_T *evalarg, int literal)
 		goto failret;
 	    }
 	    item = dictitem_alloc(key);
-	    if (item != NULL)
+	    if (item == NULL)
 	    {
-		item->di_tv = tv;
-		item->di_tv.v_lock = 0;
-		if (dict_add(d, item) == FAIL)
-		    dictitem_free(item);
+		clear_tv(&tvkey);
+		clear_tv(&tv);
+		goto failret;
+	    }
+	    item->di_tv = tv;
+	    item->di_tv.v_lock = 0;
+	    if (dict_add(d, item) == FAIL)
+	    {
+		// also frees the value
+		dictitem_free(item);
+		clear_tv(&tvkey);
+		goto failret;
 	    }
 	}
 	clear_tv(&tvkey);
