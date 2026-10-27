@@ -257,8 +257,10 @@ hash_add_item(
     hi->hi_key = key;
     hi->hi_hash = hash;
 
-    // When the space gets low may resize the array.
-    return hash_may_resize(ht, 0);
+    // When the space gets low may resize the array.  When that fails the
+    // item was still added, HTFLAGS_ERROR prevents adding more items.
+    (void)hash_may_resize(ht, 0);
+    return OK;
 }
 
 #if 0  // not used
