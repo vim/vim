@@ -2357,7 +2357,9 @@ qf_add_entry(
     int
 qf_resize_stack(int n)
 {
-    if (ql_info == NULL)
+    // Resizing moves the lists, which may be in use by the quickfix code
+    // that triggered an autocommand.
+    if (ql_info == NULL || quickfix_busy > 0)
 	return FAIL;
 
     if (qf_resize_stack_base(ql_info, n) == FAIL)
@@ -2373,6 +2375,11 @@ qf_resize_stack(int n)
     int
 ll_resize_stack(win_T *wp, int n)
 {
+    // Resizing moves the lists, which may be in use by the quickfix code
+    // that triggered an autocommand.
+    if (quickfix_busy > 0)
+	return FAIL;
+
     // check if given window is a location list window;
     // if so then sync its 'lhistory' to the parent window or vice versa
     if (IS_LL_WINDOW(wp))
