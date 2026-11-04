@@ -8449,6 +8449,7 @@ set_ref_in_quickfix(int copyID)
     int		abort = FALSE;
     tabpage_T	*tp;
     win_T	*win;
+    qf_delq_T	*q;
 
     if (ql_info == NULL)
 	return TRUE;
@@ -8464,6 +8465,19 @@ set_ref_in_quickfix(int copyID)
     abort = set_ref_in_callback(&qftf_cb, copyID);
     if (abort)
 	return abort;
+
+    // Location list stacks that are waiting to be freed are no longer used
+    // by a window, but they are still freed later.
+    for (q = qf_delq_head; q != NULL; q = q->next)
+    {
+	abort = mark_quickfix_ctx(q->qi, copyID);
+	if (abort)
+	    return abort;
+
+	abort = mark_quickfix_user_data(q->qi, copyID);
+	if (abort)
+	    return abort;
+    }
 
     FOR_ALL_TAB_WINDOWS(tp, win)
     {
