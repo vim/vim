@@ -2836,7 +2836,7 @@ qf_get_fnum(qf_list_T *qfl, char_u *directory, char_u *fname)
     if (buf == NULL)
 	return 0;
 
-    buf->b_has_qf_entry =
+    buf->b_has_qf_entry |=
 			IS_QF_LIST(qfl) ? BUF_HAS_QF_ENTRY : BUF_HAS_LL_ENTRY;
     return buf->b_fnum;
 }
