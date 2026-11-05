@@ -1536,6 +1536,18 @@ func Test_python3_list_slice()
   py3 ll = vim.bindeval('l')
   call AssertException(["py3 x = ll[:]"],
         \ s:system_error_pat)
+
+  " Error case: a value that cannot be converted does not change the List.
+  " The leak of the replaced item is only detected with valgrind or ASan.
+  let l = [1, 2, 3]
+  py3 ll = vim.bindeval('l')
+  call AssertException(["py3 ll[0:2] = [7, object()]"],
+        \ 'Vim(py3):TypeError: unable to convert object to a Vim structure')
+  call assert_equal([1, 2, 3], l)
+  call AssertException(["py3 ll[0:3:2] = [7, object()]"],
+        \ 'Vim(py3):TypeError: unable to convert object to a Vim structure')
+  call assert_equal([1, 2, 3], l)
+  py3 del ll
 endfunc
 
 " Slice
