@@ -261,6 +261,18 @@ func Test_list_range_assign()
     l[:] = ['text']
   END
   call v9.CheckDefAndScriptFailure(lines, 'E1012:', 2)
+
+  " A List from range() as the value
+  let lines =<< trim END
+    VAR l = [1, 2]
+    LET l[0 : 0] = range(1)
+    call assert_equal([0, 2], l)
+    LET l[0 : 1] = range(5, 6)
+    call assert_equal([5, 6], l)
+    LET l[1 :] = range(7, 9)
+    call assert_equal([5, 7, 8, 9], l)
+  END
+  call v9.CheckLegacyAndVim9Success(lines)
 endfunc
 
 func Test_list_items()
