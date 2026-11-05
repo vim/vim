@@ -2868,7 +2868,8 @@ PLURAL_MSG(e_one_argument_too_many, "E1106: One argument too many",
 
 EXTERN char e_string_list_dict_or_blob_required[]
 	INIT(= N_("E1107: String, List, Dict or Blob required"));
-// E1108 unused
+EXTERN char e_cannot_flatten_list_that_contains_itself[]
+	INIT(= N_("E1108: Cannot flatten a List that contains itself"));
 EXTERN char e_list_item_nr_is_not_list[]
 	INIT(= N_("E1109: List item %d is not a List"));
 EXTERN char e_list_item_nr_does_not_contain_3_numbers[]
