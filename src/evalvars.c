@@ -1347,7 +1347,11 @@ ex_let_vars(
 		// list
 		while (item != NULL)
 		{
-		    list_append_tv(l, &item->li_tv);
+		    if (list_append_tv(l, &item->li_tv) == FAIL)
+		    {
+			list_free(l);
+			goto theend;
+		    }
 		    item = item->li_next;
 		}
 
