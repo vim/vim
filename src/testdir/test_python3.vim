@@ -779,6 +779,42 @@ func Test_python3_dict()
   call AssertException(["py3 del d['c']"], "Vim(py3):KeyError: 'c'")
 endfunc
 
+" Converting the value of d[k] = v runs Python code that deletes d[k].  This
+" used freed memory, which is only reliably detected with valgrind or ASan;
+" the value was also lost.
+func Test_python3_dict_assign_value_changes_dict()
+  let g:Xd = {'k': [1, 2, 3]}
+  py3 << trim EOF
+    d = vim.bindeval('g:Xd')
+    class DelKeyMapping:
+        def keys(self):
+            del d['k']
+            return ['x']
+        def __getitem__(self, key):
+            return 1
+    d['k'] = DelKeyMapping()
+  EOF
+  call assert_equal({'k': {'x': 1}}, g:Xd)
+
+  " the conversion locks the Dictionary
+  let g:Xd = {}
+  py3 << trim EOF
+    d = vim.bindeval('g:Xd')
+    class LockMapping:
+        def keys(self):
+            vim.command('lockvar 1 g:Xd')
+            return ['x']
+        def __getitem__(self, key):
+            return 1
+  EOF
+  call AssertException(["py3 d['k'] = LockMapping()"],
+        \ 'Vim(py3):vim.error: dictionary is locked')
+  call assert_equal({}, g:Xd)
+  unlockvar g:Xd
+  py3 del d, DelKeyMapping, LockMapping
+  unlet g:Xd
+endfunc
+
 " Extending Dictionary directly with different types
 func Test_python3_dict_extend()
   let d = {}

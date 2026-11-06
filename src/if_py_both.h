@@ -2210,6 +2210,24 @@ DictionaryAssItem(
 	return -1;
     }
 
+    if (valObject != NULL)
+    {
+	// Convert the value before looking up the item: the conversion can
+	// run Python code that changes the Dictionary.
+	if (ConvertFromPyObject(valObject, &tv) == -1)
+	{
+	    Py_XDECREF(todecref);
+	    return -1;
+	}
+	if (dict->dv_lock)
+	{
+	    clear_tv(&tv);
+	    Py_XDECREF(todecref);
+	    RAISE_LOCKED_DICTIONARY;
+	    return -1;
+	}
+    }
+
     di = dict_find(dict, key, -1);
 
     if (valObject == NULL)
@@ -2234,12 +2252,6 @@ DictionaryAssItem(
 	dictitem_free(di);
 	Py_XDECREF(todecref);
 	return 0;
-    }
-
-    if (ConvertFromPyObject(valObject, &tv) == -1)
-    {
-	Py_XDECREF(todecref);
-	return -1;
     }
 
     if (di == NULL)
