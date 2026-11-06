@@ -826,6 +826,33 @@ func Test_python3_dict_assign_value_changes_dict()
   unlet g:Xd
 endfunc
 
+" When the item cannot be added (here: g: is frozen while ":let" lists the
+" variables) the converted value is freed.  The leak is only detected with
+" valgrind or LeakSanitizer.
+func Test_python3_dict_assign_add_fails()
+  let lines =<< trim END
+    vim9script
+    g:Xerrors = []
+    class A
+      def string(): string
+        try
+          execute('py3 vim.vars["Xnewvar"] = "a string value" * 10')
+        catch
+          g:Xerrors->add(v:exception)
+        endtry
+        return 'A'
+      enddef
+    endclass
+    g:Xobj = A.new()
+  END
+  call writefile(lines, 'Xpyaddfails.vim', 'D')
+  source Xpyaddfails.vim
+  call execute('let g:')
+  call assert_match("failed to add key 'Xnewvar'", g:Xerrors[0])
+  call assert_false(exists('g:Xnewvar'))
+  unlet g:Xobj g:Xerrors
+endfunc
+
 " Extending Dictionary directly with different types
 func Test_python3_dict_extend()
   let d = {}

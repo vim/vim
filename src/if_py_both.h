@@ -2259,6 +2259,7 @@ DictionaryAssItem(
     {
 	if (!(di = dictitem_alloc(key)))
 	{
+	    clear_tv(&tv);
 	    Py_XDECREF(todecref);
 	    PyErr_NoMemory();
 	    return -1;
@@ -2268,6 +2269,7 @@ DictionaryAssItem(
 	if (dict_add(dict, di) == FAIL)
 	{
 	    dictitem_free(di);
+	    clear_tv(&tv);
 	    RAISE_KEY_ADD_FAIL(key);
 	    Py_XDECREF(todecref);
 	    return -1;
