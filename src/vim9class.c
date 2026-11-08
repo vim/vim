@@ -2843,7 +2843,10 @@ early_ret:
 
 	class_created(cl);
 
-	// Allocate a typval for each class member and initialize it.
+	// Allocate a typval for each class member and initialize it.  Keep a
+	// reference meanwhile: an initializer may drop the one from the script
+	// variable, e.g. by sourcing the script again.
+	++cl->class_refcount;
 	if ((is_class || is_enum) && cl->class_class_member_count > 0)
 	    // On failure the class is still defined, continue below.
 	    (void)add_class_members(cl, eap, &type_list);
@@ -2856,6 +2859,7 @@ early_ret:
 	    // be instantiated, also when initializing the enum values failed
 	    enum_clear_constructors(cl);
 	}
+	class_unref(cl);
 
 	// TODO:
 	// - Fill hashtab with object members and methods ?
