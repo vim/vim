@@ -3832,6 +3832,8 @@ exec_instructions(ectx_T *ectx)
 		tv->v_type = VAR_OBJECT;
 		tv->vval.v_object =
 		    alloc_object(iptr->isn_arg.construct.construct_class);
+		if (unlikely(tv->vval.v_object == NULL))
+		    goto theend;
 		break;
 
 	    // execute Ex command line
