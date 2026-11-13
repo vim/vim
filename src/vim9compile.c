@@ -3170,10 +3170,12 @@ compile_assign_list_check_rhs_type(cctx_T *cctx, cac_T *cac)
 
 /*
  * In a list assignment statement, if a constant list was used, check the
- * length.  Returns OK if the length check succeeds.  Returns FAIL otherwise.
+ * length.  "instr_start" is the index of the first instruction of the RHS
+ * expression.  Returns OK if the length check succeeds.  Returns FAIL
+ * otherwise.
  */
     static int
-compile_assign_list_check_length(cctx_T *cctx, cac_T *cac)
+compile_assign_list_check_length(cctx_T *cctx, cac_T *cac, int instr_start)
 {
     int	needed_list_len;
     int	did_check = FALSE;
@@ -3185,8 +3187,25 @@ compile_assign_list_check_length(cctx_T *cctx, cac_T *cac)
     {
 	isn_T	*isn = ((isn_T *)cac->cac_instr->ga_data) +
 						cac->cac_instr->ga_len - 1;
+	int	only_value = TRUE;
+	int	idx;
 
-	if (isn->isn_type == ISN_NEWLIST || isn->isn_type == ISN_NEWTUPLE)
+	// If an instruction jumps past the end, the list is only one branch
+	// of "cond ? a : b" or "a ?? b" and the value may be another list.
+	for (idx = instr_start; idx < cac->cac_instr->ga_len - 1; ++idx)
+	{
+	    isn_T	*jump = ((isn_T *)cac->cac_instr->ga_data) + idx;
+
+	    if (jump->isn_type == ISN_JUMP
+		    && jump->isn_arg.jump.jump_where >= cac->cac_instr->ga_len)
+	    {
+		only_value = FALSE;
+		break;
+	    }
+	}
+
+	if (only_value && (isn->isn_type == ISN_NEWLIST
+					    || isn->isn_type == ISN_NEWTUPLE))
 	{
 	    // a size of -1 is used for null_list and null_tuple, they have no
 	    // items
@@ -3219,6 +3238,7 @@ compile_assign_list_check_length(cctx_T *cctx, cac_T *cac)
 compile_assign_list_expr(cctx_T *cctx, cac_T *cac)
 {
     char_u *whitep;
+    int	    instr_start;
 
     whitep = cac->cac_op + cac->cac_oplen;
 
@@ -3226,6 +3246,7 @@ compile_assign_list_expr(cctx_T *cctx, cac_T *cac)
 	return NULL;
 
     // compile RHS expression
+    instr_start = cctx->ctx_instr.ga_len;
     if (compile_expr0(&cac->cac_nextc, cctx) == FAIL)
 	return NULL;
 
@@ -3237,7 +3258,7 @@ compile_assign_list_expr(cctx_T *cctx, cac_T *cac)
 	return NULL;
 
     // If a constant list was used we can check the length right here.
-    if (compile_assign_list_check_length(cctx, cac) == FAIL)
+    if (compile_assign_list_check_length(cctx, cac, instr_start) == FAIL)
 	return FAIL;
 
     return cac->cac_nextc;

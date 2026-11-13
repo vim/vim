@@ -4544,6 +4544,65 @@ def Test_disassemble_tuple_unpack()
   unlet g:instr
 enddef
 
+" Disassemble the code generated for unpacking "cond ? a : b" and "a ?? b":
+" the length is checked at runtime, also when the last branch is a literal.
+" For a literal with a conditional inside, the length is not checked.
+def Test_disassemble_unpack_cond_length()
+  var lines =<< trim END
+    vim9script
+    def Fn(c: bool, x: tuple<number, number>)
+      var [a, b] = c ? [7] : [1, 2]
+      var [d, e] = x ?? (1, 2)
+      var [f, g] = [c ? 1 : 2, 3]
+    enddef
+    g:instr = execute('disassemble Fn')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d\+_Fn\_s*' ..
+    'var \[a, b\] = c ? \[7\] : \[1, 2\]\_s*' ..
+    '0 LOAD arg\[-2\]\_s*' ..
+    '1 JUMP_IF_FALSE -> 5\_s*' ..
+    '2 PUSHNR 7\_s*' ..
+    '3 NEWLIST size 1\_s*' ..
+    '4 JUMP -> 8\_s*' ..
+    '5 PUSHNR 1\_s*' ..
+    '6 PUSHNR 2\_s*' ..
+    '7 NEWLIST size 2\_s*' ..
+    '8 CHECKLEN 2\_s*' ..
+    '9 ITEM 0\_s*' ..
+    '10 STORE $0\_s*' ..
+    '11 ITEM 1\_s*' ..
+    '12 STORE $1\_s*' ..
+    '13 DROP\_s*' ..
+    'var \[d, e\] = x ?? (1, 2)\_s*' ..
+    '14 LOAD arg\[-1\]\_s*' ..
+    '15 JUMP_AND_KEEP_IF_TRUE -> 19\_s*' ..
+    '16 PUSHNR 1\_s*' ..
+    '17 PUSHNR 2\_s*' ..
+    '18 NEWTUPLE size 2\_s*' ..
+    '19 CHECKLEN 2\_s*' ..
+    '20 ITEM 0\_s*' ..
+    '21 STORE $2\_s*' ..
+    '22 ITEM 1\_s*' ..
+    '23 STORE $3\_s*' ..
+    '24 DROP\_s*' ..
+    'var \[f, g\] = \[c ? 1 : 2, 3\]\_s*' ..
+    '25 LOAD arg\[-2\]\_s*' ..
+    '26 JUMP_IF_FALSE -> 29\_s*' ..
+    '27 PUSHNR 1\_s*' ..
+    '28 JUMP -> 30\_s*' ..
+    '29 PUSHNR 2\_s*' ..
+    '30 PUSHNR 3\_s*' ..
+    '31 NEWLIST size 2\_s*' ..
+    '32 ITEM 0\_s*' ..
+    '33 STORE $4\_s*' ..
+    '34 ITEM 1\_s*' ..
+    '35 STORE $5\_s*' ..
+    '36 DROP\_s*' ..
+    '37 RETURN void', g:instr)
+  unlet g:instr
+enddef
+
 " Disassemble the code generated for looping over a tuple
 def Test_disassemble_tuple_for()
   var lines =<< trim END
