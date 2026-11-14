@@ -6160,6 +6160,29 @@ function_exists(char_u *name, int no_deref)
     // "funcname(...", not "funcname!...".
     if (p != NULL && (*nm == NUL || *nm == '('))
 	n = translated_function_exists(p, is_global);
+    else if (p != NULL && *nm == '<')
+    {
+	// A generic function with type arguments: check the type arguments
+	// without creating the function for them.
+	ufunc_T	*fp = find_func(p, is_global);
+
+	if (fp != NULL && IS_GENERIC_FUNC(fp))
+	{
+	    gfargs_tab_T    gfatab;
+	    char_u	    *end;
+
+	    generic_func_args_table_init(&gfatab);
+	    ++emsg_off;
+	    end = parse_generic_func_type_args(name, nm - name, nm, &gfatab,
+									NULL);
+	    --emsg_off;
+	    if (end != NULL && (*skipwhite(end) == NUL
+						|| *skipwhite(end) == '('))
+		n = generic_func_args_table_size(&gfatab)
+						    == fp->uf_generic_argcount;
+	    generic_func_args_table_clear(&gfatab);
+	}
+    }
     vim_free(p);
     return n;
 }

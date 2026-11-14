@@ -3194,7 +3194,10 @@ exists({expr})						*exists()*
 					or user defined function (see
 					|user-functions|) that is implemented.
 					Also works for a variable that is a
-					Funcref.
+					Funcref.  For a generic function
+					the type arguments can be given,
+					e.g. "*Foo<number>", they are
+					checked.
 			?funcname	built-in function that could be
 					implemented; to be used to check if
 					"funcname" is valid
