@@ -1845,6 +1845,38 @@ def Test_unreachable_after_if_trycatch()
   v9.CheckSourceScriptSuccess(lines)
 enddef
 
+" A :return in :finally discards a pending exception, as in legacy script.
+def Test_return_in_finally_discards_exception()
+  var lines =<< trim END
+    vim9script
+    def RetDiscards(): string
+      try
+        throw 'y'
+      finally
+        return 'returned from finally'
+      endtry
+    enddef
+    def RethrowInCatch(): string
+      try
+        throw 'z'
+      catch
+        throw 'zz'
+      finally
+        return 'finally after rethrow'
+      endtry
+    enddef
+    var r: list<string>
+    try
+      r->add(RetDiscards())
+      r->add(RethrowInCatch())
+    catch
+      r->add('caught ' .. v:exception)
+    endtry
+    assert_equal(['returned from finally', 'finally after rethrow'], r)
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
 def Test_unreachable_after_if_finally()
   # Even if try/catch don't terminate, a return or throw in finally forces
   # termination.

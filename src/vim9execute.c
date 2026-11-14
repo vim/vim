@@ -5194,6 +5194,13 @@ exec_instructions(ectx_T *ectx)
 			else
 			    ectx->ec_iidx = trycmd->tcd_endtry_idx;
 			trycmd->tcd_return = TRUE;
+			// A ":return" in ":finally" discards a pending exception,
+			// as in legacy script.
+			if (trycmd->tcd_did_throw)
+			{
+			    discard_current_exception();
+			    trycmd->tcd_did_throw = FALSE;
+			}
 		    }
 		    else
 			goto func_return;
