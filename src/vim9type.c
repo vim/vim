@@ -68,10 +68,14 @@ copy_type(type_T *type, garray_T *type_gap)
 
 /*
  * Inner part of copy_type_deep().
- * When allocation fails returns "type".
+ * When allocation fails returns "type" and sets "failed".
  */
     static type_T *
-copy_type_deep_rec(type_T *type, garray_T *type_gap, garray_T *seen_types)
+copy_type_deep_rec(
+    type_T	*type,
+    garray_T	*type_gap,
+    garray_T	*seen_types,
+    bool	*failed)
 {
     for (int i = 0; i < seen_types->ga_len; ++i)
 	if (((type_T **)seen_types->ga_data)[i * 2] == type)
@@ -80,40 +84,48 @@ copy_type_deep_rec(type_T *type, garray_T *type_gap, garray_T *seen_types)
 
     type_T *copy = copy_type(type, type_gap);
     if (copy == type)
+    {
 	// out of memory, "type" must not be changed
+	*failed = true;
 	return type;
+    }
     if (ga_grow(seen_types, 1) == FAIL)
+    {
+	*failed = true;
 	return copy;
+    }
     ((type_T **)seen_types->ga_data)[seen_types->ga_len * 2] = type;
     ((type_T **)seen_types->ga_data)[seen_types->ga_len * 2 + 1] = copy;
     ++seen_types->ga_len;
 
     if (copy->tt_member != NULL)
 	copy->tt_member = copy_type_deep_rec(copy->tt_member,
-							 type_gap, seen_types);
+						type_gap, seen_types, failed);
     if (type->tt_args != NULL)
 	for (int i = 0; i < type->tt_argcount; ++i)
 	    copy->tt_args[i] = copy_type_deep_rec(copy->tt_args[i],
-							 type_gap, seen_types);
+						type_gap, seen_types, failed);
 
     return copy;
 }
 
 /*
  * Make a deep copy of "type".
- * When allocation fails returns "type".
+ * When allocation fails returns "type", also when a type it contains could not
+ * be copied, the copy would share it with "type" then.
  */
     type_T *
 copy_type_deep(type_T *type, garray_T *type_gap)
 {
-    garray_T seen_types;
+    garray_T	seen_types;
+    bool	failed = false;
     // stores type pairs : a type we have seen and the copy used
     ga_init2(&seen_types, sizeof(type_T *) * 2, 20);
 
-    type_T *res = copy_type_deep_rec(type, type_gap, &seen_types);
+    type_T *res = copy_type_deep_rec(type, type_gap, &seen_types, &failed);
 
     ga_clear(&seen_types);
-    return res;
+    return failed ? type : res;
 }
 
     void
