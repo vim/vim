@@ -2335,6 +2335,65 @@ def s:ReturnFinally(): string
   return 'end'
 enddef
 
+" A :return in a nested try executes the :finally of every try it leaves, as
+" in legacy script.
+def Test_return_in_nested_try_finally()
+  var lines =<< trim END
+    vim9script
+    def Basic(): string
+      g:log = []
+      try
+        try
+          return 'x'
+        finally
+          g:log->add('inner')
+        endtry
+      finally
+        g:log->add('outer')
+      endtry
+    enddef
+    assert_equal('x', Basic())
+    assert_equal(['inner', 'outer'], g:log)
+
+    def FromCatch(): string
+      g:log = []
+      try
+        try
+          throw 'e'
+        catch
+          return 'from catch'
+        endtry
+      finally
+        g:log->add('outer')
+      endtry
+    enddef
+    assert_equal('from catch', FromCatch())
+    assert_equal(['outer'], g:log)
+
+    def InLoop(): string
+      g:log = []
+      for i in range(3)
+        try
+          try
+            if i == 1
+              return 'loop ' .. i
+            endif
+          finally
+            g:log->add('inner' .. i)
+          endtry
+        finally
+          g:log->add('outer' .. i)
+        endtry
+      endfor
+      return 'end'
+    enddef
+    assert_equal('loop 1', InLoop())
+    assert_equal(['inner0', 'outer0', 'inner1', 'outer1'], g:log)
+  END
+  v9.CheckScriptSuccess(lines)
+  unlet g:log
+enddef
+
 def Test_try_catch_nested()
   CatchInFunc()
   assert_equal('getout', g:thrown_func)

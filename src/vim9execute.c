@@ -5578,7 +5578,25 @@ exec_instructions(ectx_T *ectx)
 		    }
 
 		    if (trycmd->tcd_return)
+		    {
+			trycmd_T    *outer = trystack->ga_len == 0 ? NULL
+					    : ((trycmd_T *)trystack->ga_data)
+							+ trystack->ga_len - 1;
+
+			// A ":return" in a nested try first goes to the
+			// ":finally" or ":endtry" of the outer try in this
+			// function.
+			if (outer != NULL
+				   && outer->tcd_frame_idx == ectx->ec_frame_idx)
+			{
+			    outer->tcd_return = TRUE;
+			    ectx->ec_iidx = outer->tcd_finally_idx != 0
+						       ? outer->tcd_finally_idx
+						       : outer->tcd_endtry_idx;
+			    break;
+			}
 			goto func_return;
+		    }
 
 		    while (ectx->ec_stack.ga_len > trycmd->tcd_stack_len)
 		    {
