@@ -1114,13 +1114,22 @@ fail:
  *
  * Returns:
  *   Pointer to the ufunc_T representing the concrete function if found, or
- *   NULL if no matching function exists.
+ *   NULL if no matching function exists.  When out of memory NULL is returned
+ *   and "gfkey_gap" is empty.
  */
     static ufunc_T *
 generic_lookup_func(ufunc_T *fp, gfargs_tab_T *gfatab, garray_T *gfkey_gap)
 {
     hashtab_T	*ht = &fp->uf_generic_functab;
     hashitem_T	*hi;
+    size_t	keylen = 1;
+
+    // Allocate space for the whole key, so that adding to it cannot fail.
+    for (int i = 0; i < gfatab->gfat_args.ga_len; i++)
+	keylen += STRLEN(((generic_T *)gfatab->gfat_args.ga_data)[i].gt_name)
+									+ 2;
+    if (ga_grow(gfkey_gap, (int)keylen) == FAIL)
+	return NULL;
 
     for (int i = 0; i < gfatab->gfat_args.ga_len; i++)
     {
@@ -1207,7 +1216,7 @@ generic_func_get(ufunc_T *fp, gfargs_tab_T *gfatab)
 
     // Look up the function with specific types
     ufunc_T	*generic_fp = generic_lookup_func(fp, gfatab, &gfkey_ga);
-    if (generic_fp == NULL)
+    if (generic_fp == NULL && gfkey_ga.ga_data != NULL)
 	// generic function with these type arguments doesn't exist.
 	// Create a new one.
 	generic_fp = generic_func_add(fp, (char_u *)gfkey_ga.ga_data, gfatab);
