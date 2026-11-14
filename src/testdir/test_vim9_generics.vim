@@ -3156,6 +3156,20 @@ def Test_generic_use_in_call_func_as_string_in_method()
   v9.CheckSourceFailure(lines, 'E1560: Not a generic function: <SNR>', 1)
 enddef
 
+" Text after the type arguments of a generic function in call() is an error
+def Test_generic_call_trailing_text()
+  var lines =<< trim END
+    vim9script
+    def Foo<T>(x: T): T
+      return x
+    enddef
+    assert_fails("call('Foo<number>xyz', [1])", 'E475: Invalid argument: Foo<number>xyz')
+    assert_fails("call('Foo<number><string>', [1])", 'E475: Invalid argument: Foo<number><string>')
+    assert_equal(1, call('Foo<number>', [1]))
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " Test for using a generic function in call() as a funcref
 def Test_generic_function_use_in_call_function_as_funcref()
   var lines =<< trim END

@@ -4577,11 +4577,15 @@ f_call(typval_T *argvars, typval_T *rettv)
 	    // generic function
 	    char_u *s = append_generic_func_type_args(tofree, STRLEN(tofree),
 									&p);
-	    if (s != NULL)
+	    if (s == NULL || *p != NUL)
 	    {
-		vim_free(tofree);
-		tofree = s;
+		if (s != NULL)
+		    semsg(_(e_invalid_argument_str), func);
+		vim_free(s);
+		goto done;
 	    }
+	    vim_free(tofree);
+	    tofree = s;
 	}
 	func = tofree;
     }
