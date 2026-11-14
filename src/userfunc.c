@@ -6272,6 +6272,23 @@ get_expanded_name(char_u *name, int check)
 		       && (!check || translated_function_exists(p, is_global)))
 	return p;
 
+    if (p != NULL && *nm == '<')
+    {
+	// Generic function with type arguments: check them and keep them in
+	// the name.
+	ufunc_T	*fp = find_func(p, is_global);
+	char_u	*argp = nm;
+	char_u	*np = NULL;
+
+	++emsg_off;
+	if (fp != NULL && eval_generic_func(fp, name, &argp) != NULL
+							      && *argp == NUL)
+	    np = append_generic_func_type_args(p, STRLEN(p), &nm);
+	--emsg_off;
+	vim_free(p);
+	return np;
+    }
+
     vim_free(p);
     return NULL;
 }
