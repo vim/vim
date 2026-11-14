@@ -2873,6 +2873,21 @@ copy_lambda_to_global_func(
     }
     fp->uf_ret_type = ufunc->uf_ret_type;
 
+    if (IS_GENERIC_FUNC(ufunc))
+    {
+	// The types use the type variables of "ufunc", which is freed with the
+	// function it is defined in.  Use a copy of the type variables.
+	ga_init2(&fp->uf_type_list, sizeof(type_T *), 10);
+	fp->uf_generic_argcount = ufunc->uf_generic_argcount;
+	copy_generic_function(ufunc, fp);
+	if (fp->uf_generic_args == NULL)
+	{
+	    fp->uf_flags &= ~FC_GENERIC;
+	    goto failed;
+	}
+	generic_func_copy_types(ufunc, fp);
+    }
+
     fp->uf_refcount = 1;
 
     hash_add(&func_hashtab, UF2HIKEY(fp), "copy lambda");
