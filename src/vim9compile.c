@@ -1174,7 +1174,7 @@ compile_nested_function(exarg_T *eap, cctx_T *cctx, garray_T *lines_to_free)
     }
 
     // copy over the block scope IDs before compiling
-    if (!is_global && cctx->ctx_ufunc->uf_block_depth > 0)
+    if (cctx->ctx_ufunc->uf_block_depth > 0)
     {
 	int block_depth = cctx->ctx_ufunc->uf_block_depth;
 
