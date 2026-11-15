@@ -2877,6 +2877,8 @@ copy_lambda_to_global_func(
     fp->uf_flags = (ufunc->uf_flags & ~FC_VIM9) | FC_COPY;
     fp->uf_def_status = ufunc->uf_def_status;
     fp->uf_dfunc_idx = ufunc->uf_dfunc_idx;
+    fp->uf_script_ctx = ufunc->uf_script_ctx;
+    fp->uf_script_ctx_version = ufunc->uf_script_ctx_version;
     if (ga_copy_strings(&ufunc->uf_args, &fp->uf_args) == FAIL
 	    || ga_copy_strings(&ufunc->uf_def_args, &fp->uf_def_args)
 								    == FAIL
