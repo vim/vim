@@ -5394,6 +5394,12 @@ set_callback(callback_T *dest, callback_T *src)
     {
 	dest->cb_name = vim_strsave(src->cb_name);
 	dest->cb_free_name = TRUE;
+	if (dest->cb_name == NULL)
+	{
+	    // out of memory: release the reference to the function
+	    func_unref(src->cb_name);
+	    dest->cb_free_name = FALSE;
+	}
     }
     *src = (callback_T){0};
 }

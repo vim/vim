@@ -5924,7 +5924,10 @@ common_function(typval_T *argvars, typval_T *rettv, int is_funcref)
 
 	    // result is a VAR_PARTIAL
 	    if (pt == NULL)
+	    {
 		vim_free(name);
+		goto theend;
+	    }
 	    else
 	    {
 		if (arg_idx > 0 || (arg_pt != NULL && arg_pt->pt_argc > 0))
