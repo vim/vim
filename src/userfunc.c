@@ -7317,28 +7317,29 @@ make_partial(dict_T *selfdict_in, typval_T *rettv)
 		// args.  Can't take over name or args, the partial might
 		// be referenced elsewhere.
 		if (ret_pt->pt_name != NULL)
-		{
 		    pt->pt_name = vim_strsave(ret_pt->pt_name);
-		    func_ref(pt->pt_name);
+		if (ret_pt->pt_argc > 0)
+		    pt->pt_argv = ALLOC_MULT(typval_T, ret_pt->pt_argc);
+		if ((ret_pt->pt_name != NULL && pt->pt_name == NULL)
+			|| (ret_pt->pt_argc > 0 && pt->pt_argv == NULL))
+		{
+		    // out of memory: leave "rettv" unchanged
+		    selfdict = pt->pt_dict;
+		    vim_free(pt->pt_name);
+		    vim_free(pt->pt_argv);
+		    vim_free(pt);
+		    return selfdict;
 		}
+		if (pt->pt_name != NULL)
+		    func_ref(pt->pt_name);
 		else
 		{
 		    pt->pt_func = ret_pt->pt_func;
 		    func_ptr_ref(pt->pt_func);
 		}
-		if (ret_pt->pt_argc > 0)
-		{
-		    pt->pt_argv = ALLOC_MULT(typval_T, ret_pt->pt_argc);
-		    if (pt->pt_argv == NULL)
-			// out of memory: drop the arguments
-			pt->pt_argc = 0;
-		    else
-		    {
-			pt->pt_argc = ret_pt->pt_argc;
-			for (i = 0; i < pt->pt_argc; i++)
-			    copy_tv(&ret_pt->pt_argv[i], &pt->pt_argv[i]);
-		    }
-		}
+		pt->pt_argc = ret_pt->pt_argc;
+		for (i = 0; i < pt->pt_argc; i++)
+		    copy_tv(&ret_pt->pt_argv[i], &pt->pt_argv[i]);
 		partial_unref(ret_pt);
 	    }
 	    rettv->v_type = VAR_PARTIAL;
