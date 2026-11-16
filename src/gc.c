@@ -231,6 +231,13 @@ garbage_collect(int testing)
     abort = abort || set_ref_in_popups(copyID);
 #endif
 
+    // redraw listener callbacks
+    abort = abort || set_ref_in_redraw_listeners(copyID);
+
+#ifdef FEAT_SOUND
+    abort = abort || set_ref_in_sound_callbacks(copyID);
+#endif
+
     abort = abort || set_ref_in_classes(copyID);
 
     if (!abort)
