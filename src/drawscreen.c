@@ -3771,6 +3771,21 @@ redraw_listener_cleanup(void)
 }
 
 /*
+ * Mark the callbacks of the redraw listeners with "copyID".
+ */
+    int
+set_ref_in_redraw_listeners(int copyID)
+{
+    int	abort = FALSE;
+
+    for (redraw_listener_T *rln = redraw_listeners; !abort && rln != NULL;
+							    rln = rln->rl_next)
+	abort = set_ref_in_callback(&rln->rl_callbacks.on_start, copyID)
+		|| set_ref_in_callback(&rln->rl_callbacks.on_end, copyID);
+    return abort;
+}
+
+/*
  * Return the redraw listener struct with the specified id. Returns NULL if not
  * found.
  */
