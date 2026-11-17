@@ -1773,6 +1773,23 @@ def Test_tuple_string_interop()
     call assert_equal(["let x = ()"], data)
   END
   v9.CheckSourceDefAndScriptSuccess(lines)
+
+  #" A tuple of type any in an interpolated string
+  lines =<< trim END
+    var a: any = ('a', 1)
+    assert_equal("x('a', 1)x", $'x{a}x')
+  END
+  v9.CheckSourceDefAndScriptSuccess(lines)
+
+  #" A tuple in a backtick expression is a list of file names
+  lines =<< trim END
+    :%argdelete
+    VAR t = ('Xtuplefile1', 'Xtuplefile2')
+    argadd `=t`
+    call assert_equal(['Xtuplefile1', 'Xtuplefile2'], argv())
+    :%argdelete
+  END
+  v9.CheckSourceLegacyAndVim9Success(lines)
 enddef
 
 " Test for a return in "finally" block overriding the tuple return value in a
