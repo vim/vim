@@ -1647,8 +1647,8 @@ is_decl_command(cmdidx_T cmdidx)
 }
 
 /*
- * Returns TRUE if variable "idx" of enum "cl" cannot be changed outside the
- * enum: an enum value (a class variable before the "values" class variable).
+ * Returns TRUE if variable "idx" of enum "cl" cannot be changed: an enum value
+ * (a class variable before the "values" class variable).
  * The "name" and "ordinal" object variables are checked separately.
  */
     static int
@@ -1661,6 +1661,29 @@ is_enum_readonly_member(class_T *cl, int is_object, int idx)
 	if (STRCMP(cl->class_class_members[i].ocm_name.string, "values") == 0)
 	    return FALSE;
     return TRUE;
+}
+
+/*
+ * Returns TRUE if class variable "m" with index "idx" of enum "cl" cannot be
+ * changed, also not inside the enum: an enum value or the "values" List.
+ * Also gives an error message.
+ */
+    static int
+enum_class_var_check_ro(class_T *cl, int idx, ocmember_T *m)
+{
+    if (is_enum_readonly_member(cl, FALSE, idx))
+    {
+	semsg(_(e_enumvalue_str_cannot_be_modified), cl->class_name.string,
+		m->ocm_name.string);
+	return TRUE;
+    }
+    if (STRCMP(m->ocm_name.string, "values") == 0)
+    {
+	emsg_var_cl_define(e_variable_is_not_writable_str, m->ocm_name.string,
+		0, cl);
+	return TRUE;
+    }
+    return FALSE;
 }
 
 /*
@@ -1838,6 +1861,9 @@ compile_lhs_class_variable(
     }
 
     ocmember_T	*m = &defcl->class_class_members[lhs->lhs_classmember_idx];
+    if (IS_ENUM(defcl) && !lhs->lhs_has_index
+	    && enum_class_var_check_ro(defcl, lhs->lhs_classmember_idx, m))
+	return FAIL;
     if (oc_var_check_ro(defcl, m))
 	return FAIL;
 
@@ -2132,16 +2158,12 @@ compile_lhs_set_oc_member_type(
 	    semsg(_(msg), cl->class_name.string);
 	    return FAIL;
 	}
-	// Outside of the enum the enum values cannot be changed.  Other
-	// variables are checked below like for a class.
-	if (!inside_class(cctx, cl)
-		&& is_enum_readonly_member(cl, is_object,
-							lhs->lhs_member_idx))
-	{
-	    semsg(_(e_enumvalue_str_cannot_be_modified),
-		    cl->class_name.string, m->ocm_name.string);
+	// The enum values and the "values" List cannot be changed, also not
+	// inside the enum.  Other variables are checked below like for a
+	// class.
+	if (!is_object
+		&& enum_class_var_check_ro(cl, lhs->lhs_member_idx, m))
 	    return FAIL;
-	}
     }
 
     // If it is private member variable, then accessing it outside the
