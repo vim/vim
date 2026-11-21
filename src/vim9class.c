@@ -1744,6 +1744,66 @@ is_duplicate_enum(
 }
 
 /*
+ * "start" points at the '(' or '<' that begins the constructor call of an
+ * enum value (e.g. "(1, 2)" or "<number>(1)").  Return a pointer just after
+ * the matching ')' of the argument list, or NULL when the parentheses are
+ * not balanced.  String literals are skipped so that brackets inside them do
+ * not count.
+ */
+    static char_u *
+enum_value_call_end(char_u *start)
+{
+    char_u	*p = start;
+    int		depth = 0;
+
+    // Optional generic type arguments "<...>".
+    if (*p == '<')
+    {
+	for (; *p != NUL; ++p)
+	{
+	    if (*p == '<')
+		++depth;
+	    else if (*p == '>' && --depth == 0)
+	    {
+		++p;
+		break;
+	    }
+	}
+	if (depth != 0)
+	    return NULL;
+	p = skipwhite(p);
+    }
+
+    if (*p != '(')
+	return NULL;
+
+    for (; *p != NUL; ++p)
+    {
+	if (*p == '"' || *p == '\'')
+	{
+	    int	    quote = *p;
+
+	    for (++p; *p != NUL; ++p)
+	    {
+		if (quote == '"' && *p == '\\' && p[1] != NUL)
+		    ++p;
+		else if (quote == '\'' && *p == '\'' && p[1] == '\'')
+		    ++p;
+		else if (*p == quote)
+		    break;
+	    }
+	    if (*p == NUL)
+		return NULL;
+	}
+	else if (*p == '(')
+	    ++depth;
+	else if (*p == ')' && --depth == 0)
+	    return p + 1;
+    }
+    return NULL;
+}
+
+/*
  * Parse the enum values in "line" separated by comma and add them to "gap".
  * If the last enum value is found, then "enum_end" is set to TRUE.
  */
@@ -1809,6 +1869,21 @@ enum_parse_values(
 
 	    while (*expr_start && *expr_start != '(' && *expr_start != '<')
 		expr_start++;
+
+	    // An enum value is "Name" or "Name(args)"; it must end at the
+	    // ')' of the argument list.  A trailing expression (e.g.
+	    // "A().name", "A()->Func()") would be stored as the value and
+	    // make it something other than an enum object.
+	    char_u *call_end = enum_value_call_end(expr_start);
+	    if (call_end != NULL)
+	    {
+		char_u *trailing = skipwhite(call_end);
+		if (trailing < expr_end && !vim9_comment_start(trailing))
+		{
+		    semsg(_(e_trailing_characters_str), trailing);
+		    break;
+		}
+	    }
 
 	    if (expr_end > expr_start)
 		init_expr = vim_strnsave(expr_start, expr_end - expr_start);
