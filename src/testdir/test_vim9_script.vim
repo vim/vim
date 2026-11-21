@@ -4065,7 +4065,19 @@ def Test_for_loop_fails()
         echo i
       endfor
   END
-  v9.CheckDefExecAndScriptFailure(lines, ['E1017:', 'E1041:'])
+  # the message has the name only, not the rest of the line
+  v9.CheckDefExecFailure(lines, ['E1017: Variable already declared: i$'])
+  v9.CheckScriptFailure(['vim9script'] + lines,
+      'E1041: Redefining script item: "i"', 3)
+
+  # also with a type
+  lines =<< trim END
+    var i = 0
+    for i: number in [1, 2, 3]
+      echo i
+    endfor
+  END
+  v9.CheckDefExecFailure(lines, ['E1017: Variable already declared: i$'], 2)
 
   lines =<< trim END
       var l = [0]
@@ -4277,7 +4289,7 @@ def Test_for_loop_unpack()
         echo v1
       endfor
   END
-  v9.CheckDefExecFailure(lines, 'E1017:', 1)
+  v9.CheckDefExecFailure(lines, ['E1017: Variable already declared: v1$'], 1)
 
   lines =<< trim END
       for [a, b] in g:listlist
