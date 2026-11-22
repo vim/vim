@@ -1739,6 +1739,7 @@ get_lambda_tv(
 	    ga_clear(&arg_objm);
 	}
 	ga_clear_strings(&newargs);
+	ga_clear_strings(&default_args);
 	return white_error ? FAIL : NOTDONE;
     }
     *arg = s;
