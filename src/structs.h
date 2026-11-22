@@ -1716,6 +1716,7 @@ struct itf2class_S {
 #define CLASS_EXTENDED	    0x2	    // another class extends this one
 #define CLASS_ABSTRACT	    0x4	    // abstract class
 #define CLASS_ENUM	    0x8	    // enum
+#define CLASS_INCOMPLETE    0x10    // definition not finished or failed
 
 // "class_T": used for v_class of typval of VAR_CLASS
 // Also used for an interface (class_flags has CLASS_INTERFACE).
@@ -1766,6 +1767,7 @@ struct class_S
 
 #define IS_INTERFACE(cl)	((cl)->class_flags & CLASS_INTERFACE)
 #define IS_ENUM(cl)		((cl)->class_flags & CLASS_ENUM)
+#define IS_INCOMPLETE(cl)	((cl)->class_flags & CLASS_INCOMPLETE)
 
 // Used for v_object of typval of VAR_OBJECT.
 // The member variables follow in an array of typval_T.

@@ -353,6 +353,8 @@ validate_extends_class(
 	// a class cannot extend an enum.
 	semsg(_(e_cannot_extend_str), extends_name);
     }
+    else if (IS_INCOMPLETE(tv.vval.v_class))
+	semsg(_(e_cannot_use_str_definition_failed), extends_name);
     else
     {
 	class_T *extends_cl = tv.vval.v_class;
@@ -887,6 +889,14 @@ validate_implements_classes(
 		|| !IS_INTERFACE(tv.vval.v_class))
 	{
 	    semsg(_(e_not_valid_interface_str), impl);
+	    success = FALSE;
+	    clear_tv(&tv);
+	    break;
+	}
+
+	if (IS_INCOMPLETE(tv.vval.v_class))
+	{
+	    semsg(_(e_cannot_use_str_definition_failed), impl);
 	    success = FALSE;
 	    clear_tv(&tv);
 	    break;
@@ -2355,6 +2365,8 @@ early_ret:
 	cl->class_flags = CLASS_INTERFACE;
     else if (is_abstract)
 	cl->class_flags = CLASS_ABSTRACT;
+    // Cannot be used until the definition is finished.
+    cl->class_flags |= CLASS_INCOMPLETE;
 
     cl->class_refcount = 1;
     cl->class_name.length = (size_t)(name_end - name_start);
@@ -2970,6 +2982,10 @@ early_ret:
 
 	update_builtin_method_index(cl);
 
+	// The class is complete, the initializers of the class variables may
+	// use it.
+	cl->class_flags &= ~CLASS_INCOMPLETE;
+
 	class_created(cl);
 
 	// Allocate a typval for each class member and initialize it.  Keep a
@@ -3502,6 +3518,14 @@ class_object_index(
     if (cl == NULL)
     {
 	emsg(_(e_incomplete_type));
+	return FAIL;
+    }
+
+    // A class whose definition failed cannot be used.  An object created
+    // before the failure can still be used.
+    if (rettv->v_type == VAR_CLASS && IS_INCOMPLETE(cl))
+    {
+	semsg(_(e_cannot_use_str_definition_failed), cl->class_name.string);
 	return FAIL;
     }
 
