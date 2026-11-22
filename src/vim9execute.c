@@ -6886,10 +6886,21 @@ call_def_function(
     CLEAR_FIELD(ectx);
     ectx.ec_dfunc_idx = ufunc->uf_dfunc_idx;
     ga_init2(&ectx.ec_stack, sizeof(typval_T), 500);
-    if (GA_GROW_FAILS(&ectx.ec_stack, 20))
     {
-	funcdepth_decrement();
-	return FAIL;
+	// Make room for the arguments, the omitted default arguments, the
+	// varargs list, the frame and the local variables, they are stored
+	// below without checking the size of the stack.
+	dfunc_T	*dfunc = ((dfunc_T *)def_functions.ga_data)
+							 + ufunc->uf_dfunc_idx;
+	int	argcount = total_argc > ufunc->uf_args.ga_len
+					? total_argc : ufunc->uf_args.ga_len;
+
+	if (GA_GROW_FAILS(&ectx.ec_stack, argcount + 1 + STACK_FRAME_SIZE
+			      + dfunc->df_varcount + dfunc->df_has_closure))
+	{
+	    funcdepth_decrement();
+	    return FAIL;
+	}
     }
     ga_init2(&ectx.ec_trystack, sizeof(trycmd_T), 10);
     ga_init2(&ectx.ec_funcrefs, sizeof(partial_T *), 10);

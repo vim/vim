@@ -861,6 +861,20 @@ def Test_call_default_args()
   v9.CheckScriptSuccess(lines)
 enddef
 
+" A function with more arguments and local variables than fit in the initial
+" execution stack.  Only detected with ASan or valgrind.
+def Test_call_many_args_and_locals()
+  var args = range(500)->mapnew((_, i) => $'a{i} = {i}')->join(', ')
+  var lines = ['vim9script', $'def F({args}): number', '  return a0 + a499',
+        'enddef', 'assert_equal(499, F())', 'assert_equal(509, F(10))']
+  v9.CheckSourceSuccess(lines)
+
+  lines = ['vim9script', 'def F(): number']
+        + range(600)->mapnew((_, i) => $'  var x{i} = {i}')
+        + ['  return x0 + x599', 'enddef', 'assert_equal(599, F())']
+  v9.CheckSourceSuccess(lines)
+enddef
+
 def Test_using_vnone_default()
   var lines =<< trim END
       vim9script
