@@ -359,6 +359,16 @@ func Test_exists_funcarg()
   call FuncArg_Tests("arg1", "arg2")
 endfunc
 
+" exists() with the name of a lambda.
+func Test_exists_lambda()
+  let L = {-> 1}
+  call assert_equal(1, exists('*' .. get(L, 'name')))
+  vim9cmd g:V = () => 1
+  call assert_equal(1, exists('*' .. get(g:V, 'name')))
+  unlet g:V
+  call assert_equal(0, exists('*<lambda>999999'))
+endfunc
+
 " Test for using exists() with class and object variables and methods.
 func Test_exists_class_object()
   let lines =<< trim END
