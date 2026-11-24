@@ -795,6 +795,38 @@ func Test_blob_lock()
   call v9.CheckScriptFailure(lines, 'E741:')
 endfunc
 
+" A locked Blob is not changed by map() and reverse(), and not by add() in a
+" compiled function.
+func Test_blob_lock_change()
+  let b = 0z0011
+  lockvar b
+  call assert_fails('call map(b, "v:val + 1")', 'E741: Value is locked: map() argument')
+  call assert_fails('call reverse(b)', 'E741: Value is locked: reverse() argument')
+  call assert_equal(0z0011, b)
+  call assert_equal(0z0112, mapnew(b, 'v:val + 1'))
+  unlockvar b
+
+  let lines =<< trim END
+    vim9script
+    g:lb = 0z0011
+    lockvar g:lb
+    def AddIt()
+      var b: blob = g:lb
+      add(b, 2)
+    enddef
+    def Rev()
+      var b: blob = g:lb
+      reverse(b)
+    enddef
+    assert_fails('AddIt()', 'E741: Value is locked: add() argument')
+    assert_fails('Rev()', 'E741: Value is locked: reverse() argument')
+    assert_equal(0z0011, g:lb)
+    unlockvar g:lb
+    unlet g:lb
+  END
+  call v9.CheckScriptSuccess(lines)
+endfunc
+
 func Test_blob_sort()
   call v9.CheckLegacyAndVim9Failure(['call sort([1.0, 0z11], "f")'], 'E975:')
   call v9.CheckLegacyAndVim9Failure(['call sort([11, 0z11], "N")'], 'E974:')

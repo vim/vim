@@ -672,7 +672,9 @@ blob_filter_map(
 	rettv->v_type = VAR_BLOB;
 	rettv->vval.v_blob = NULL;
     }
-    if (b == NULL || (filtermap == FILTERMAP_FILTER
+    // filter() and map() change the Blob, mapnew() and foreach() don't.
+    if (b == NULL || ((filtermap == FILTERMAP_FILTER
+				|| filtermap == FILTERMAP_MAP)
 			    && value_check_lock(b->bv_lock, arg_errmsg, TRUE)))
 	return;
 
@@ -984,6 +986,10 @@ blob_reduce(
 blob_reverse(blob_T *b, typval_T *rettv)
 {
     long    i, len = blob_len(b);
+
+    if (b != NULL && value_check_lock(b->bv_lock,
+				  (char_u *)N_("reverse() argument"), TRUE))
+	return;
 
     for (i = 0; i < len / 2; i++)
     {
