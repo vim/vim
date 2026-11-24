@@ -652,7 +652,8 @@ blob_filter_map(
     typval_T	tv;
     varnumber_T	val;
     blob_T	*b_ret;
-    int		idx = 0;
+    int		len;
+    int		kept = 0;
     int		rem;
     typval_T	newtv;
     funccall_T	*fc;
@@ -686,14 +687,18 @@ blob_filter_map(
     // Create one funccall_T for all eval_expr_typval() calls.
     fc = eval_expr_get_funccal(expr, &newtv);
 
-    for (i = 0; i < b->bv_ga.ga_len; i++)
+    // Visit only the bytes present now.  A callback that unlocks the Blob
+    // can change it: stop at its new end.  filter() moves each kept byte
+    // once and removes the others at the end.
+    len = b->bv_ga.ga_len;
+    for (i = 0; i < len; i++)
     {
 	tv.v_type = VAR_NUMBER;
 	val = blob_get(b, i);
 	tv.vval.v_number = val;
-	set_vim_var_nr(VV_KEY, idx);
+	set_vim_var_nr(VV_KEY, i);
 	if (filter_map_one(&tv, expr, filtermap, fc, &newtv, &rem) == FAIL
-		|| did_emsg)
+		|| did_emsg || i >= b->bv_ga.ga_len)
 	    break;
 	if (filtermap != FILTERMAP_FOREACH)
 	{
@@ -705,20 +710,27 @@ blob_filter_map(
 	    }
 	    if (filtermap != FILTERMAP_FILTER)
 	    {
-		if (newtv.vval.v_number != val)
+		if (newtv.vval.v_number != val && i < b_ret->bv_ga.ga_len)
 		    blob_set(b_ret, i, newtv.vval.v_number);
 	    }
-	    else if (rem)
-	    {
-		char_u *p = (char_u *)blob_arg->bv_ga.ga_data;
-
-		mch_memmove(p + i, p + i + 1,
-			    (size_t)b->bv_ga.ga_len - i - 1);
-		--b->bv_ga.ga_len;
-		--i;
-	    }
+	    else if (!rem)
+		blob_set(b, kept++, blob_get(b, i));
 	}
-	++idx;
+    }
+
+    if (filtermap == FILTERMAP_FILTER && kept < i)
+    {
+	// Keep the bytes that were not visited: after an error, or added by
+	// the callback.
+	if (b->bv_ga.ga_len > i)
+	{
+	    char_u *p = (char_u *)b->bv_ga.ga_data;
+
+	    mch_memmove(p + kept, p + i, (size_t)(b->bv_ga.ga_len - i));
+	    b->bv_ga.ga_len -= i - kept;
+	}
+	else if (b->bv_ga.ga_len > kept)
+	    b->bv_ga.ga_len = kept;
     }
 
     b->bv_lock = prev_lock;
