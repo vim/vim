@@ -903,7 +903,8 @@ add({object}, {expr})					*add()*
 			:call add(mylist, "woodstock")
 <		Note that when {expr} is a |List| it is appended as a single
 		item.  Use |extend()| to concatenate |Lists|.
-		When {object} is a |Blob| then  {expr} must be a number.
+		When {object} is a |Blob| then {expr} must be a number from 0
+		to 255, otherwise E1239 is given.
 		Use |insert()| to add an item at another position.
 		Returns 1 if {object} is not a |List| or a |Blob|.
 
@@ -6657,6 +6658,8 @@ insert({object}, {item} [, {idx}])			*insert()*
 <		The last example can be done simpler with |add()|.
 		Note that when {item} is a |List| it is inserted as a single
 		item.  Use |extend()| to concatenate |Lists|.
+		When {object} is a |Blob| then {item} must be a number from 0
+		to 255, otherwise E1239 is given.
 
 		Can also be used as a |method|: >
 			mylist->insert(item)
@@ -7418,7 +7421,8 @@ map({expr1}, {expr2})					*map()*
 		{expr1} must be a |List|, |String|, |Blob| or |Dictionary|.
 		When {expr1} is a |List| or |Dictionary|, replace each
 		item in {expr1} with the result of evaluating {expr2}.
-		For a |Blob| each byte is replaced.
+		For a |Blob| each byte is replaced; the result must be a
+		number from 0 to 255, otherwise E1239 is given.
 		For a |String|, each character, including composing
 		characters, is replaced.
 		If the item type changes you may want to use |mapnew()| to

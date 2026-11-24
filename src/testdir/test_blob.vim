@@ -401,6 +401,21 @@ func Test_blob_add()
   call assert_equal(0z001133, b)
   call assert_equal(1, add(test_null_blob(), 0x22))
 
+  for v in [256, -1, 0x100000001]
+    let lines =<< trim eval END
+      VAR b = 0z0011
+      call add(b, {v})
+    END
+    call v9.CheckLegacyAndVim9Failure(lines,
+          \ printf('E1239: Invalid value for blob: 0x%X', v))
+  endfor
+  " compiled add() of a Blob variable
+  let lines =<< trim END
+    var b: blob = 0z0011
+    add(b, 256)
+  END
+  call v9.CheckDefExecFailure(lines, 'E1239: Invalid value for blob: 0x100', 2)
+
   let lines =<< trim END
       VAR b = 0z0011
       call add(b, [9])
@@ -622,6 +637,15 @@ func Test_blob_map()
   END
   call v9.CheckLegacyAndVim9Failure(lines, 'E978:')
   call assert_fails('echo map(0z10, "a10")', 'E121:')
+
+  " a value outside 0-255 is an error
+  call v9.CheckLegacyAndVim9Failure(['VAR b = 0z0011', 'call map(b, "256")'],
+        \ 'E1239: Invalid value for blob: 0x100')
+  call v9.CheckLegacyAndVim9Failure(['VAR b = 0z0011', 'call mapnew(b, "-1")'],
+        \ 'E1239: Invalid value for blob: 0xFFFFFFFFFFFFFFFF')
+  let b = 0z0011
+  silent! call map(b, '256')
+  call assert_equal(0z0011, b)
 endfunc
 
 func Test_blob_index()
@@ -657,13 +681,20 @@ func Test_blob_insert()
       VAR b = 0zDEADBEEF
       call insert(b, -1)
   END
-  call v9.CheckLegacyAndVim9Failure(lines, 'E475:')
+  call v9.CheckLegacyAndVim9Failure(lines, 'E1239: Invalid value for blob: 0xFFFFFFFFFFFFFFFF')
 
   let lines =<< trim END
       VAR b = 0zDEADBEEF
       call insert(b, 257)
   END
-  call v9.CheckLegacyAndVim9Failure(lines, 'E475:')
+  call v9.CheckLegacyAndVim9Failure(lines, 'E1239: Invalid value for blob: 0x101')
+
+  " the value is checked before it is stored in an int
+  let lines =<< trim END
+    VAR b = 0zDEADBEEF
+    call insert(b, 0x100000000)
+  END
+  call v9.CheckLegacyAndVim9Failure(lines, 'E1239: Invalid value for blob: 0x100000000')
 
   let lines =<< trim END
       VAR b = 0zDEADBEEF

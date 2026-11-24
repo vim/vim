@@ -560,6 +560,11 @@ blob_add(typval_T *argvars, typval_T *rettv)
     n = tv_get_number_chk(&argvars[1], &error);
     if (error)
 	return;
+    if (n < 0 || n > 255)
+    {
+	semsg(_(e_invalid_value_for_blob_nr), n);
+	return;
+    }
 
     ga_append(&b->bv_ga, (int)n);
     copy_tv(&argvars[0], rettv);
@@ -714,6 +719,12 @@ blob_filter_map(
 	    }
 	    if (filtermap != FILTERMAP_FILTER)
 	    {
+		if (newtv.vval.v_number < 0 || newtv.vval.v_number > 255)
+		{
+		    semsg(_(e_invalid_value_for_blob_nr),
+							newtv.vval.v_number);
+		    break;
+		}
 		if (newtv.vval.v_number != val && i < b_ret->bv_ga.ga_len)
 		    blob_set(b_ret, i, newtv.vval.v_number);
 	    }
@@ -751,7 +762,8 @@ blob_insert_func(typval_T *argvars, typval_T *rettv)
     blob_T	*b = argvars[0].vval.v_blob;
     long	before = 0;
     int		error = FALSE;
-    int		val, len;
+    varnumber_T	val;
+    int		len;
     char_u	*p;
 
     if (b == NULL)
@@ -781,7 +793,7 @@ blob_insert_func(typval_T *argvars, typval_T *rettv)
 	return;
     if (val < 0 || val > 255)
     {
-	semsg(_(e_invalid_argument_str), tv_get_string(&argvars[1]));
+	semsg(_(e_invalid_value_for_blob_nr), val);
 	return;
     }
 
@@ -789,7 +801,7 @@ blob_insert_func(typval_T *argvars, typval_T *rettv)
 	return;
     p = (char_u *)b->bv_ga.ga_data;
     mch_memmove(p + before + 1, p + before, (size_t)len - before);
-    *(p + before) = val;
+    *(p + before) = (char_u)val;
     ++b->bv_ga.ga_len;
 
     copy_tv(&argvars[0], rettv);
