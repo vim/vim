@@ -6086,8 +6086,8 @@ f_get(typval_T *argvars, typval_T *rettv)
 
     if (argvars[0].v_type == VAR_BLOB)
     {
-	int error = FALSE;
-	int idx = tv_get_number_chk(&argvars[1], &error);
+	int		error = FALSE;
+	varnumber_T	idx = tv_get_number_chk(&argvars[1], &error);
 
 	if (!error)
 	{
@@ -6098,7 +6098,8 @@ f_get(typval_T *argvars, typval_T *rettv)
 		rettv->vval.v_number = -1;
 	    else
 	    {
-		rettv->vval.v_number = blob_get(argvars[0].vval.v_blob, idx);
+		rettv->vval.v_number = blob_get(argvars[0].vval.v_blob,
+								   (int)idx);
 		tv = rettv;
 	    }
 	}
@@ -9297,7 +9298,7 @@ index_func_blob(typval_T *argvars, typval_T *rettv)
 {
     typval_T	tv;
     blob_T	*b;
-    int		start = 0;
+    varnumber_T	start = 0;
     int		error = FALSE;
     int		ic = FALSE;
 
@@ -9319,10 +9320,10 @@ index_func_blob(typval_T *argvars, typval_T *rettv)
 	    start = 0;
     }
 
-    for (int idx = start; idx < blob_len(b); ++idx)
+    for (varnumber_T idx = start; idx < blob_len(b); ++idx)
     {
 	tv.v_type = VAR_NUMBER;
-	tv.vval.v_number = blob_get(b, idx);
+	tv.vval.v_number = blob_get(b, (int)idx);
 	if (tv_equal(&tv, &argvars[1], ic))
 	{
 	    rettv->vval.v_number = idx;

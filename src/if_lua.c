@@ -1257,12 +1257,12 @@ luaV_blob_index(lua_State *L)
     blob_T *b = luaV_unbox(L, luaV_Blob, 1);
     if (lua_isnumber(L, 2))
     {
-	int idx = luaL_checkinteger(L, 2);
+	lua_Integer idx = luaL_checkinteger(L, 2);
 	if (idx < 0)
 	    // Negative index is relative to the end.
-	    idx += (int) blob_len(b);
+	    idx += blob_len(b);
 	if (idx >= 0 && idx < blob_len(b))
-	    lua_pushnumber(L, (lua_Number) blob_get(b, idx));
+	    lua_pushnumber(L, (lua_Number) blob_get(b, (int)idx));
 	else
 	    lua_pushnil(L);
     }
@@ -1293,15 +1293,15 @@ luaV_blob_newindex(lua_State *L)
 	return 0;
 
     long len = blob_len(b);
-    int idx = luaL_checkinteger(L, 2);
+    lua_Integer idx = luaL_checkinteger(L, 2);
     int val = luaL_checkinteger(L, 3);
     if (idx < 0)
 	// Negative index is relative to the end.
-	idx += (int) len;
+	idx += len;
     if ((idx >= 0 && idx < len)
 	    || (idx == len && ga_grow(&b->bv_ga, 1) == OK))
     {
-	blob_set(b, idx, (char_u) val);
+	blob_set(b, (int)idx, (char_u) val);
 	if (idx == len)
 	    ++b->bv_ga.ga_len;
     }
