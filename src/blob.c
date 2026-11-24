@@ -82,7 +82,11 @@ blob_copy(blob_T *orig)
 	copy->bv_ga.ga_data =
 	    vim_memsave(orig->bv_ga.ga_data, len);
 	if (copy->bv_ga.ga_data == NULL)
-	    len = 0;
+	{
+	    // Out of memory: don't return an empty copy as if it was a copy.
+	    vim_free(copy);
+	    return NULL;
+	}
     }
     copy->bv_ga.ga_len = len;
     copy->bv_ga.ga_maxlen = len;
@@ -617,12 +621,12 @@ blob_remove(typval_T *argvars, typval_T *rettv, char_u *arg_errmsg)
     newblob = blob_alloc();
     if (newblob == NULL)
 	return;
-    newblob->bv_ga.ga_len = end - idx + 1;
     if (ga_grow(&newblob->bv_ga, end - idx + 1) == FAIL)
     {
-	vim_free(newblob);
+	blob_free(newblob);
 	return;
     }
+    newblob->bv_ga.ga_len = end - idx + 1;
     p = (char_u *)b->bv_ga.ga_data;
     mch_memmove((char_u *)newblob->bv_ga.ga_data, p + idx,
 	    (size_t)(end - idx + 1));
@@ -988,7 +992,10 @@ f_blob2list(typval_T *argvars, typval_T *rettv)
     len = blob_len(blob);
     l = list_alloc_with_items(len);
     if (l == NULL)
+    {
+	rettv_list_set(rettv, NULL);
 	return;
+    }
     rettv_list_set(rettv, l);
 
     tv.v_type = VAR_NUMBER;
