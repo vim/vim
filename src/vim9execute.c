@@ -2754,7 +2754,13 @@ execute_storerange(isn_T *iptr, ectx_T *ectx)
 	    n2 = tv_get_number_chk(tv_idx2, NULL);
 	bloblen = blob_len(tv_dest->vval.v_blob);
 
-	if (check_blob_index(bloblen, n1, FALSE) == FAIL
+	if (tv->v_type != VAR_BLOB || tv->vval.v_blob == NULL)
+	{
+	    // With type "any" the value was not checked at compile time.
+	    emsg(_(e_slice_requires_list_or_blob_value));
+	    status = FAIL;
+	}
+	else if (check_blob_index(bloblen, n1, FALSE) == FAIL
 		|| check_blob_range(bloblen, n1, n2, FALSE) == FAIL)
 	    status = FAIL;
 	else
