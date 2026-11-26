@@ -2613,7 +2613,7 @@ clip_reset_wayland(void)
 	    || clip_init_wayland() == FAIL)
 	return FAIL;
 
-    choose_clipmethod();
+    choose_clipmethod(TRUE);
     return OK;
 }
 
@@ -3151,14 +3151,14 @@ clipmethod_to_str(clipmethod_T method)
  * error message on failure else NULL.
  */
     char *
-choose_clipmethod(void)
+choose_clipmethod(bool use_env_default)
 {
     clipmethod_T method = get_clipmethod(p_cpm);
 
 #if defined(FEAT_CLIPBOARD_OSC52) && defined(FEAT_CLIPBOARD)
-    // With explicit runtime opt-in and no explicit user ordering, prefer
-    // OSC52 without rewriting 'clipmethod'.
-    if (method != CLIPMETHOD_OSC52
+    // VIMOSC52=1 may choose OSC52 only as Vim’s fallback when 'clipmethod' is unset.
+    if (use_env_default
+	    && method != CLIPMETHOD_OSC52
 	    && !option_was_set((char_u *)"clipmethod")
 	    && term_osc52_is_enabled())
     {
@@ -3255,7 +3255,7 @@ ex_clipreset(exarg_T *eap UNUSED)
 {
     clipmethod_T prev = clipmethod;
 
-    choose_clipmethod();
+    choose_clipmethod(TRUE);
 
     if (clipmethod == CLIPMETHOD_NONE)
 	smsg(_("Could not find a way to access the clipboard."));

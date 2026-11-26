@@ -1500,7 +1500,7 @@ expand_set_clipboard(optexpand_T *args, int *numMatches, char_u ***matches)
     char *
 did_set_clipmethod(optset_T *args UNUSED)
 {
-    return choose_clipmethod();
+    return choose_clipmethod(FALSE);
 }
 
     int

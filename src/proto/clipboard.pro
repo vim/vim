@@ -37,7 +37,7 @@ void may_set_selection(void);
 int clip_init_wayland(void);
 void clip_uninit_wayland(void);
 int clip_reset_wayland(void);
-char *choose_clipmethod(void);
+char *choose_clipmethod(bool use_env_default);
 void ex_clipreset(exarg_T *eap);
 void adjust_clip_reg(int *rp);
 char *did_set_clipboard(optset_T *args);

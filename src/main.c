@@ -488,7 +488,7 @@ x_restore_state(void)
     starttermcap();
     scroll_start();
     redraw_later_clear();
-    choose_clipmethod();
+    choose_clipmethod(TRUE);
 }
 #endif
 
@@ -708,7 +708,7 @@ vim_main2(void)
 # endif
 
 # ifdef HAVE_CLIPMETHOD
-    choose_clipmethod();
+    choose_clipmethod(TRUE);
 # endif
 
     /*
