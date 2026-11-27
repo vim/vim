@@ -1,7 +1,7 @@
 " Vim syntax file generator
 " Language:		 Vim script
 " Maintainer:	 Hirohito Higashi (h_east)
-" Last Change: 2026 Oct 08
+" Last Change: 2026 Dec 01
 
 scriptversion 4
 
@@ -363,6 +363,7 @@ function s:get_vim_command_type(cmd_name)
 		join
 		k
 		language
+		legacy
 		let
 		ldo
 		lfdo
@@ -443,6 +444,7 @@ function s:get_vim_command_type(cmd_name)
 		unmap
 		var
 		vglobal
+		vim9cmd
 		vim9script
 		vimgrep
 		vimgrepadd

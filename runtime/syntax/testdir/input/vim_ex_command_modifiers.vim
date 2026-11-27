@@ -316,3 +316,10 @@ function Foo()
   silent! execute (nr+1) . 'd _'
 endfunction
 
+vim9cmd 8->list2blob()
+legacy  8->l " ist2blob()
+vim9cmd legacy 8->l " ist2blob()
+legacy vim9cmd 8->list2blob()
+vim9cmd legacy vim9cmd 8->list2blob()
+legacy vim9cmd legacy  8->l " ist2blob()
+
