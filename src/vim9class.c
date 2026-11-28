@@ -1770,7 +1770,8 @@ enum_parse_values(
 	if (*p == '#')
 	    break;
 
-	if (!eval_isnamec1(*p))
+	// A name starting with "_" would be a protected class variable.
+	if (!eval_isnamec1(*p) || *p == '_')
 	{
 	    semsg(_(e_invalid_enum_value_declaration_str), p);
 	    break;
@@ -3150,6 +3151,13 @@ get_member_tv(
     }
     else
     {
+	if (cl->class_members_tv[m_idx].v_type == VAR_UNKNOWN)
+	{
+	    // used by the initializer of an earlier class variable
+	    semsg(_(e_class_variable_str_used_before_initialized),
+							   m->ocm_name.string);
+	    return FAIL;
+	}
 	copy_tv(&cl->class_members_tv[m_idx], rettv);
 	set_tv_type(rettv, m->ocm_type);
 	class_unref(cl);
