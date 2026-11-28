@@ -79,3 +79,59 @@ func Test_osc52_clipmethod_selected()
     let &clipmethod = save_cpm
   endtry
 endfunc
+
+func Osc52HandoffOutput(state, channel, msg)
+  let a:state.output ..= a:msg
+  if !a:state.queried && stridx(a:state.output, "\e]52;c;?\x07") >= 0
+    let a:state.queried = 1
+    " Arrive after the OSC52 read timeout, during Vim's exit cleanup.
+    let a:state.timer = timer_start(120,
+          \ {-> ch_sendraw(a:channel, "\<Esc>]52;c;bGVhay1tZQ==\x07")})
+  endif
+endfunc
+
+func Test_osc52_late_reply_before_shell_handoff()
+  CheckUnix
+  CheckFeature job
+  CheckFeature timers
+  CheckFeature termresponse
+  CheckExecutable python3
+
+  let reader =<< trim END
+    import os, select, termios, tty
+    old = termios.tcgetattr(0)
+    tty.setraw(0)
+    data = os.read(0, 1024) if select.select([0], [], [], 0.3)[0] else b''
+    termios.tcsetattr(0, termios.TCSANOW, old)
+    with open('Xosc52handoffinput', 'wb') as output:
+        output.write(data)
+  END
+  call writefile(reader, 'Xosc52handoff.py', 'D')
+  call writefile(['set clipmethod=osc52 t_RV= t_RF= t_u7=',
+        \ 'set lines=2 termbackgroundwait=0',
+        \ 'set t_ti=START-TERMCAP t_te=STOP-TERMCAP'],
+        \ 'Xosc52handoffvimrc', 'D')
+  defer delete('Xosc52handoffinput')
+  call delete('Xosc52handoffinput')
+
+  let cmd = GetVimCommandCleanTerm() .. ' -u Xosc52handoffvimrc'
+        \ .. ' -c "let g:osc52_test = getreg(''+'')"'
+        \ .. ' -c "qall!" && python3 Xosc52handoff.py'
+  let state = #{output: '', queried: 0, timer: -1}
+  let job = job_start(cmd, #{pty: 1, out_mode: 'raw',
+        \ env: #{TERM: 'xterm', COLORFGBG: '', VIMOSC52: '1'},
+        \ out_cb: function('Osc52HandoffOutput', [state])})
+  try
+    call WaitForAssert({-> assert_equal('dead', job_status(job))})
+    call assert_equal(0, job_info(job).exitval)
+    call assert_true(state.queried)
+    call assert_true(state.timer > 0)
+    call assert_equal([], timer_info(state.timer))
+    call assert_equal([], readfile('Xosc52handoffinput', 'b'))
+  finally
+    if state.timer > 0
+      call timer_stop(state.timer)
+    endif
+    call job_stop(job, 'kill')
+  endtry
+endfunc

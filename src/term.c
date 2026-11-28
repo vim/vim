@@ -105,6 +105,10 @@ typedef struct {
     time_t		    tr_start;	// when request was sent, -1 for never
 } termrequest_T;
 
+#ifdef FEAT_TERMRESPONSE
+static void termrequest_sent(termrequest_T *status);
+#endif
+
 // Holds state for current OSC response.
 typedef struct
 {
@@ -121,6 +125,13 @@ typedef struct
 } oscstate_T;
 
 #define TERMREQUEST_INIT {STATUS_GET, -1}
+
+#if defined(FEAT_TERMRESPONSE) && defined(FEAT_CLIPBOARD_OSC52)
+static termrequest_T osc52_status[2] = {
+    TERMREQUEST_INIT,
+    TERMREQUEST_INIT
+};
+#endif
 
 // Request Terminal Version status:
 static termrequest_T crv_status = TERMREQUEST_INIT;
@@ -179,6 +190,10 @@ static termrequest_T *all_termrequests[] = {
     &winpos_status,
     &decrqm_status,
     &rcu_status,
+# ifdef FEAT_CLIPBOARD_OSC52
+    &osc52_status[0],
+    &osc52_status[1],
+# endif
     NULL
 };
 
@@ -1686,6 +1701,9 @@ term_osc52_request(int regname)
     if (msg == NULL)
 	return;
 
+#ifdef FEAT_TERMRESPONSE
+    termrequest_sent(&osc52_status[idx]);
+#endif
     out_str((char_u *)msg);
     out_flush();
     vim_free(msg);
@@ -1741,6 +1759,10 @@ handle_osc52_read(int regname, char_u *b64)
 	end = (char_u *)strstr((char *)b64, "\033\\");
     if (end == NULL)
 	return;
+
+#ifdef FEAT_TERMRESPONSE
+    osc52_status[regname == '*' ? 0 : 1].tr_progress = STATUS_GOT;
+#endif
     if (end == b64)
     {
 	str = (char_u *)"";
@@ -4361,7 +4383,7 @@ stoptermcap(void)
     if (!gui.in_use && !gui.starting)
 # endif
     {
-	// May need to discard T_CRV, T_U7 or T_RBG response.
+	// May need to drain a terminal response, including an OSC 52 reply.
 	if (termrequest_any_pending())
 	{
 # ifdef UNIX
