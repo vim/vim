@@ -30,6 +30,7 @@ void replace_push(int c);
 int replace_push_mb(char_u *p);
 void replace_join(int off);
 int hkmap(int c);
+void ins_paste_changed(linenr_T lnum, colnr_T col, linenr_T lnume, long xtra);
 int bracketed_paste(paste_mode_T mode, int drop, garray_T *gap);
 void ins_scroll(void);
 void ins_horscroll(void);
