@@ -1316,7 +1316,6 @@ clip_gen_set_selection(Clipboard_T *cbd)
     {
 	int	    regname = (cbd == &clip_plus) ? '+' : '*';
 
-	// The terminal takes over the text; nothing to own or serve.
 	osc52_send_yankreg(regname,
 		get_y_register(regname == '+' ? PLUS_REGISTER
 						 : STAR_REGISTER));
@@ -1374,8 +1373,6 @@ clip_gen_request_selection(Clipboard_T *cbd)
 	}
     }
 # elif defined(FEAT_CLIPBOARD_OSC52)
-    // OSC52 requests are synchronous inside clip_get_selection; this async
-    // entry point is never used for the method.
     (void)cbd;
 # else
     clip_mch_request_selection(cbd);
@@ -2119,9 +2116,7 @@ clip_get_selection(Clipboard_T *cbd)
     cmdarg_T	ca;
 
 #ifdef FEAT_CLIPBOARD_OSC52
-    // OSC52 replies import straight into the '*' or '+' register via
-    // the terminal-response hook; there is no selection object to convert
-    // afterwards.  Respect postponed updates like the other methods.
+    // OSC52 clipboard inserts straight to '*' or '+' via term response.
     if (clipmethod == CLIPMETHOD_OSC52 && !is_clipboard_needs_update())
     {
 	term_osc52_request(cbd == &clip_plus ? '+' : '*');
@@ -3067,13 +3062,8 @@ get_clipmethod(char_u *str)
 	    }
 	}
 #if defined(FEAT_CLIPBOARD_OSC52) && defined(FEAT_CLIPBOARD)
-	// A compiled OSC52 backend is preferred over a same-named provider,
-	// but only with explicit runtime opt-in.  Without it the name falls
-	// through to provider lookup below, so the plugin keeps working and
-	// unknown names still fail.  Builds without the normal clipboard
-	// machinery (e.g. exclusive backends, wired up separately) do not
-	// offer the method at all.
-	else if (STRCMP(buf, "osc52") == 0 && term_osc52_is_enabled())
+	// Native OSC52 is preferred over a provider named "osc52".
+	else if (STRCMP(buf, "osc52") == 0)
 	    method = CLIPMETHOD_OSC52;
 #endif
 	else
@@ -3138,7 +3128,6 @@ clipmethod_to_str(clipmethod_T method)
 # ifdef FEAT_CLIPBOARD_PROVIDER
 	    return clip_provider;
 # else
-	    // No provider support in this build; fall through to "none".
 	    return (char_u *)"none";
 # endif
 	default:
@@ -3154,9 +3143,13 @@ clipmethod_to_str(clipmethod_T method)
 choose_clipmethod(bool use_env_default)
 {
     clipmethod_T method = get_clipmethod(p_cpm);
+    (void)use_env_default;
 
 #if defined(FEAT_CLIPBOARD_OSC52) && defined(FEAT_CLIPBOARD)
-    // VIMOSC52=1 may choose OSC52 only as Vim’s fallback when 'clipmethod' is unset.
+	// VIMOSC52=1 is shorthand for enabling `set clipmethod=osc52` for
+	// server administrators using ssh_config SetEnv who want easy access
+	// across servers without Vim configuration.  It applies only when
+	// 'clipmethod' was not explicitly set.
     if (use_env_default
 	    && method != CLIPMETHOD_OSC52
 	    && !option_was_set((char_u *)"clipmethod")
