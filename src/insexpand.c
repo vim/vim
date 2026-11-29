@@ -3150,19 +3150,7 @@ ins_compl_stop(int c, int prev_mode, int retval)
 	}
     }
     else if (!compl_autocomplete || compl_used_match)
-    {
-	int prev_col = curwin->w_cursor.col;
-
-	// put the cursor on the last char, for 'tw' formatting
-	if (prev_col > 0)
-	    dec_cursor();
-	// only format when something was inserted
-	if (!arrow_used && !ins_need_undo_get() && c != Ctrl_E)
-	    insertchar(NUL, 0, -1);
-	if (prev_col > 0
-		&& ml_get_curline()[curwin->w_cursor.col] != NUL)
-	    inc_cursor();
-    }
+	ins_format_completion(c);
 
     // If the popup menu is displayed pressing CTRL-Y means accepting
     // the selection without inserting anything.  When
@@ -3396,7 +3384,7 @@ ins_compl_prep(int c)
 ins_compl_fixRedoBufForLeader(char_u *ptr_arg)
 {
     int	    len = 0;
-    char_u  *p;
+    char_u  *p, *nl;
     char_u  *ptr = ptr_arg;
 
     if (ptr == NULL)
@@ -3420,8 +3408,17 @@ ins_compl_fixRedoBufForLeader(char_u *ptr_arg)
 	for (p += len; *p != NUL; MB_PTR_ADV(p))
 	    AppendCharToRedobuff(K_BS);
     }
-    if (ptr != NULL)
-	AppendToRedobuffLit(ptr + len, -1);
+
+    for (p = ptr + len; (nl = vim_strchr(p, NL)) != NULL; p = nl + 1)
+    {
+	if (p == ptr + len)
+	    AppendCharToRedobuff(K_COMPL_MARKER);
+	AppendToRedobuffLit(p, (int)(nl - p));
+	AppendCharToRedobuff(NL);
+    }
+    AppendToRedobuffLit(p, -1);
+    if (p != ptr + len)
+	AppendCharToRedobuff(K_COMPL_MARKER);
 }
 
 /*
@@ -6007,8 +6004,9 @@ ins_compl_expand_multiple(char_u *str)
 	    if (curr > start)
 		ins_char_bytes(start, (int)(curr - start));
 
-	    // Handle newline
-	    open_line(FORWARD, OPENLINE_KEEPTRAIL | OPENLINE_FORCE_INDENT, base_indent, NULL);
+	    (void)open_line(FORWARD,
+		    OPENLINE_KEEPTRAIL | OPENLINE_FORCE_INDENT,
+		    base_indent, NULL);
 	    start = curr + 1;
 	}
 	curr++;
