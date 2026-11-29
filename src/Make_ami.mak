@@ -66,7 +66,7 @@ else
 # Classic AmigaOS 3.x (68k) with bebbo-gcc and libnix.
 # Build: make -f Make_ami.mak UNM=AmigaOS3 CC=m68k-amigaos-gcc BUILD=normal
 CFLAGS += -noixemul -std=gnu99 -DWORDS_BIGENDIAN -DHAVE_ERRNO_H
-LDFLAGS = -noixemul -lm
+LDFLAGS = -noixemul -lm -lsocket
 endif
 endif
 endif
@@ -127,6 +127,7 @@ SRC += \
 	fuzzy.c \
 	getchar.c \
 	gc.c \
+	gui_xim.c \
 	hardcopy.c \
 	hardcopy_postscript.c \
 	hashtab.c \
@@ -158,7 +159,6 @@ SRC += \
 	option.c \
 	optionstr.c \
 	os_amiga.c \
-	os_amiga_stubs.c \
 	popupmenu.c \
 	popupwin.c \
 	quickfix.c \
