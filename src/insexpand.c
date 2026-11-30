@@ -2631,10 +2631,11 @@ ins_compl_bs(void)
     p = line + curwin->w_cursor.col;
     MB_PTR_BACK(line, p);
 
-    // Stop completion when the whole word was deleted.  For Omni completion
-    // allow the word to be deleted, we won't match everything.
-    // Respect the 'backspace' option.
-    if ((int)(p - line) - (int)compl_col < 0
+    // Stop completion when the whole word was deleted or the cursor is not in
+    // the completion start line.  For Omni completion allow the word to be
+    // deleted, we won't match everything. Respect the 'backspace' option.
+    if (curwin->w_cursor.lnum != compl_lnum
+	    || (int)(p - line) - (int)compl_col < 0
 	    || ((int)(p - line) - (int)compl_col == 0 && !ctrl_x_mode_omni())
 	    || ctrl_x_mode_eval()
 	    || (!can_bs(BS_START) && (int)(p - line) - (int)compl_col
@@ -6190,7 +6191,7 @@ ins_compl_insert(int move_cursor, int insert_prefix)
 	}
     }
     if (match_at_original_text(compl_shown_match)
-	    || (preinsert && !insert_prefix))
+	    || (preinsert && !insert_prefix && !has_multiple))
 	compl_used_match = FALSE;
     else
 	compl_used_match = TRUE;
