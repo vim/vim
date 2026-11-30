@@ -943,7 +943,8 @@ heredoc_get(exarg_T *eap, char_u *cmd, int script_get, int vim9compile)
 	{
 	    if (compile_all_expr_in_str(str, evalstr, cctx) == FAIL)
 	    {
-		vim_free(theline);
+		if (!heredoc_in_string)
+		    vim_free(theline);
 		vim_free(text_indent);
 		list_free(l);
 		return FAIL;
