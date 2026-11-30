@@ -2241,6 +2241,9 @@ def Test_heredoc()
   END
   v9.CheckDefAndScriptSuccess(lines)
 
+  # missing marker in a string with NL characters
+  assert_fails('execute "var text =<<\none\nEND"', 'E172: Missing marker')
+
   # empty heredoc
   lines =<< trim END
        var text =<< trim TEXT
