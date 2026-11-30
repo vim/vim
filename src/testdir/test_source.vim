@@ -437,6 +437,14 @@ func Test_source_buffer()
   call assert_equal(6, g:XsourcePost)
   call assert_equal(':source buffer=' .. bufnr(), g:XsourcePreFile)
   call assert_equal(':source buffer=' .. bufnr(), g:XsourcePostFile)
+
+  " a heredoc in a range of lines, and one without its end marker
+  %d _
+  call setline(1, ['let g:hd_src =<< END', 'one', 'END', 'let g:hd_src2 = 2'])
+  1,4source
+  call assert_equal([['one'], 2], [g:hd_src, g:hd_src2])
+  call assert_fails('1,2source', "E990: Missing end marker 'END'")
+  unlet g:hd_src g:hd_src2
   augroup Xtest
     au!
   augroup END

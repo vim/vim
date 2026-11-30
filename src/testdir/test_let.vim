@@ -385,7 +385,7 @@ func Test_let_errors()
 endfunc
 
 func Test_let_heredoc_fails()
-  call assert_fails('let v =<< marker', 'E991:')
+  call assert_fails('let v =<< marker', 'E991: Cannot use =<< here')
   try
     exe "let v =<< TEXT | abc | TEXT"
     call assert_report('No exception thrown')
@@ -493,7 +493,7 @@ func Test_let_heredoc_fails()
   endfunc
   END
   call writefile(text, 'XheredocFail', 'D')
-  call assert_fails('source XheredocFail', 'E1145:')
+  call assert_fails('source XheredocFail', 'E1145: Missing heredoc end marker: that')
 
   let text =<< trim CodeEnd
   func MissingEnd()
@@ -501,22 +501,22 @@ func Test_let_heredoc_fails()
   endfunc
   CodeEnd
   call writefile(text, 'XheredocWrong', 'D')
-  call assert_fails('source XheredocWrong', 'E1145:')
+  call assert_fails('source XheredocWrong', 'E1145: Missing heredoc end marker: END')
 
   let text =<< trim TEXTend
     let v =<< " comment
   TEXTend
   call writefile(text, 'XheredocNoMarker', 'D')
-  call assert_fails('source XheredocNoMarker', 'E172:')
+  call assert_fails('source XheredocNoMarker', 'E172: Missing marker')
 
   let text =<< trim TEXTend
     let v =<< text
   TEXTend
   call writefile(text, 'XheredocBadMarker', 'D')
-  call assert_fails('source XheredocBadMarker', 'E221:')
+  call assert_fails('source XheredocBadMarker', 'E221: Marker cannot start with lower case letter')
 
   call writefile(['let v =<< TEXT', 'abc'], 'XheredocMissingMarker', 'D')
-  call assert_fails('source XheredocMissingMarker', 'E990:')
+  call assert_fails('source XheredocMissingMarker', "E990: Missing end marker 'TEXT'")
 endfunc
 
 func Test_let_heredoc_trim_no_indent_marker()
@@ -608,6 +608,21 @@ END
   endfunc
   END
   call assert_equal(['something', 'endfunc'], var1)
+
+  " with trim, a later line with less indent loses the part that matches the
+  " first line's indent; a tab does not match spaces
+  let var1 =<< trim END
+      Line1
+    Line2
+	Line3
+  END
+  call assert_equal(['Line1', 'Line2', "\tLine3"], var1)
+
+  " a command after the end marker in an :execute string is executed
+  execute "let var1 =<< END\none\nEND\nlet g:heredoc_after = 1"
+  call assert_equal(['one'], var1)
+  call assert_equal(1, g:heredoc_after)
+  unlet g:heredoc_after
 
   " not concatenate lines
   let var1 =<< END
@@ -702,6 +717,132 @@ insert
 append
 END
   call assert_equal(['change', 'insert', 'append'], d['baz{'])
+endfunc
+
+" A heredoc in execute() with a List gets its lines from the List; the item
+" after the end marker runs once.
+func Test_let_heredoc_execute_list()
+  let g:Xafter = 0
+  call execute(['let g:Xhd =<< trim END', '  one', '    two', 'END',
+        \ 'let g:Xafter += 1'])
+  call assert_equal(['one', '  two'], g:Xhd)
+  call assert_equal(1, g:Xafter)
+  unlet g:Xhd g:Xafter
+endfunc
+
+" The function body skipper accepts every :let target before "=<<": a text
+" line "endfunction" does not end the function.
+func Test_let_heredoc_targets_in_func()
+  let lines =<< trim CODE
+    func Xtargets()
+      let d = {'a': {}}
+      let k = 'k'
+      let l = [1, 2]
+      let d['x'] =<< END
+    endfunction
+    END
+      let d.a.b =<< END
+    endfunction
+    END
+      let d[k] =<< END
+    endfunction
+    END
+      let l[-1] =<< END
+    endfunction
+    END
+      return [d, l]
+    endfunc
+    call assert_equal([{'a': {'b': ['endfunction']}, 'x': ['endfunction'],
+          \ 'k': ['endfunction']}, [1, ['endfunction']]], Xtargets())
+    delfunc Xtargets
+  CODE
+  call v9.CheckSourceSuccess(lines)
+endfunc
+
+" "trim" and "eval" may be separated by a Tab and given in either order.
+func Test_let_heredoc_options_tab()
+  let a =<< trim	eval	END
+    x{1 + 1}
+  END
+  let b =<< eval	trim END
+    y{2 + 1}
+  END
+  call assert_equal(['x2'], a)
+  call assert_equal(['y3'], b)
+endfunc
+
+" Where an {expr} starts and ends next to escaped braces.
+func Test_let_heredoc_eval_braces()
+  let x =<< eval END
+{{{1}}}
+{1}}}
+}}{{
+{1 ? '}' : 2}
+END
+  call assert_equal(['{1}', '1}', '}{', '}'], x)
+endfunc
+
+" A heredoc whose start line is joined from continuation lines, in a
+" function and at script level.
+func Test_let_heredoc_continuation_start()
+  let lines =<< trim CODE
+    func Xcont()
+      let x
+            \ =<< trim END
+        one
+        endfunction
+      END
+      return x
+    endfunc
+    call assert_equal(['one', 'endfunction'], Xcont())
+    delfunc Xcont
+    let y
+          \ =<< END
+    two
+    END
+    call assert_equal(['two'], y)
+  CODE
+  call v9.CheckSourceSuccess(lines)
+endfunc
+
+" A function defined by :execute may contain a heredoc with a text line
+" "endfunction".
+func Test_let_heredoc_execute_defines_func()
+  execute "func Xexec()\n  let x =<< trim END\n    endfunction\n  END\n  return x\nendfunc"
+  call assert_equal(['endfunction'], Xexec())
+  delfunc Xexec
+endfunc
+
+" An autocommand block with a heredoc triggered from an "eval" expression
+" while another heredoc is being read.
+func Test_let_heredoc_autocmd_in_eval()
+  augroup XheredocAu
+    au!
+    autocmd User XheredocEv {
+      var inner =<< END
+in1
+END
+      g:Xinner = inner
+    }
+  augroup END
+  let x =<< eval END
+a{execute('doautocmd User XheredocEv')}b
+c
+END
+  call assert_equal(['ab', 'c'], x)
+  call assert_equal(['in1'], g:Xinner)
+  au! XheredocAu
+  augroup! XheredocAu
+  unlet g:Xinner
+endfunc
+
+" :vim9cmd in a legacy function uses the Vim9 comment character after the
+" marker.
+func Test_let_heredoc_vim9cmd_in_func()
+  vim9cmd var x =<< END # comment
+one
+END
+  call assert_equal(['one'], x)
 endfunc
 
 " Test for evaluating Vim expressions in a heredoc using {expr}
@@ -850,6 +991,28 @@ END
         n is: {n}
     END
   endif
+
+  " each expression is evaluated once and in order, not when the heredoc is
+  " skipped, and not after an expression failed
+  let g:heredoc_calls = []
+  let calls_text =<< trim eval END
+    {add(g:heredoc_calls, 1)[-1]}
+    {add(g:heredoc_calls, 2)[-1]}
+  END
+  call assert_equal(['1', '2'], calls_text)
+  if 0
+    let calls_text =<< trim eval END
+      {add(g:heredoc_calls, 3)[-1]}
+    END
+  endif
+  call assert_equal([1, 2], g:heredoc_calls)
+  call writefile(['let g:heredoc_fail =<< eval END',
+        \ '{add(g:heredoc_calls, 4)[-1]}', '{xx_undefined}',
+        \ '{add(g:heredoc_calls, 5)[-1]}', 'END'], 'XheredocEvalCalls', 'D')
+  call assert_fails('source XheredocEvalCalls', 'E121: Undefined variable: xx_undefined')
+  call assert_equal([1, 2, 4], g:heredoc_calls)
+  call assert_false(exists('g:heredoc_fail'))
+  unlet g:heredoc_calls
 
   " Test for sourcing a script containing a heredoc with invalid expression.
   " Variable assignment should fail, if expression evaluation fails

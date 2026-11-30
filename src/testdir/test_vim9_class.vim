@@ -2491,6 +2491,32 @@ def Test_class_method()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" A heredoc in a method, assigned to an object and a class variable, with
+" text that looks like the end of the method and the class
+def Test_class_method_heredoc()
+  var lines =<< trim END
+    vim9script
+    class HereDoc
+      var lines: list<string>
+      static var slines: list<string>
+      def Set()
+        this.lines =<< trim TEXT
+          enddef
+          endclass
+        TEXT
+        HereDoc.slines =<< trim TEXT
+          static
+        TEXT
+      enddef
+    endclass
+    var o = HereDoc.new()
+    o.Set()
+    assert_equal(['enddef', 'endclass'], o.lines)
+    assert_equal(['static'], HereDoc.slines)
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " Compiling the methods of a class with :defcompile
 def Test_class_defcompile()
   var lines =<< trim END

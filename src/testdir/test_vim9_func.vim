@@ -5062,6 +5062,26 @@ if has('python3')
     EOF
     assert_equal('again', g:didit)
   enddef
+
+  " A Python heredoc in a nested function and in a block lambda
+  def Test_python3_heredoc_nested()
+    def Inner()
+      py3 << trim EOF
+        import vim
+        vim.vars['didit'] = 'nested'
+      EOF
+    enddef
+    Inner()
+    assert_equal('nested', g:didit)
+    var Lambda = () => {
+      py3 << trim EOF
+        import vim
+        vim.vars['didit'] = 'lambda'
+      EOF
+    }
+    Lambda()
+    assert_equal('lambda', g:didit)
+  enddef
 endif
 
 if has('lua')

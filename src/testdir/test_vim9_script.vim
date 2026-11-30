@@ -655,6 +655,65 @@ def Test_def_line_starting_with_string_not_heredoc()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" Heredoc text that looks like the end of a nested function or of a block
+" lambda does not end it.
+def Test_heredoc_in_nested_def_and_lambda()
+  var lines =<< trim CODE
+    vim9script
+    def Outer(): list<any>
+      def Inner(): list<string>
+        var l =<< trim END
+          enddef
+          endfunction
+        END
+        return l
+      enddef
+      var Lambda = (): list<string> => {
+        var l =<< trim END
+          }
+          enddef
+        END
+        return l
+      }
+      return [Inner(), Lambda()]
+    enddef
+    assert_equal([['enddef', 'endfunction'], ['}', 'enddef']], Outer())
+  CODE
+  v9.CheckSourceSuccess(lines)
+enddef
+
+" A heredoc in a :def nested in a block lambda in a :def: text lines that
+" end a function, a lambda or a :def stay text.
+def Test_heredoc_def_in_lambda_in_def()
+  var lines =<< trim CODE
+    vim9script
+    def F(): list<string>
+      var L = () => {
+        def G(): list<string>
+          var x =<< trim END
+            enddef
+            }
+            endfunction
+          END
+          return x
+        enddef
+        return G()
+      }
+      return L()
+    enddef
+    assert_equal(['enddef', '}', 'endfunction'], F())
+  CODE
+  v9.CheckSourceSuccess(lines)
+enddef
+
+" A heredoc in execute() with a List in a :def function.
+def Test_heredoc_execute_list_in_def()
+  execute(['g:Xhd =<< trim END', '  one', 'END', 'g:Xafter = 1'])
+  assert_equal(['one'], g:Xhd)
+  assert_equal(1, g:Xafter)
+  unlet g:Xhd g:Xafter
+enddef
+
 def Test_autocommand_block()
   au BufNew *.xml {
       g:otherVar = 'other'
