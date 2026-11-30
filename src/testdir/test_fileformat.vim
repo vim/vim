@@ -318,6 +318,7 @@ func Test_fileformat_plusplus_read()
   call assert_fails('e ++fileformat Xfile1', 'E474:')
   call assert_fails('e ++ff=abc Xfile1', 'E474:')
   call assert_fails('e ++abc1 Xfile1', 'E474:')
+  bw!
 endfunc
 
 " When Vim starts up with an empty buffer the first item in 'fileformats' is
