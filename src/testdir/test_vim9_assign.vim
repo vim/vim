@@ -3577,6 +3577,18 @@ def Test_heredoc_expr()
   v9.CheckDefAndScriptFailure(lines, "E1278: Stray '}' without a matching '{': aa}a")
 enddef
 
+" A compiled line that contains NL characters, with an eval heredoc whose
+" expression fails.  The invalid free was only detected with ASan or
+" valgrind.
+def Test_heredoc_expr_error_in_line_with_nl()
+  var lines =<< trim END
+    vim9script
+    execute(['def F()', "  silent var x =<< eval END\n{xx_undefined}\nEND", 'enddef'])
+    F()
+  END
+  v9.CheckSourceFailure(lines, 'E1001: Variable not found: xx_undefined', 1)
+enddef
+
 " Test for assigning to a multi-dimensional list item.
 def Test_list_item_assign()
   var lines =<< trim END
