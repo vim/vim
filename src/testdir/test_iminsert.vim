@@ -61,7 +61,7 @@ func Test_getimstatus()
   set imstatusfunc=
 endfunc
 
-func Test_imactivatefunc_return_value_ignored() " (issue #21908)
+func Test_imactivatefunc_return_value_ignored()
   CheckNotMSWindows
   let save_iminsert = &iminsert
   try
@@ -131,7 +131,7 @@ func Test_lmap_in_insert_mode()
   call assert_equal(5, col('.'))
   set iminsert&
   lunmap {
-  close!
+  bw!
 endfunc
 
 " Test for using CTRL-^ to toggle iminsert in insert mode
@@ -156,7 +156,7 @@ func Test_iminsert_toggle()
   call assert_equal(0, &iminsert)
   let &iminsert = save_iminsert
   let &imdisable = save_imdisable
-  close!
+  bw!
 endfunc
 
 " Test for different ways of setting the 'imactivatefunc' and 'imstatusfunc'
