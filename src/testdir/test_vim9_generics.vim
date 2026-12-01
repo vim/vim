@@ -346,6 +346,32 @@ def Test_generic_func_invoke()
   v9.CheckSourceFailure(lines, 'E476: Invalid command: xxx', 1)
 enddef
 
+" Type variables in a variadic tuple type and in a default argument value
+def Test_generic_tuple_and_default_type_arg()
+  var lines =<< trim END
+    vim9script
+    def F<T>(t: tuple<T, ...list<T>>): T
+      return t[-1]
+    enddef
+    assert_equal(3, F<number>((1, 2, 3)))
+    def G(): number
+      return F<number>((1, 's'))
+    enddef
+    G()
+  END
+  v9.CheckSourceFailure(lines, 'E1013: Argument 1: type mismatch, expected tuple<number, ...list<number>> but got tuple<number, string>', 1)
+
+  lines =<< trim END
+    vim9script
+    def F<T>(x: T = 1): T
+      return x
+    enddef
+    assert_equal(1, F<number>())
+    F<string>()
+  END
+  v9.CheckSourceFailure(lines, 'E1013: Argument 1: type mismatch, expected string but got number')
+enddef
+
 " Test for whitespace error when invoking a generic function
 def Test_generic_func_invoke_whitespace_error()
   var lines =<< trim END

@@ -2502,6 +2502,36 @@ def Test_arg_type_wrong()
   v9.CheckScriptFailure(['def Func7(...x: int)', 'echo "a"', 'enddef'], 'E1010: Type not recognized: int')
 enddef
 
+" v:none for an argument without a default value is a type error
+def Test_arg_none_without_default()
+  var lines =<< trim END
+    def Fn(n: number): number
+      return n
+    enddef
+    Fn(v:none)
+  END
+  v9.CheckSourceDefAndScriptFailure(lines, 'E1013: Argument 1: type mismatch, expected number but got special', 4)
+enddef
+
+" The common type of functions with a different number of arguments
+def Test_func_common_type_arg_count()
+  var lines =<< trim END
+    vim9script
+    def Foo(x: bool): void
+    enddef
+    def Bar(x: bool, y: bool): void
+    enddef
+    var funclist = [Foo, Bar]
+    assert_equal('list<func(...): void>', funclist->typename())
+    def F()
+      var l = [Foo, Bar]
+      l[1](true, false)
+    enddef
+    F()
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 def Test_white_space_before_comma()
   var lines =<< trim END
     vim9script
