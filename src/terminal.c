@@ -2605,6 +2605,10 @@ term_vgetc(void)
 
 static int	mouse_was_outside = FALSE;
 
+// When not NULL, send_keys_to_term() appends the bytes for the job here
+// instead of sending them.  Used by term_sendkeys() to send all keys at once.
+static garray_T *sendkeys_ga = NULL;
+
 /*
  * Send key "c" with modifiers "modmask" to terminal.
  * Return FAIL when the key needs to be handled in Normal mode.
@@ -2698,9 +2702,14 @@ send_keys_to_term(term_T *term, int c, int modmask, int typed)
     // Convert the typed key to a sequence of bytes for the job.
     len = term_convert_key(term, c, modmask, msg);
     if (len > 0)
-	// TODO: if FAIL is returned, stop?
-	channel_send(term->tl_job->jv_channel, get_tty_part(term),
+    {
+	if (sendkeys_ga != NULL)
+	    ga_concat_len(sendkeys_ga, (char_u *)msg, len);
+	else
+	    // TODO: if FAIL is returned, stop?
+	    channel_send(term->tl_job->jv_channel, get_tty_part(term),
 						(char_u *)msg, (int)len, NULL);
+    }
 
     return OK;
 }
@@ -6895,6 +6904,18 @@ f_term_scrape(typval_T *argvars, typval_T *rettv)
 }
 
 /*
+ * Send the bytes collected in "gap" to the job of "term" and empty "gap".
+ */
+    static void
+sendkeys_flush(term_T *term, garray_T *gap)
+{
+    if (gap->ga_len > 0 && term->tl_job != NULL)
+	channel_send(term->tl_job->jv_channel, get_tty_part(term),
+				 (char_u *)gap->ga_data, gap->ga_len, NULL);
+    gap->ga_len = 0;
+}
+
+/*
  * "term_sendkeys(buf, keys)" function
  */
     void
@@ -6903,6 +6924,8 @@ f_term_sendkeys(typval_T *argvars, typval_T *rettv UNUSED)
     buf_T	*buf;
     char_u	*msg;
     term_T	*term;
+    garray_T	ga;
+    garray_T	*save_ga;
 
     if (in_vim9script()
 	    && (check_for_buffer_arg(argvars, 0) == FAIL
@@ -6920,6 +6943,13 @@ f_term_sendkeys(typval_T *argvars, typval_T *rettv UNUSED)
     if (term->tl_vterm == NULL)
 	return;
 
+    // Collect the bytes for all keys and send them with one write, so that
+    // the job gets them together, like when they are typed quickly.
+    // Otherwise, depending on scheduling, the job may already handle the
+    // first keys before the others arrive.
+    ga_init2(&ga, 1, 100);
+    save_ga = sendkeys_ga;
+    sendkeys_ga = &ga;
     while (*msg != NUL)
     {
 	int c;
@@ -6934,8 +6964,21 @@ f_term_sendkeys(typval_T *argvars, typval_T *rettv UNUSED)
 	    c = PTR2CHAR(msg);
 	    msg += MB_CPTR2LEN(msg);
 	}
-	send_keys_to_term(term, c, 0, FALSE);
+	if (is_mouse_key(c) || c == K_COMMAND || c == K_SCRIPT_COMMAND)
+	{
+	    // Mouse keys and commands are not sent as bytes from here, send
+	    // what was collected so far first to keep the order.
+	    sendkeys_flush(term, &ga);
+	    sendkeys_ga = NULL;
+	    send_keys_to_term(term, c, 0, FALSE);
+	    sendkeys_ga = &ga;
+	}
+	else
+	    send_keys_to_term(term, c, 0, FALSE);
     }
+    sendkeys_ga = save_ga;
+    sendkeys_flush(term, &ga);
+    ga_clear(&ga);
 }
 
 #if defined(FEAT_GUI) || defined(FEAT_TERMGUICOLORS)
