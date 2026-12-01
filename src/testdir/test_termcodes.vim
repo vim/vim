@@ -3182,22 +3182,24 @@ func Test_zz_term_bg_default_uses_osc11()
   CheckFeature termresponse
   set t_RB=y
 
-  " Feed a dark OSC 11 response: 0x29 + 0x4a + 0x6b = 222, which is < 384.
+  " Feed a dark OSC 11 response: 0x29 + 0x4a + 0x6b = 222, which is < 336.
   set background=light
   call test_option_not_set('background')
   call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x29, 0x4a, 0x6b), 'Lx!')
   call assert_equal('dark', &background)
 
-  " Boundary: 0x80 + 0x80 + 0x80 = 384 == 3*128, NOT strictly greater, so dark.
+  " Boundary: 0x6f * 3 = 333 < 336 = 3*0x70, so dark.
+  " Threshold matches check_for_color_response() which compares the first hex
+  " digit against '6': 0x6? maps to '6' (dark), 0x70+ maps to '7' (light).
   set background=light
   call test_option_not_set('background')
-  call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x80, 0x80, 0x80), 'Lx!')
+  call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x6f, 0x6f, 0x6f), 'Lx!')
   call assert_equal('dark', &background)
 
-  " Boundary: 0x80 + 0x80 + 0x81 = 385 > 384 = 3*128, so light.
+  " Boundary: 0x70 * 3 = 336 = 3*0x70, so light.
   set background=dark
   call test_option_not_set('background')
-  call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x80, 0x80, 0x81), 'Lx!')
+  call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x70, 0x70, 0x70), 'Lx!')
   call assert_equal('light', &background)
 
   " Resetting bg& after a colorscheme forced it to light must use the OSC 11
@@ -3206,7 +3208,7 @@ func Test_zz_term_bg_default_uses_osc11()
   set background&
   call assert_equal('dark', &background)
 
-  " Feed a light OSC 11 response: 0x90 + 0x90 + 0x90 = 432, which is > 384.
+  " Feed a light OSC 11 response: 0x90 + 0x90 + 0x90 = 432, which is > 336.
   set background=dark
   call test_option_not_set('background')
   call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x90, 0x90, 0x90), 'Lx!')

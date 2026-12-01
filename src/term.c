@@ -3371,7 +3371,9 @@ term_bg_default(void)
 	// If the terminal responded to an OSC 11 background-color query, use
 	// that value - it is more reliable than the heuristics below.
 	if (term_get_bg_color(&r, &g, &b) == OK)
-	    return (3 * 128 < r + g + b) ? (char_u *)"light" : (char_u *)"dark";
+	    // Threshold matches check_for_color_response(): first hex digit '6'
+	    // (0x6?) is dark, '7' (0x70+) is light, so the boundary is 0x70.
+	    return (3 * 0x70 <= r + g + b) ? (char_u *)"light" : (char_u *)"dark";
     }
 # endif
 
