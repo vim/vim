@@ -736,6 +736,62 @@ def Test_disassemble_list_add()
         res)
 enddef
 
+def s:ListAddOtherType()
+  var same = add([1, 2], 3)[0] + 1
+  var other = add([1], 'abc')
+  var s = add([1], 's')[1] .. 'x'
+  var n = add([1], 'abc')[1] + 1
+enddef
+
+" After adding an item of another type to a List literal the List type is
+" the common type: no SETTYPE list<number>, and the added item is used with
+" a check (2STRING_ANY, OPANY).  Adding an item of the same type keeps the
+" List type (OPNR).
+def Test_disassemble_list_add_other_type()
+  var res = execute('disass s:ListAddOtherType')
+  assert_match(        '<SNR>\d*_ListAddOtherType\_s*' ..
+        'var same = add(\[1, 2\], 3)\[0\] + 1\_s*' ..
+        '0 PUSHNR 1\_s*' ..
+        '1 PUSHNR 2\_s*' ..
+        '2 NEWLIST size 2\_s*' ..
+        '3 PUSHNR 3\_s*' ..
+        '4 LISTAPPEND\_s*' ..
+        '5 PUSHNR 0\_s*' ..
+        '6 LISTINDEX\_s*' ..
+        '7 PUSHNR 1\_s*' ..
+        '8 OPNR +\_s*' ..
+        '9 STORE \$0\_s*' ..
+        'var other = add(\[1\], ''abc'')\_s*' ..
+        '10 PUSHNR 1\_s*' ..
+        '11 NEWLIST size 1\_s*' ..
+        '12 PUSHS "abc"\_s*' ..
+        '13 LISTAPPEND\_s*' ..
+        '14 STORE \$1\_s*' ..
+        'var s = add(\[1\], ''s'')\[1\] \.\. ''x''\_s*' ..
+        '15 PUSHNR 1\_s*' ..
+        '16 NEWLIST size 1\_s*' ..
+        '17 PUSHS "s"\_s*' ..
+        '18 LISTAPPEND\_s*' ..
+        '19 PUSHNR 1\_s*' ..
+        '20 LISTINDEX\_s*' ..
+        '21 PUSHS "x"\_s*' ..
+        '22 2STRING_ANY stack\[-2\]\_s*' ..
+        '23 CONCAT size 2\_s*' ..
+        '24 STORE \$2\_s*' ..
+        'var n = add(\[1\], ''abc'')\[1\] + 1\_s*' ..
+        '25 PUSHNR 1\_s*' ..
+        '26 NEWLIST size 1\_s*' ..
+        '27 PUSHS "abc"\_s*' ..
+        '28 LISTAPPEND\_s*' ..
+        '29 PUSHNR 1\_s*' ..
+        '30 LISTINDEX\_s*' ..
+        '31 PUSHNR 1\_s*' ..
+        '32 OPANY +\_s*' ..
+        '33 STORE \$3\_s*' ..
+        '34 RETURN void',
+        res)
+enddef
+
 def s:BlobAdd()
   var b: blob = 0z
   add(b, 123)

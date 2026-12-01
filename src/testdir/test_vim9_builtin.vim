@@ -181,6 +181,22 @@ def Test_add_list()
       l->add(123)
   END
   v9.CheckSourceScriptFailure(lines, 'E1012: Type mismatch; expected string but got number', 3)
+
+  # Adding an item of another type to a List literal changes its type.
+  # Without that the String would be used as a List (only detected with
+  # ASan).
+  lines =<< trim END
+    var X = add([[1]], 's')
+    assert_equal('list<any>', typename(X))
+    var n: list<number> = X[1]
+  END
+  v9.CheckDefExecAndScriptFailure(lines, 'E1012: Type mismatch; expected list<number> but got string', 3)
+  lines =<< trim END
+    var X = add([1], 2)
+    var n: number = X[1]
+    assert_equal(2, n)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
 enddef
 
 def Test_add_const()
