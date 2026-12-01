@@ -630,7 +630,9 @@ set_var_type(lvar_T *lvar, type_T *type_arg, cctx_T *cctx)
 	else
 	{
 	    type = copy_type(type, cctx->ctx_type_list);
-	    type->tt_flags |= TTFLAG_CONST;
+	    // when out of memory the type is not a copy, it must not be changed
+	    if (type != type_arg)
+		type->tt_flags |= TTFLAG_CONST;
 	}
     }
     lvar->lv_type = type;
