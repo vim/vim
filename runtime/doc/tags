@@ -3464,8 +3464,10 @@ $quote	eval.txt	/*$quote*
 :star-compatible	repeat.txt	/*:star-compatible*
 :star-visual-range	cmdline.txt	/*:star-visual-range*
 :start	insert.txt	/*:start*
+:startg	insert.txt	/*:startg*
 :startgreplace	insert.txt	/*:startgreplace*
 :startinsert	insert.txt	/*:startinsert*
+:startr	insert.txt	/*:startr*
 :startreplace	insert.txt	/*:startreplace*
 :static	vim9class.txt	/*:static*
 :stj	tagsrch.txt	/*:stj*
@@ -7276,6 +7278,7 @@ ex	starting.txt	/*ex*
 ex-cmd-index	index.txt	/*ex-cmd-index*
 ex-edit-index	index.txt	/*ex-edit-index*
 ex-flags	cmdline.txt	/*ex-flags*
+ex-text-input	insert.txt	/*ex-text-input*
 ex:	options.txt	/*ex:*
 except-autocmd	eval.txt	/*except-autocmd*
 except-autocmd-Cmd	eval.txt	/*except-autocmd-Cmd*
