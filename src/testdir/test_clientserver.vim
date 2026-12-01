@@ -383,8 +383,8 @@ func Test_client_server_socketserver_unsafe_dir()
   CheckFeature socketserver
   CheckNotMSWindows
 
-  let save_tmpdir = $TMPDIR
-  let save_xdg = $XDG_RUNTIME_DIR
+  let save_tmpdir = getenv('TMPDIR')
+  let save_xdg = getenv('XDG_RUNTIME_DIR')
   unlet $XDG_RUNTIME_DIR
   let $TMPDIR = getcwd() .. '/Xsockdir'
   let dir = $TMPDIR .. '/vim-' .. system('id -u')->trim()
@@ -413,8 +413,8 @@ func Test_client_server_socketserver_unsafe_dir()
   call assert_equal([dir .. '/XSOCK', 'rwx------'], readfile('Xsockout'))
 
   call delete('Xsockout')
-  let $TMPDIR = save_tmpdir
-  let $XDG_RUNTIME_DIR = save_xdg
+  call setenv('TMPDIR', save_tmpdir)
+  call setenv('XDG_RUNTIME_DIR', save_xdg)
 endfunc
 
 " Test if "channel:" prefix works correctly to use channel address for
