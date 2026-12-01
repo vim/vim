@@ -2099,6 +2099,7 @@ parse_type_object(
     char_u	**arg,
     garray_T	*type_gap,
     int		give_error,
+    ufunc_T	*ufunc,
     cctx_T	*cctx)
 {
     char_u	*arg_start = *arg;
@@ -2123,7 +2124,7 @@ parse_type_object(
     // skip spaces following "object<"
     *arg = skipwhite(*arg + 1);
 
-    object_type = parse_type(arg, type_gap, NULL, cctx, give_error);
+    object_type = parse_type(arg, type_gap, ufunc, cctx, give_error);
     if (object_type == NULL)
 	return NULL;
 
@@ -2135,6 +2136,10 @@ parse_type_object(
 	return NULL;
     }
     ++*arg;
+
+    if (IS_GENERIC_TYPE(object_type))
+	// type variable of a generic function, replaced in each instance
+	return object_type;
 
     if (object_type->tt_type == VAR_ANY)
 	return &t_object_any;
@@ -2351,7 +2356,7 @@ parse_type_inner(
 	    if (len == 6 && STRNCMP(*arg, "object", len) == 0)
 	    {
 		*arg += len;
-		return parse_type_object(arg, type_gap, give_error, cctx);
+		return parse_type_object(arg, type_gap, give_error, ufunc, cctx);
 	    }
 	    break;
 	case 's':
