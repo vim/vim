@@ -4415,6 +4415,17 @@ def Test_generic_type_args_error_in_def()
     defcompile G
   END
   v9.CheckSourceFailure(lines, 'E1010: Type not recognized: nosuch', 2)
+
+  # A type argument that cannot be parsed at script level.  The function name
+  # was leaked (only detected with ASan or valgrind).
+  lines =<< trim END
+    vim9script
+    def Fn<T>(): number
+      return 1
+    enddef
+    var n = Fn<func:number>()
+  END
+  v9.CheckSourceFailure(lines, 'E1553: Missing comma after type in generic function: <func:number>()', 5)
 enddef
 
 " Test for type variable names where one name starts with another one

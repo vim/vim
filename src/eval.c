@@ -5537,7 +5537,11 @@ eval9_var_func_name(
 		// they are already processed by eval_variable
 		if (ret == OK && vim9script && **arg == '<'
 						&& rettv->v_type == VAR_FUNC)
+		{
 		    ret = skip_generic_func_type_args(arg);
+		    if (ret == FAIL)
+			clear_tv(rettv);
+		}
 	    }
 	}
 	else
