@@ -198,6 +198,9 @@ typedef int perl_key;
 # ifndef PROTO
 #  if defined(PERL_IMPLICIT_CONTEXT)
 #   define Perl_croak_nocontext dll_Perl_croak_nocontext
+#   if (PERL_REVISION == 5) && (PERL_VERSION >= 38)
+#    define Perl_vcroak dll_Perl_vcroak
+#   endif
 #  endif
 #  define Perl_call_argv dll_Perl_call_argv
 #  define Perl_call_pv dll_Perl_call_pv
@@ -358,6 +361,9 @@ static void (*Perl_croak_xs_usage)(pTHX_ const CV *const, const char *const para
 # endif
 # if defined(PERL_IMPLICIT_CONTEXT)
 static void (*Perl_croak_nocontext)(const char*, ...) __attribute__noreturn__;
+#  if (PERL_REVISION == 5) && (PERL_VERSION >= 38)
+static void (*Perl_vcroak)(pTHX_ const char*, va_list*) __attribute__noreturn__;
+#  endif
 # endif
 static I32 (*Perl_dowantarray)(pTHX);
 static void (*Perl_free_tmps)(pTHX);
@@ -526,6 +532,9 @@ static struct {
 # endif
 # ifdef PERL_IMPLICIT_CONTEXT
     {"Perl_croak_nocontext", (PERL_PROC*)&Perl_croak_nocontext},
+#  if (PERL_REVISION == 5) && (PERL_VERSION >= 38)
+    {"Perl_vcroak", (PERL_PROC*)&Perl_vcroak},
+#  endif
 # endif
     {"Perl_dowantarray", (PERL_PROC*)&Perl_dowantarray},
     {"Perl_free_tmps", (PERL_PROC*)&Perl_free_tmps},
@@ -1474,14 +1483,14 @@ vim_IOLayer_init(void)
 // during build time. Manually fix it here by redirecting these functions
 // towards the dynamically loaded version.
 
-# if (PERL_REVISION == 5) && (PERL_VERSION >= 38)
+# if defined(PERL_IMPLICIT_CONTEXT) && (PERL_REVISION == 5) && (PERL_VERSION >= 38)
 #  undef Perl_croak_nocontext
 void Perl_croak_nocontext(const char *pat, ...)
 {
     dTHX;
     va_list args;
     va_start(args, pat);
-    (*dll_Perl_croak_nocontext)(pat, &args);
+    (*Perl_vcroak)(aTHX_ pat, &args);
     NOT_REACHED; /* NOTREACHED */
     va_end(args);
 }
