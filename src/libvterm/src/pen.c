@@ -288,7 +288,7 @@ void vterm_state_convert_color_to_rgb(const VTermState *state, VTermColor *col)
 
 void vterm_state_set_bold_highbright(VTermState *state, int bold_is_highbright)
 {
-  state->bold_is_highbright = bold_is_highbright;
+  state->bold_is_highbright_enabled = bold_is_highbright;
 }
 
 INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argcount)
@@ -314,7 +314,7 @@ INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argco
       const VTermColor *fg = &state->pen.fg;
       state->pen.bold = 1;
       setpenattr_bool(state, VTERM_ATTR_BOLD, 1);
-      if(!VTERM_COLOR_IS_DEFAULT_FG(fg) && VTERM_COLOR_IS_INDEXED(fg) && fg->index < 8 && state->bold_is_highbright)
+      if(!VTERM_COLOR_IS_DEFAULT_FG(fg) && VTERM_COLOR_IS_INDEXED(fg) && fg->index < 8 && state->bold_is_highbright_valid)
         set_pen_col_ansi(state, VTERM_ATTR_FOREGROUND, fg->index + (state->pen.bold ? 8 : 0));
       break;
     }
@@ -415,7 +415,8 @@ INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argco
     case 30: case 31: case 32: case 33:
     case 34: case 35: case 36: case 37: // Foreground colour palette
       value = CSI_ARG(args[argi]) - 30;
-      if(state->pen.bold && state->bold_is_highbright)
+      state->bold_is_highbright_valid = state->bold_is_highbright_enabled;
+      if(state->pen.bold && state->bold_is_highbright_valid)
         value += 8;
       set_pen_col_ansi(state, VTERM_ATTR_FOREGROUND, value);
       break;
@@ -424,6 +425,7 @@ INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argco
       if(argcount - argi < 1)
         return;
       argi += 1 + lookup_colour(state, CSI_ARG(args[argi+1]), args+argi+2, argcount-argi-2, &state->pen.fg);
+      state->bold_is_highbright_valid = FALSE;
       setpenattr_col(state, VTERM_ATTR_FOREGROUND, state->pen.fg);
       break;
 
@@ -465,6 +467,7 @@ INTERNAL void vterm_state_setpen(VTermState *state, const long args[], int argco
     case 90: case 91: case 92: case 93:
     case 94: case 95: case 96: case 97: // Foreground colour high-intensity palette
       value = CSI_ARG(args[argi]) - 90 + 8;
+      state->bold_is_highbright_valid = FALSE;
       set_pen_col_ansi(state, VTERM_ATTR_FOREGROUND, value);
       break;
 
