@@ -5831,6 +5831,11 @@ nfa_set_firstset(nfa_regprog_T *prog)
 	char_u	*set = prog->firstset[ic];
 	int	budget = FIRSTSET_BUDGET;
 
+	if (ic && !enc_utf8)
+	{
+	    vim_memset(set, 0xff, sizeof(prog->firstset[ic]));
+	    continue;
+	}
 	if (!nfa_get_firstset(prog->start, set, ic, &budget))
 	    return;
 	if (ic)
