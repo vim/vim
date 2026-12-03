@@ -1,0 +1,166 @@
+#!/bin/dash
+# VIM_TEST_SETUP highlight link shColonCmdArgOnly Todo
+# VIM_TEST_SETUP highlight link shColonCmdArg Todo
+# VIM_TEST_SETUP highlight link shEchoCmdArgOnly Todo
+# VIM_TEST_SETUP highlight link shEchoCmdArg Todo
+# VIM_TEST_SETUP highlight link shOperator Visual
+# VIM_TEST_SETUP highlight link shCaseCommandSub NONE
+# VIM_TEST_SETUP highlight link shCommandSubBQ NONE
+# VIM_TEST_SETUP highlight link shQuote NONE
+
+
+
+
+
+
+
+
+
+
+
+print() { echo "$@"; }
+
+echo d c b a # a b c d
+:
+
+echo a $(echo b c) d # a b c d
+:
+print a $(print $(print b c)) d # a b c d
+:
+echo a $(echo $(echo b) c) d # a b c d
+:
+echo a $(print $(print $(echo b)) c) d # a b c d
+:
+echo a $(echo $(echo $(echo $(echo b))) c) d # a b c d
+:
+echo a $(echo $(echo $(echo $(echo $(echo b)))) c) d # a b c d
+:
+echo a $(echo $(echo $(echo $(echo $(echo $(echo b))))) c) d # a b c d
+:
+
+echo a `echo b c` d # a b c d
+:
+print a `print \`print b c\`` d # a b c d
+:
+echo a `echo \`echo b\` c` d # a b c d
+:
+echo a `print \`print \\\`echo b\\\`\` c` d # a b c d
+:
+echo a `echo \`echo \\\`echo \\\\\\\`echo b\\\\\\\`\\\`\` c` d # a b c d
+:
+echo a `\
+    echo \`\
+    echo \\\`\
+    echo \\\\\\\`\
+    echo \\\\\\\\\\\\\\\`\
+    echo b 2>&1\\\\\\\\\\\\\\\`\
+    \\\\\\\`\
+    \\\`\
+    \`\
+    c`\
+    d\
+    # a b c d
+:
+echo a\
+    `echo\
+    \`echo\
+    \\\`echo\
+    \\\\\\\`echo\
+    \\\\\\\\\\\\\\\`echo\
+    \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\`echo b 2>&1\
+    \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\`\
+    \\\\\\\\\\\\\\\`\
+    \\\\\\\`\
+    \\\`\
+    \` c\
+    ` d\
+    # a b c d
+:
+
+: a b c d # : a b c d
+:
+
+: a $(: b c) d # : a b c d
+:
+: a $(: $(: b c)) d # : a b c d
+:
+: a $(: $(: b) c) d # : a b c d
+:
+: a $(: $(: $(: b)) c) d # : a b c d
+:
+: a $(: $(: $(: $(: b))) c) d # : a b c d
+:
+: a $(: $(: $(: $(: $(: b)))) c) d # : a b c d
+:
+: a $(: $(: $(: $(: $(: $(: b))))) c) d # : a b c d
+:
+
+: a `: b c` d # : a b c d
+:
+: a `: \`: b c\`` d # : a b c d
+:
+: a `: \`: b\` c` d # : a b c d
+:
+: a `: \`: \\\`: b\\\`\` c` d # : a b c d
+:
+: a `: \`: \\\`: \\\\\\\`: b\\\\\\\`\\\`\` c` d # : a b c d
+:
+: a\
+    `:\
+    \`:\
+    \\\`:\
+    \\\\\\\`:\
+    \\\\\\\\\\\\\\\`: b\
+    \\\\\\\\\\\\\\\`\
+    \\\\\\\`\
+    \\\`\
+    \` c\
+    ` d\
+    # : a b c d
+:
+: a `\
+    : \`\
+    : \\\`\
+    : \\\\\\\`\
+    : \\\\\\\\\\\\\\\`\
+    : \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\`\
+    : b\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\`\
+    \\\\\\\\\\\\\\\`\
+    \\\\\\\`\
+    \\\`\
+    \`c`\
+    d\
+    # : a b c d
+:
+
+case `echo a \`echo \\\`echo b\\\` c\` d` in
+	a\ b\ c\ d) echo `echo d c b a` ;;####
+esac
+:
+
+echo        a  ; echo       bb;##
+echo      ccc  & echo     dddd&####
+echo    eeeee || echo   ______|#####
+echo  _______ && case . in .) echo ffffffff;; esac
+:
+echo 2>/dev/null -n [^^] $? `echo b` $(echo c) $((d + 1)) -e "\146" '\147'\
+ 2>&1 h \\n\\c --	--foo-bar \####\ #\###\ ##\##\ ###\# ####
+:
+echo \# \ # \;# \&# \|# \; \& \|:
+:
+echo\
+ \#\
+ \ #\
+ \;#\
+ \&#\
+ \|#\
+ \;\
+ \&\
+ \|\
+:
+:
+echo \##\
+#### ####
+:
+echo
+:
