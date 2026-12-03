@@ -337,7 +337,7 @@ syn cluster shErrorList	contains=shDoError,shIfError,shInError,shCaseError,shEsa
 if exists("b:is_kornshell") || exists("b:is_bash")
     syn cluster ErrorList add=shDTestError
 endif
-syn cluster shArithParenList	contains=shArithmetic,shArithParen,shCaseEsac,shComment,shDeref,shDerefVarArray,shDo,shDerefSimple,shEcho,shEscape,shExpr,shNumber,shOperator,shPosnParm,shExSingleQuote,shExDoubleQuote,shHereString,shRedir,shSingleQuote,shDoubleQuote,shStatement,shVariable,shAlias,shTest,shCtrlSeq,shSpecial,shParen,bashSpecialVariables,bashStatement,shIf,shFor
+syn cluster shArithParenList	contains=shArithmetic,shArithParen,shCaseEsac,shComment,shDeref,shDerefVarArray,shDo,shDerefSimple,shEcho,shEscape,shExpr,shNumber,shOperator,shPosnParm,shExSingleQuote,shExDoubleQuote,shHereString,shSingleQuote,shDoubleQuote,shStatement,shVariable,shAlias,shTest,shCtrlSeq,shSpecial,shParen,bashSpecialVariables,bashStatement,shIf,shFor
 syn cluster shArithList	contains=@shArithParenList,shParenError
 syn cluster shBracketExprList	contains=shCharClassOther,shCharClass,shCollSymb,shEqClass
 syn cluster shCaseEsacList	contains=shCaseStart,shCaseLabel,shCase,shCaseBar,shCaseIn,shComment,shDeref,shDerefSimple,shCaseCommandSub,shCaseExSingleQuote,shCaseSingleQuote,shCaseDoubleQuote,shCtrlSeq,@shErrorList,shStringSpecial,shCaseRange
@@ -410,6 +410,12 @@ endif
 " =====
 if exists("b:is_kornshell") || exists("b:is_bash") || exists("b:is_posix")
     call s:GenerateCmdOptAndArgItems({'itemPattern': '\<touch\>', 'itemGroup': 'shTouch', 'argGroup': 'shTouchCmdArg', 'groupsToContain': '@shEchoList'})
+endif
+
+" Let: {{{1
+" ===
+if exists("b:is_kornshell") || exists("b:is_bash")
+    call s:GenerateCmdOptAndArgItems({'itemPattern': '\<let\>=\@!', 'itemGroup': 'shLet', 'argGroup': 'NONE', 'groupsToContain': '@shEchoList,shLetSingleQuote,shLetDoubleQuote'})
 endif
 
 " Error Codes: {{{1
@@ -559,7 +565,7 @@ if exists("b:is_bash")
     syn cluster shCommandSubList add=bashSpecialVariables,bashStatement
     syn cluster shCaseList add=bashAdminStatement,bashStatement
     syn keyword bashSpecialVariables contained auto_resume BASH BASH_ALIASES BASH_ARGC BASH_ARGV BASH_CMDS BASH_COMMAND BASH_ENV BASH_EXECUTION_STRING BASH_LINENO BASHOPTS BASHPID BASH_REMATCH BASH_SOURCE BASH_SUBSHELL BASH_VERSINFO BASH_VERSION BASH_XTRACEFD CDPATH COLUMNS COMP_CWORD COMP_KEY COMP_LINE COMP_POINT COMPREPLY COMP_TYPE COMP_WORDBREAKS COMP_WORDS COPROC COPROC_PID DIRSTACK EMACS ENV EUID FCEDIT FIGNORE FUNCNAME FUNCNEST GLOBIGNORE GROUPS histchars HISTCMD HISTCONTROL HISTFILE HISTFILESIZE HISTIGNORE HISTSIZE HISTTIMEFORMAT HOME HOSTFILE HOSTNAME HOSTTYPE IFS IGNOREEOF INPUTRC LANG LC_ALL LC_COLLATE LC_CTYPE LC_MESSAGES LC_NUMERIC LINENO LINES MACHTYPE MAIL MAILCHECK MAILPATH MAPFILE OLDPWD OPTARG OPTERR OPTIND OSTYPE PATH PIPESTATUS POSIXLY_CORRECT PPID PROMPT_COMMAND PS0 PS1 PS2 PS3 PS4 PWD RANDOM READLINE_LINE READLINE_POINT REPLY SECONDS SHELL SHELLOPTS SHLVL TIMEFORMAT TIMEOUT TMPDIR UID
-    syn keyword bashStatement bind builtin caller compgen complete compopt declare dirs disown enable fg help history let logout mapfile popd pushd readarray shopt source suspend time
+    syn keyword bashStatement bind builtin caller compgen complete compopt declare dirs disown enable fg help history logout mapfile popd pushd readarray shopt source suspend time
     syn keyword bashStatement typeset nextgroup=shSetOption
     syn keyword bashAdminStatement reload restart start status stop
 endif
@@ -569,7 +575,7 @@ if exists("b:is_kornshell")
     syn cluster shCaseList add=kshStatement
     syn cluster shCommandSubList add=kshSpecialVariables,kshStatement
     syn keyword kshSpecialVariables contained CDPATH COLUMNS EDITOR ENV FCEDIT FIGNORE FPATH HISTCMD HISTEDIT HISTFILE HISTSIZE HOME IFS JOBMAX KSH_VERSION LANG LC_ALL LC_COLLATE LC_CTYPE LC_MESSAGES LC_NUMERIC LC_TIME LINENO LINES MAIL MAILCHECK MAILPATH OLDPWD OPTARG OPTIND PATH PPID PS1 PS2 PS3 PS4 PWD RANDOM REPLY SECONDS SHELL SHLVL TMOUT VISUAL
-    syn keyword kshStatement autoload builtin compound disown enum fg float functions hist history integer let nameref r redirect source stop suspend time whence
+    syn keyword kshStatement autoload builtin compound disown enum fg float functions hist history integer nameref r redirect source stop suspend time whence
     syn keyword shStatement typeset skipwhite nextgroup=shSetOption
 endif
 
@@ -615,6 +621,10 @@ else
 endif
 syn region  shSingleQuote	matchgroup=shQuote start=+'+ end=+'+		contains=@Spell	nextgroup=shSpecialStart,shSpecialSQ
 syn region  shDoubleQuote	matchgroup=shQuote start=+\%(\%(\\\\\)*\\\)\@<!"+ skip=+\\.+ end=+"+			contains=@shDblQuoteList,shStringSpecial,@Spell	nextgroup=shSpecialStart
+if exists("b:is_kornshell") || exists("b:is_bash")
+    syn region  shLetSingleQuote	matchgroup=shQuote start=+'+ end=+'+		contained	contains=@shArithList,shLetSingleQuoteDerefError
+    syn region  shLetDoubleQuote	matchgroup=shQuote start=+\%(\%(\\\\\)*\\\)\@<!"+ skip=+\\.+ end=+"+			contained	contains=@shArithList
+endif
 syn match   shStringSpecial	"[^[:print:] \t]"			contained
 syn match   shStringSpecial	"[^\\]\zs\%(\\\\\)*\(\\[\\"'`$()#]\)\+"			nextgroup=shComment
 syn match   shSpecialSQ	"[^\\]\zs\%(\\\\\)*\(\\[\\"'`$()#]\)\+"		contained	nextgroup=shBkslshSnglQuote,@shNoZSList
@@ -837,6 +847,9 @@ if exists("b:is_bash") || exists("b:is_kornshell") || exists("b:is_posix")
     syn region shDeref	matchgroup=PreProc start="\${##\=" end="}"	contains=@shDerefList	nextgroup=@shSpecialNoZS,shSpecialStart
     syn region shDeref	matchgroup=PreProc start="\${\$\$" end="}"	contains=@shDerefList	nextgroup=@shSpecialNoZS,shSpecialStart
 endif
+if exists("b:is_kornshell") || exists("b:is_bash")
+    ShDefSynErrRule syn match     shLetSingleQuoteDerefError "\$" contained
+endif
 
 " ksh: ${.sh.*} variables: {{{1
 " ========================================
@@ -1027,6 +1040,9 @@ if !exists("skip_sh_syntax_inits")
     hi def link shHereDoc	shString
     hi def link shHereString	shRedir
     hi def link shHerePayload	shHereDoc
+    hi def link shLet	shStatement
+    hi def link shLetDoubleQuote	shString
+    hi def link shLetSingleQuote	shString
     hi def link shLoop	shStatement
     hi def link shSpecialNxt	shSpecial
     hi def link shNoQuote	shDoubleQuote
@@ -1085,6 +1101,9 @@ if !exists("skip_sh_syntax_inits")
     endif
     if exists("b:is_kornshell") || exists("b:is_posix")
         ShLinkSynErrGroup hi def link shDTestError		Error
+    endif
+    if exists("b:is_kornshell") || exists("b:is_bash")
+        ShLinkSynErrGroup hi def link shLetSingleQuoteDerefError	Error
     endif
 
     hi def link shArithmetic		Special
