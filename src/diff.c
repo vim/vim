@@ -4013,6 +4013,8 @@ diff_find_change(
     int added = FALSE;
     if (num_changes == 1 && change_idx == dp->df_changes.ga_len)
     {
+	char_u	*line = ml_get_buf(wp->w_buffer, lnum, FALSE);
+
 	added = TRUE;
 	for (int i = 0; i < DB_COUNT; i++)
 	{
@@ -4027,6 +4029,11 @@ diff_find_change(
 		break;
 	    }
 	}
+	// Text appended to a line is not an added line.  Leading white space
+	// may not be a token when ignoring white space.
+	if (added && diffline->changes->dc_start_lnum_off[idx] == off
+		&& diffline->changes->dc_start[idx] > skipwhite(line) - line)
+	    added = FALSE;
     }
     return added;
 }
