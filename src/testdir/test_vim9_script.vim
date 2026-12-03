@@ -739,6 +739,144 @@ def Test_too_many_nested_blocks()
   var lines = ['vim9script']
   lines += repeat(['{'], 51) + ['echo "Hello"'] + repeat(['}'], 51)
   v9.CheckSourceFailure(lines, 'E579: Block nesting too deep: {')
+
+  # 50 levels is still allowed
+  lines = ['vim9script']
+  lines += repeat(['{'], 50) + ['g:nested50 = 1'] + repeat(['}'], 50)
+  v9.CheckSourceSuccess(lines)
+  assert_equal(1, g:nested50)
+  unlet g:nested50
+enddef
+
+" A block that is not executed does not declare its variables and does not run
+" its commands.
+def Test_block_skipped_script_level()
+  var lines =<< trim END
+    vim9script
+    g:ran = 0
+    if false
+      {
+        var bv = 1
+        g:ran = 1
+      }
+    endif
+    if true
+      g:ran += 2
+    else
+      {
+        g:ran = 3
+      }
+    endif
+    var bv = 4
+    assert_equal(4, bv)
+    assert_equal(2, g:ran)
+  END
+  v9.CheckSourceSuccess(lines)
+  unlet g:ran
+enddef
+
+" :continue out of a block in a loop at script level
+def Test_block_continue_in_loop()
+  var lines =<< trim END
+    vim9script
+    var res = []
+    for i in [1, 2]
+      {
+        var y = [i]
+        res->add(y)
+        continue
+      }
+    endfor
+    assert_equal([[1], [2]], res)
+    assert_equal(0, exists('y'))
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+" Variables with the same name in sibling blocks are separate, also when a
+" closure keeps them.
+def Test_block_same_name_in_sibling_blocks()
+  var lines =<< trim END
+    vim9script
+    {
+      var x = 1
+      g:F1 = () => x
+    }
+    {
+      var x = 'a'
+      g:F2 = () => x
+    }
+    assert_equal([1, 'a'], [g:F1(), g:F2()])
+  END
+  v9.CheckSourceSuccess(lines)
+  unlet g:F1 g:F2
+enddef
+
+" A type alias, class or enum declared in a block is not visible after it.
+def Test_block_type_declarations_hidden()
+  var lines =<< trim END
+    vim9script
+    {
+      type T = number
+      var t: T = 1
+    }
+    assert_equal(0, exists('T'))
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    {
+      class C
+      endclass
+    }
+    var c = C.new()
+  END
+  v9.CheckSourceFailure(lines, 'E121: Undefined variable: C', 6)
+
+  lines =<< trim END
+    vim9script
+    {
+      enum E
+        A
+      endenum
+    }
+    var e = E.A
+  END
+  v9.CheckSourceFailure(lines, 'E121: Undefined variable: E', 7)
+enddef
+
+" A command block defined in a class method
+def Test_command_block_in_class_method()
+  var lines =<< trim END
+    vim9script
+    class C
+      def M()
+        command! CmdInMethod {
+          # endclass
+          g:inMethod = 'yes'
+        }
+      enddef
+    endclass
+    C.new().M()
+    CmdInMethod
+    assert_equal('yes', g:inMethod)
+  END
+  v9.CheckSourceSuccess(lines)
+  delcommand CmdInMethod
+  unlet g:inMethod
+enddef
+
+" Inside a {} block from an :execute string a command that does not take "|"
+" ends at the line break, the next line runs as a command.
+def Test_block_execute_split_at_newline()
+  new
+  g:res = []
+  execute "{\nnormal! ix\ng:res->add(getline(1))\n}"
+  assert_equal(['x'], g:res)
+  assert_equal(['x'], getline(1, '$'))
+  bwipe!
+  unlet g:res
 enddef
 
 func g:NoSuchFunc()

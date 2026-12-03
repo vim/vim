@@ -4236,6 +4236,101 @@ func Test_autocmd_nested_block_legacy_script()
   au! BufReadPre
 endfunc
 
+" A {} block for two events, <amatch> in the block
+func Test_autocmd_block_two_events()
+  let g:res = []
+  augroup BlockEvents
+    autocmd User BlockOne,BlockTwo {
+      g:res->add(expand('<amatch>'))
+    }
+  augroup END
+  doautocmd User BlockOne
+  doautocmd User BlockTwo
+  call assert_equal(['BlockOne', 'BlockTwo'], g:res)
+  au! BlockEvents
+  augroup! BlockEvents
+  unlet g:res
+endfunc
+
+" A {} block that deletes its own autocommand group while it runs
+func Test_autocmd_block_deletes_own_group()
+  let g:res = []
+  augroup BlockSelfDel
+    autocmd User BlockSelfDel {
+      g:res->add(1)
+      au! BlockSelfDel
+      augroup! BlockSelfDel
+      g:res->add(2)
+    }
+  augroup END
+  doautocmd User BlockSelfDel
+  doautocmd User BlockSelfDel
+  call assert_equal([1, 2], g:res)
+  call assert_false(exists('#BlockSelfDel'))
+  unlet g:res
+endfunc
+
+" When the autocommand cannot be defined after its {} block was read, the
+" block lines do not run.
+func Test_autocmd_block_all_events_error()
+  let lines =<< trim END
+    try
+      autocmd * Foo {
+        let g:ran = 1
+      }
+    catch
+      let g:caught = v:exception
+    endtry
+    let g:after = 1
+  END
+  call writefile(lines, 'XblockAllEvents', 'D')
+  source XblockAllEvents
+  call assert_match('E1155: Cannot define autocommands for ALL events', g:caught)
+  call assert_false(exists('g:ran'))
+  call assert_equal(1, g:after)
+  unlet g:caught g:after
+endfunc
+
+" An autocommand block for a <buffer=N> pattern.
+func Test_autocmd_block_buffer_pattern()
+  new
+  let buf = bufnr()
+  let lines =<< trim eval END
+    vim9script
+    g:res = []
+    autocmd BufEnter <buffer={buf}> {{
+      g:res->add('enter')
+    }}
+    g:res->add('after')
+  END
+  call writefile(lines, 'XauBlockBuf', 'D')
+  source XauBlockBuf
+  new
+  wincmd p
+  call assert_equal(['after', 'enter'], g:res)
+  bwipe!
+  call assert_equal(0, exists('#BufEnter#<buffer=' .. buf .. '>'))
+  unlet g:res
+endfunc
+
+" E680 for an invalid buffer number is given after the block was read: the
+" block lines do not run and the line after the block does.
+func Test_autocmd_block_invalid_buffer()
+  let lines =<< trim END
+    let g:res = []
+    autocmd User <buffer=9999> {
+      call add(g:res, 'block line ran')
+    }
+    call add(g:res, 'after')
+  END
+  call writefile(lines, 'XauBlockBadBuf', 'D')
+  let v:errmsg = ''
+  silent! source XauBlockBadBuf
+  call assert_equal('E680: <buffer=9999>: invalid buffer number', v:errmsg)
+  call assert_equal(['after'], g:res)
+  unlet g:res
+endfunc
+
 " A trailing "{" that is an argument of the command does not start a block,
 " the lines after it are not swallowed
 func Test_autocmd_trailing_curly_no_block()
