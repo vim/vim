@@ -320,6 +320,23 @@ fun! s:GenerateCmdOptAndArgItems(dict) abort
     endif
 endfun
 
+" Generate items for nested backquoted command substitution {{{1
+" =========================================================
+fun! s:GenerateNestedBQCmdSubItems(syn_templet, hi_templet) abort
+    " Compute a series of [[1, 3], [3, 7], [7, 15] ...] pairs.
+    let pairs = reduce(range(4), {xs, _ -> add(xs, [xs[-1][0] * 2 + 1, xs[-1][1] * 2 + 1])}, [[1, 3]])
+    if !exists("skip_sh_syntax_inits")
+        for [x, y] in pairs
+            exec printf(a:syn_templet, y, x, repeat('\', x * 2))
+            exec printf(a:hi_templet, x)
+        endfor
+    else
+        for [x, y] in pairs
+            exec printf(a:syn_templet, y, x, repeat('\', x * 2))
+        endfor
+    endif
+endfun
+
 " sh syntax is case sensitive {{{1
 syn case match
 
@@ -357,7 +374,7 @@ else
     syn cluster shFunctionCmds	remove=shDblBrace,shDblParen
 endif
 syn cluster shFunctionDefList	contains=shDoError,shIfError,shFunctionKey,shFunctionOne,shFunctionThree,shFunctionCmdOne
-syn cluster shFunctionList	contains=shBracketExpr,@shCommandSubList,shCaseEsac,shComment,shDo,shExpr,shFor,shHereDoc,shIf,shOption,shHereString,shRedir,shSetList,shSource,@shStatementList,shVariable,shOperator,shCtrlSeq,@shFunctionDefList
+syn cluster shFunctionList	contains=shBracketExpr,@shCommandSubList,shCommandSubBQ,shCaseEsac,shComment,shDo,shExpr,shFor,shHereDoc,shIf,shOption,shHereString,shRedir,shSetList,shSource,@shStatementList,shVariable,shOperator,shCtrlSeq,@shFunctionDefList
 if exists("b:is_kornshell") || exists("b:is_bash")
     syn cluster shFunctionList	add=shRepeat,shDblBrace,shDblParen,shForPP
     " TODO: No syntax test.
@@ -513,7 +530,9 @@ else
 endif
 syn region  shCaseSingleQuote	matchgroup=shQuote start=+'+ end=+'+		contains=shStringSpecial		skipwhite skipnl nextgroup=shCaseBar	contained
 syn region  shCaseDoubleQuote	matchgroup=shQuote start=+"+ skip=+\\\\\|\\.+ end=+"+	contains=@shDblQuoteList,shStringSpecial	skipwhite skipnl nextgroup=shCaseBar	contained
-syn region  shCaseCommandSub	matchgroup=shCommandSub start=+`+ skip=+\\\\\|\\.+ end=+`+		contains=@shCommandSubList		skipwhite skipnl nextgroup=shCaseBar	contained
+syn match   shEscape	contained	'\%(^\)\@!\%(\\\\\)*\\.'
+syn region  shCaseCommandSub	matchgroup=shCommandSub start=+`+ end=+`+		contains=@shCommandSubList,shCaseCommandSub1		skipwhite skipnl nextgroup=shCaseBar	contained
+call s:GenerateNestedBQCmdSubItems('syn region shCaseCommandSub%2$s matchgroup=shCommandSub start=+%3$s`+ end=+%3$s`+ contained contains=@shCommandSubList,shCaseCommandSub%1$s skipwhite skipnl nextgroup=shCaseBar', 'hi def link shCaseCommandSub%1$s shCommandSub')
 call s:GenerateBracketExpressionItems({'itemGroup': 'shCaseRange', 'bracketGroup': 'shBracketExprDelim', 'extraArgs': 'skip=+\\\\+ contained'})
 if exists("b:is_bash")
     syn match   shCharClass	"\[:\%(alnum\|alpha\|ascii\|blank\|cntrl\|digit\|graph\|lower\|print\|punct\|space\|upper\|word\|xdigit\):\]"	contained
@@ -523,8 +542,9 @@ endif
 " Misc: {{{1
 "======
 syn match   shWrapLineOperator "\\$"
-syn region  shCommandSubBQ	matchgroup=shCommandSub start="`" skip="\\\\\|\\." end="`"	contains=shBQComment,@shCommandSubList
-syn match   shEscape	contained	'\%(^\)\@!\%(\\\\\)*\\.'
+syn region  shCommandSubBQ	matchgroup=shCommandSub start="`" end="`"	contains=shBQComment,@shCommandSubList,shCommandSubBQ1
+call s:GenerateNestedBQCmdSubItems('syn region shCommandSubBQ%2$s matchgroup=shCommandSub start=+%3$s`+ end=+%3$s`+ contained contains=shBQComment,@shCommandSubList,shCommandSubBQ%1$s', 'hi def link shCommandSubBQ%1$s shCommandSub')
+syn cluster shEchoList	add=shCommandSubBQ\d\+
 
 " $() and $(()): {{{1
 " $(..) is not supported by sh (Bourne shell).  However, apparently
@@ -1140,6 +1160,7 @@ delc ShDefSynErrRule
 delfun s:ScanAndCondExecSynErrCmd
 delfun s:GenerateBracketExpressionItems
 delfun s:GenerateCmdOptAndArgItems
+delfun s:GenerateNestedBQCmdSubItems
 
 " Set Current Syntax: {{{1
 " ===================
