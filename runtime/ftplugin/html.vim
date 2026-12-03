@@ -80,7 +80,7 @@ if has("folding") && get(g:, "html_expr_folding", 0)
 
   if !get(g:, "html_expr_folding_without_recomputation", 0)
     augroup htmltagfold
-      autocmd! htmltagfold
+      autocmd!
       autocmd TextChanged,InsertLeave <buffer> let b:foldsmap = {}
     augroup END
 
