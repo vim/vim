@@ -3,7 +3,7 @@ vim9script
 # Vim functions for file type detection
 #
 # Maintainer:		The Vim Project <https://github.com/vim/vim>
-# Last Change:		2026 Nov 17
+# Last Change:		2026 Dec 04
 # Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 
 # These functions are moved here from runtime/filetype.vim to make startup
@@ -2378,6 +2378,8 @@ const ft_from_ext = {
   # Jupyter Notebook and jupyterlab config is also json
   "ipynb": "json",
   "jupyterlab-settings": "json",
+  # Static Analysis Results Interchange Format
+  "sarif": "json",
   # Sublime config
   "sublime-project": "json",
   "sublime-settings": "json",
