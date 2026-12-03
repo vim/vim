@@ -390,7 +390,7 @@ syn cluster shDerefVarList	contains=shDerefOffset,shDerefOp,shDerefVarArray,shDe
 syn cluster shEchoList	contains=shArithmetic,shBracketExpr,shCommandSub,shCommandSubBQ,shDerefVarArray,shSubshare,shValsub,shDeref,shDerefSimple,shEscape,shExSingleQuote,shExDoubleQuote,shSingleQuote,shDoubleQuote,shCtrlSeq,shEchoQuote,shNonComment
 syn cluster shExprList1	contains=shBracketExpr,shCtrlOpr,shCtrlSeq,shDblBrace,shDeref,shDerefSimple,shExpr,shExSingleQuote,shExDoubleQuote,shNumber,shSingleQuote,shDoubleQuote
 syn cluster shExprList2	contains=@shExprList1,@shCaseList,shInvStatusOpr,shTest,shFunctionNameAssignError
-syn cluster shForList	contains=shArithmetic,shArithOpr,shDerefSimple,shDeref,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shNumber
+syn cluster shForList	contains=shArithmetic,shArithOpr,shDerefSimple,shDeref,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shNumber,shParen
 syn cluster shFunctionCmds	contains=shFor,shCaseEsac,shIf,shRepeat,shDblBrace,shDblParen
 if exists("b:is_ksh88") || exists("b:is_mksh")
     " Offer "shFunctionCmds" as is.
@@ -1019,8 +1019,8 @@ if exists("b:is_bash") || (exists("b:is_kornshell") && !exists("b:is_ksh88"))
 endif
 
 " Arithmetic Parenthesized Expressions: {{{1
-"syn region shParen matchgroup=shArithRegion start='[^$]\zs(\%(\ze[^(]\|$\)' end=')' contains=@shArithParenList
-syn region shParen matchgroup=shArithRegion start='\$\@!(\%(\ze[^(]\|$\)' end=')' contains=@shArithParenList
+"syn region shParen contained matchgroup=shArithRegion start='[^$]\zs(\%(\ze[^(]\|$\)' end=')' contains=@shArithParenList
+syn region shParen contained matchgroup=shArithRegion start='\$\@!(\%(\ze[^(]\|$\)' end=')' contains=@shArithParenList
 
 " Additional sh Keywords: {{{1
 " ===================
