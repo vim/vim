@@ -6,7 +6,7 @@
 " Contributor:	Leonard Ehrenfried <leonard.ehrenfried@web.de>
 "		Karsten Hopp <karsten@redhat.com>
 "		Dean, Adam Kenneth <adam.ken.dean@hpe.com>
-" Last Change:	2026 Mar 31
+" Last Change:	2026 Dec 3
 " SSH Version:	10.6p2
 " 2026 Sep 19 by Vim project: Add UseKeychain keyword #21339
 " 2026 Sep 27 by Vim project: update secure keywords  #21376
@@ -35,13 +35,13 @@ syn keyword sshconfigTodo TODO FIXME NOTE contained
 
 " Constants
 syn keyword sshconfigYesNo yes no ask confirm
-syn keyword sshconfigYesNo any auto all
+syn keyword sshconfigYesNo any auto
 syn keyword sshconfigYesNo force autoask none
 
 syn keyword sshconfigCipher 3des blowfish
 
-syn match   sshconfigCiphers "\<\%(3des\|aes128\|aes192\|aes256\)-cbc\>"
-syn match   sshconfigCiphers "\<\%(aes128\|aes192\|aes256\)-ctr\>"
+syn keyword sshconfigCiphers 3des-cbc aes128-cbc aes192-cbc aes256-cbc
+syn keyword sshconfigCiphers aes128-ctr aes192-ctr aes256-ctr
 syn match   sshconfigCiphers "\<\%(aes128-gcm\|aes256-gcm\|chacha20-poly1305\)@openssh\.com\>"
 syn keyword sshconfigCiphersDeprecated blowfish-cbc cast128-cbc arcfour arcfour128 arcfour256
 syn match   sshconfigCiphersDeprecated "\<rijndael-cbc@lysator\.liu\.se\>"
@@ -52,7 +52,7 @@ syn match   sshconfigMAC "\<hmac-md5\%(-96\)\?\%(-etm@openssh\.com\)\?\>"
 syn match   sshconfigMAC "\<umac-\%(64\|128\)\%(-etm\)\?@openssh\.com\>"
 syn match   sshconfigMACDeprecated "\<hmac-ripemd160\%(-etm\)\?@openssh\.com\>"
 
-syn match   sshconfigHostKeyAlgo "\<ssh-mldsa44-ed25519\%(-cert\)\?\>"
+syn keyword sshconfigHostKeyAlgo ssh-mldsa44-ed25519 ssh-mldsa44-ed25519-cert
 syn match   sshconfigHostKeyAlgo "\<ssh-\%(ed25519\|rsa\)\%(-cert-v01@openssh\.com\)\?\>"
 syn match   sshconfigHostKeyAlgo "\<sk-ssh-ed25519\%(-cert-v01\)\?@openssh\.com\>"
 syn match   sshconfigHostKeyAlgo "\<ecdsa-sha2-nistp\%(256\|384\|521\)\%(-cert-v01@openssh\.com\)\?\>"
@@ -76,13 +76,12 @@ syn keyword sshconfigIPQoSDeprecated	lowdelay throughput reliability
 syn keyword sshconfigKbdInteractive bsdauth pam skey
 
 syn keyword sshconfigKexAlgo diffie-hellman-group1-sha1
-syn match   sshconfigKexAlgo "\<diffie-hellman-group14-\%(sha1\|sha256\)\>"
+syn keyword sshconfigKexAlgo diffie-hellman-group14-sha1 diffie-hellman-group14-sha256
 syn keyword sshconfigKexAlgo diffie-hellman-group16-sha512
 syn keyword sshconfigKexAlgo diffie-hellman-group18-sha512
-syn match   sshconfigKexAlgo "\<diffie-hellman-group-exchange-\%(sha1\|sha256\)\>"
-syn match   sshconfigKexAlgo "\<ecdh-sha2-nistp\%(256\|384\|521\)\>"
-syn match   sshconfigKexAlgo "\<mlkem768\%(x25519\|nistp256\)-sha256\>"
-syn keyword sshconfigKexAlgo mlkem1024nistp384-sha384
+syn keyword sshconfigKexAlgo diffie-hellman-group-exchange-sha1 diffie-hellman-group-exchange-sha256
+syn keyword sshconfigKexAlgo ecdh-sha2-nistp256 ecdh-sha2-nistp384 ecdh-sha2-nistp521
+syn keyword sshconfigKexAlgo mlkem768x25519-sha256 mlkem768nistp256-sha256 mlkem1024nistp384-sha384
 syn match   sshconfigKexAlgo "\<curve25519-sha256\%(@libssh\.org\)\?\>"
 syn match   sshconfigKexAlgo "\<sntrup761x25519-sha512\%(@openssh\.com\)\?\>"
 
@@ -92,9 +91,9 @@ syn match sshconfigVar "%[CdfHhIijKkLlnprTtu]\>"
 syn match sshconfigVar "%%"
 syn match sshconfigSpecial "[*?]"
 syn match sshconfigNumber "\<\d\+\>"
-syn match sshconfigHostPort "\<\%(\%(25[0-5]\|2[0-4]\d\|1\d\{2}\|[1-9]\?\d\)\.\)\{3}\%(25[0-5]\|2[0-4]\d\|1\d\{2}\|[1-9]\?\d\)\%(\%(/\%(3[0-2]\|[12]\d\|\d\)\)\|\%(:\%(\%([1-9]\d\{,2}\)\?\d\|[1-5]\d\{4}\|6[0-4]\d\{3}\|65[0-4]\d\{2}\|655[0-2]\d\|6553[0-5]\)\)\)\?\>"
-syn match sshconfigHostPort "\<\%([-a-zA-Z0-9]\+\.\)\+[-a-zA-Z0-9]\{2,}\%(:\%(\%([1-9]\d\{,2}\)\?\d\|[1-5]\d\{4}\|6[0-4]\d\{3}\|65[0-4]\d\{2}\|655[0-2]\d\|6553[0-5]\)\)\?\>"
-syn match sshconfigHostPort "\<\%(\x\{,4}:\)\+\x\{,4}\%(\%(/\%(12[0-8]\|1[01]\d\|\%([1-9]\d\)\?\d\)\)\|\%(:\%(\%([1-9]\d\{,2}\)\?\d\|[1-5]\d\{4}\|6[0-4]\d\{3}\|65[0-4]\d\{2}\|655[0-2]\d\|6553[0-5]\)\)\)\?\>"
+syn match sshconfigHostPort "\<\%(\d\{1,3}\.\)\{3}\d\{1,3}\%(:\d\+\)\?\>"
+syn match sshconfigHostPort "\<\%([-a-zA-Z0-9]\+\.\)\+[-a-zA-Z0-9]\{2,}\%(:\d\+\)\?\>"
+syn match sshconfigHostPort "\<\%(\x\{,4}:\)\+\x\{,4}[:/]\d\+\>"
 syn match sshconfigHostPort "\<\c\(Host \+\)\@<=.\+"
 syn match sshconfigHostPort "\<\c\(Hostname \+\)\@<=.\+"
 
