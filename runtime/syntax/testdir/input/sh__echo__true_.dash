@@ -6,12 +6,12 @@
 # VIM_TEST_SETUP highlight link shOperator Visual
 # VIM_TEST_SETUP highlight link shCaseCommandSub NONE
 # VIM_TEST_SETUP highlight link shCommandSubBQ NONE
+# VIM_TEST_SETUP highlight link shCommandSubBQ1 NONE
+# VIM_TEST_SETUP highlight link shCommandSubBQ3 NONE
+# VIM_TEST_SETUP highlight link shCommandSubBQ7 NONE
+# VIM_TEST_SETUP highlight link shCommandSubBQ15 NONE
+# VIM_TEST_SETUP highlight link shCommandSubBQ31 NONE
 # VIM_TEST_SETUP highlight link shQuote NONE
-
-
-
-
-
 
 
 
