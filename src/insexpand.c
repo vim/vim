@@ -202,6 +202,12 @@ static int	  compl_get_longest = FALSE;	// put longest common string
 // This flag is FALSE when no match is selected (by ^N/^P) or the match was
 // edited or using the longest common string.
 static int	  compl_used_match;
+#ifdef FEAT_COMPL_FUNC
+// Set when completion text is inserted in the buffer by ins_compl_insert().
+// Unlike compl_used_match it stays set when <Down> or <Up> moves the popup
+// selection without inserting.
+static bool	  compl_text_inserted = false;
+#endif
 
 // didn't finish finding completions.
 static int	  compl_was_interrupted = FALSE;
@@ -209,6 +215,13 @@ static int	  compl_was_interrupted = FALSE;
 // Set when character typed while looking for matches and it means we should
 // stop looking for matches.
 static int	  compl_interrupted = FALSE;
+
+#ifdef FEAT_EVAL
+// Set while ins_compl_stop() runs, so that complete_refresh() is refused
+// during CompleteDonePre too, when "compl_started" is still set.  Reset by
+// ins_compl_clear() in case an autocommand throws before it is cleared.
+static bool	  compl_stopping = false;
+#endif
 
 // Non-zero while ins_complete() is running, so collecting matches.  Used to
 // refuse complete_refresh() from a timer or channel callback, which can run
@@ -242,10 +255,11 @@ static linenr_T	  compl_lnum = 0;           // lnum where the completion start
 static colnr_T	  compl_col = 0;	    // column where the text starts
 					    // that is being completed
 static colnr_T	  compl_ins_end_col = 0;
-// Number of newlines actually inserted with the current match.  Used to check
-// that the cursor is still in the inserted text when refreshing.
 #ifdef FEAT_COMPL_FUNC
-static int	  compl_inserted_lines = 0;
+// Line where the inserted completion text ends.  complete_refresh() uses it
+// with compl_ins_end_col to check the cursor is at the end of the inserted
+// text, and to refuse multi-line matches.
+static linenr_T	  compl_ins_end_lnum = 0;
 #endif
 static colnr_T	  compl_longest_end_col = 0;  // end of 'longest' inserted text
 static string_T	  compl_orig_text = {NULL, 0};  // text as it was before
@@ -1234,6 +1248,9 @@ ins_compl_insert_bytes(char_u *p, int len)
 	len = (int)STRLEN(p);
     ins_bytes_len(p, len);
     compl_ins_end_col = curwin->w_cursor.col;
+#ifdef FEAT_COMPL_FUNC
+    compl_ins_end_lnum = curwin->w_cursor.lnum;
+#endif
 }
 
 /*
@@ -2496,11 +2513,17 @@ ins_compl_clear(void)
 {
     compl_cont_status = 0;
     compl_started = FALSE;
+#ifdef FEAT_EVAL
+    compl_stopping = false;
+#endif
+#ifdef FEAT_COMPL_FUNC
+    compl_text_inserted = false;
+#endif
     compl_matches = 0;
     compl_selected_item = -1;
     compl_ins_end_col = 0;
 #ifdef FEAT_COMPL_FUNC
-    compl_inserted_lines = 0;
+    compl_ins_end_lnum = 0;
 #endif
     compl_longest_end_col = 0;
     compl_curr_win = NULL;
@@ -2733,7 +2756,8 @@ ins_compl_fuzzy_sort(void)
 }
 
 /*
- * Delete the inserted match and put the text the user typed back.
+ * Delete the completion text (the inserted match or prefix) and put the typed
+ * leader back.  Also clears "compl_used_match".
  * "leader" is supplied by the caller: ins_compl_new_leader() knows the leader
  * is set, complete_refresh() may need the original-text fallback.
  */
@@ -2746,7 +2770,9 @@ ins_compl_restore_typed_text(char_u *leader)
 }
 
 /*
- * Update (or remove) the pre-inserted text for the new match list.
+ * Insert the pre-inserted text again for the new match list.  Without
+ * matches only reset "compl_enter_selects": Enter must not accept a match
+ * when there is no popup menu.
  */
     static void
 ins_compl_update_preinsert(size_t leader_len)
@@ -2761,6 +2787,28 @@ ins_compl_update_preinsert(size_t leader_len)
 }
 
 /*
+ * Drop the popup menu and ask the function sources in 'complete' that
+ * returned "refresh": "always" for matches again, sorting for 'fuzzy'.
+ * Shared by ins_compl_new_leader() and complete_refresh().
+ * When "restore_text" is TRUE put the typed text back first, so that the new
+ * matches are for that text.  When "update_orig_text" is TRUE also update
+ * the original text for the changed leader.
+ */
+    static void
+ins_compl_recollect(int restore_text, int update_orig_text)
+{
+    ins_compl_del_pum();
+    if (restore_text)
+	ins_compl_restore_typed_text(ins_compl_leader());
+    if (update_orig_text)
+	ins_compl_set_original_text(compl_leader.string, compl_leader.length);
+    if (is_cpt_func_refresh_always())
+	cpt_compl_refresh();
+    if (cot_fuzzy())
+	ins_compl_fuzzy_sort();
+}
+
+/*
  * Called after changing "compl_leader".
  * Show the popup menu with a different set of matches.
  * May also search for matches again if the previous search was interrupted.
@@ -2771,19 +2819,12 @@ ins_compl_new_leader(void)
     int	    save_w_wrow = curwin->w_wrow;
     int	    save_w_leftcol = curwin->w_leftcol;
 
-    ins_compl_del_pum();
-    ins_compl_restore_typed_text(compl_leader.string);
-
     if (compl_started)
-    {
-	ins_compl_set_original_text(compl_leader.string, compl_leader.length);
-	if (is_cpt_func_refresh_always())
-	    cpt_compl_refresh();
-	if (cot_fuzzy())
-	    ins_compl_fuzzy_sort();
-    }
+	ins_compl_recollect(TRUE, TRUE);
     else
     {
+	ins_compl_del_pum();
+	ins_compl_restore_typed_text(compl_leader.string);
 #ifdef FEAT_SPELL
 	spell_bad_len = 0;	// need to redetect bad word
 #endif
@@ -2907,6 +2948,11 @@ ins_compl_restart(void)
     compl_autostarted = false;
 #endif
     compl_num_bests = 0;
+    compl_ins_end_col = 0;
+#ifdef FEAT_COMPL_FUNC
+    compl_ins_end_lnum = 0;
+    compl_text_inserted = false;
+#endif
 }
 
 /*
@@ -3249,6 +3295,9 @@ ins_compl_stop(int c, int prev_mode, int retval)
     // act upon the completion before clearing the info, and restore
     // ctrl_x_mode, so that complete_info() can be used.
     ctrl_x_mode = prev_mode;
+#ifdef FEAT_EVAL
+    compl_stopping = true;
+#endif
     ins_apply_autocmds(EVENT_COMPLETEDONEPRE);
 
     ins_compl_free();
@@ -3271,7 +3320,8 @@ ins_compl_stop(int c, int prev_mode, int retval)
     compl_num_bests = 0;
     compl_ins_end_col = 0;
 #ifdef FEAT_COMPL_FUNC
-    compl_inserted_lines = 0;
+    compl_ins_end_lnum = 0;
+    compl_text_inserted = false;
 #endif
 
     if (c == Ctrl_C && cmdwin_type != 0)
@@ -3285,6 +3335,9 @@ ins_compl_stop(int c, int prev_mode, int retval)
     // upon the end of completion.
     trigger_complete_done_event(prev_mode, &word);
     vim_free(word.string);
+#ifdef FEAT_EVAL
+    compl_stopping = false;
+#endif
 
     return retval;
 }
@@ -4227,47 +4280,38 @@ f_complete_check(typval_T *argvars UNUSED, typval_T *rettv)
     void
 f_complete_refresh(typval_T *argvars UNUSED, typval_T *rettv)
 {
-    static bool in_refresh = FALSE;  // guard against recursive calls
-
     rettv->vval.v_number = FALSE;
 
-    if ((State & MODE_INSERT) == 0 || !compl_started || in_refresh)
+    if ((State & MODE_INSERT) == 0 || !compl_started || compl_stopping)
 	return;
 
 # ifdef FEAT_COMPL_FUNC
     if (!is_cpt_func_refresh_always())
 	return;
 
-    // The completion may have been started in another window or buffer, or
-    // the state may have changed while waiting for an asynchronous result.
     if (!ins_compl_win_active(curwin))
 	return;
 
-    // Refreshing replaces the text of the completion, so the cursor must
-    // still be in that text.  Otherwise text elsewhere would be changed or
-    // deleted.  A multi-line match moves the cursor down by one line for
-    // each newline that was inserted with it, so allow exactly those lines
-    // and no more.  Use the number recorded when inserting the text: counting
-    // newlines in compl_shown_match->cp_str would be wrong for "longest"
-    // (where it holds the original text) and for the common prefix inserted
-    // by 'completeopt' "preinsert".
-    colnr_T  compl_end = compl_ins_end_col > 0 ? compl_ins_end_col
-			     : compl_col + (colnr_T)ins_compl_leader_len();
-    if (curwin->w_cursor.lnum < compl_lnum)
-	return;
-    if (curwin->w_cursor.lnum > compl_lnum)
-    {
-	if (curwin->w_cursor.lnum > compl_lnum + compl_inserted_lines
-		|| (curwin->w_cursor.lnum == compl_lnum + compl_inserted_lines
-		    && curwin->w_cursor.col > compl_end))
-	    return;
-    }
-    else if (curwin->w_cursor.col < compl_col
-	    || curwin->w_cursor.col > compl_end)
+    // Multi-line matches are not supported: ins_compl_delete() with the
+    // cursor on the starting line would leave the lines below.
+    if (compl_ins_end_lnum > compl_lnum)
 	return;
 
-    // Refreshing changes the text, which is not allowed when the text is
-    // locked, in a sandbox or in a buffer that cannot be changed.
+    // The cursor must be exactly where the completion left it: at the end
+    // of the typed leader with "preinsert", of the inserted text otherwise.
+    int	    preinsert = ins_compl_has_preinsert()
+						|| ins_compl_preinsert_longest();
+    colnr_T  compl_end = preinsert
+			     ? compl_col + (colnr_T)ins_compl_leader_len()
+			     : compl_ins_end_col;
+    if (compl_end == 0)
+	compl_end = compl_col + (colnr_T)ins_compl_leader_len();
+    if (curwin->w_cursor.lnum != compl_lnum
+	    || curwin->w_cursor.col != compl_end)
+	return;
+
+    // The textlock also refuses a call from inside a completion function or
+    // a CompleteChanged autocommand.
     if (text_locked() || !curbuf->b_p_ma)
 	return;
 #  ifdef HAVE_SANDBOX
@@ -4275,54 +4319,37 @@ f_complete_refresh(typval_T *argvars UNUSED, typval_T *rettv)
 	return;
 #  endif
 
-    // Do not interfere with a completion that is still collecting matches.
-    // "compl_collecting" covers the whole of ins_complete(), including the
-    // first collection, where "cpt_sources_index" is still -1.
-    // Also do not refresh an interrupted completion: the user already typed a
-    // key to stop it, changing the text under it would be wrong.
+    // Refuse while matches are being collected ("compl_collecting" inside
+    // ins_complete(), "cpt_sources_index" when typing) or when interrupted.
     if (compl_collecting > 0 || cpt_sources_index != -1 || compl_interrupted)
 	return;
 
     int	    save_w_wrow = curwin->w_wrow;
     int	    save_w_leftcol = curwin->w_leftcol;
-    int	    had_preinsert = ins_compl_preinsert_effect();
+    int	    had_inserted = compl_text_inserted;
     char_u  *sel_word = NULL;
     int	    sel_source = -1;
     int	    selection_kept = FALSE;
-    // With 'completeopt' "preinsert" the match is pre-inserted, but
-    // "compl_used_match" is not set for it, so check that as well.
-    int	    keep_selection = (compl_used_match || had_preinsert)
-			    && compl_curr_match != NULL
-			    && !match_at_original_text(compl_curr_match);
+    compl_T *sel_match = compl_shown_match;
 
-    // Remember the match the user selected, it may be in the new list too.
+    if (sel_match == NULL || match_at_original_text(sel_match))
+	sel_match = compl_curr_match;
+    int	    keep_selection = (had_inserted || compl_selected_item != -1)
+			    && sel_match != NULL
+			    && !match_at_original_text(sel_match);
+
     if (keep_selection)
     {
-	sel_word = vim_strsave(compl_curr_match->cp_str.string);
-	sel_source = compl_curr_match->cp_cpt_source_idx;
+	sel_word = vim_strsave(sel_match->cp_str.string);
+	sel_source = sel_match->cp_cpt_source_idx;
     }
 
-    in_refresh = TRUE;
-
-    // Only the popup menu is rebuilt: the function sources with
-    // 'refresh:always' are asked again.  When a match was inserted in the
-    // buffer, or when its text was pre-inserted with 'completeopt'
-    // "preinsert", first put the text the user typed back, so that the new
-    // matches are for that text (like when a character is typed, see
-    // ins_compl_new_leader()).
-    ins_compl_del_pum();
-    if (compl_used_match || had_preinsert)
-	ins_compl_restore_typed_text(ins_compl_leader());
-
-    cpt_compl_refresh();
-    if (cot_fuzzy())
-	ins_compl_fuzzy_sort();
+    ins_compl_recollect(had_inserted, FALSE);
 
     if (sel_word != NULL && compl_first_match != NULL)
     {
 	compl_T *match = compl_first_match;
 
-	// Select the same match again when it survived the refresh.
 	do
 	{
 	    if (!match_at_original_text(match)
@@ -4347,39 +4374,33 @@ f_complete_refresh(typval_T *argvars UNUSED, typval_T *rettv)
 	    && compl_first_match != NULL
 	    && compl_first_match->cp_next != NULL
 	    && !match_at_original_text(compl_first_match->cp_next))
-	// With 'completeopt' "preinsert" the old pre-inserted text was
-	// removed above.  Select the first match again, so that its text can
-	// be pre-inserted below (like a new completion does).
+	// The old pre-inserted text was removed above; select the first
+	// match so that it gets pre-inserted again below.
 	compl_shown_match = compl_first_match->cp_next;
 
     compl_enter_selects = selection_kept || compl_selected_item != -1;
+    // A completion function called by cpt_compl_refresh() may have detected
+    // a typed key with complete_check(); don't show the popup menu then.
     if (!compl_interrupted)
 	show_pum(save_w_wrow, save_w_leftcol);
 
-    if (selection_kept)
+    if (selection_kept && had_inserted)
     {
-	// Put the text of the selected match back in the buffer, also when
-	// there is no popup menu, so that the buffer and |complete_info()|
+	// Also without a popup menu, so that the buffer and complete_info()
 	// agree on what is selected.
 	ins_compl_insert(ins_compl_has_preinsert(), FALSE);
-	// Express the intent that no match is accepted when there is no popup
-	// menu, like ins_compl_new_leader() does.  Enter already requires
-	// "pum_visible()", so this is belt and braces rather than the
-	// mechanism that prevents it.
+	// Don't let Enter accept a match when there is no popup menu.
 	compl_enter_selects = compl_match_array != NULL;
     }
-    else
+    else if (!selection_kept)
 	ins_compl_update_preinsert(ins_compl_leader_len());
 
-    // Adding matches set "compl_curr_match" to the last one added.
-    // "ins_compl_show_pum()" normally points it at the shown match, but it
-    // is not called when there is no popup menu, so do it here to keep
-    // |complete_info()| consistent with the text in the buffer.
+    // Adding matches left "compl_curr_match" at the last one added; without
+    // a popup menu ins_compl_show_pum() would not point it at the shown one.
     if (compl_started && compl_curr_match != compl_shown_match)
 	compl_curr_match = compl_shown_match;
 
     vim_free(sel_word);
-    in_refresh = FALSE;
     rettv->vval.v_number = TRUE;
 # endif
 }
@@ -6124,12 +6145,9 @@ ins_compl_update_shown_match(void)
     void
 ins_compl_delete(void)
 {
-    // No inserted line is left after deleting the match, even when an early
-    // return leaves some of the text in the buffer.
 #ifdef FEAT_COMPL_FUNC
-    compl_inserted_lines = 0;
+    compl_text_inserted = false;
 #endif
-
     // In insert mode: Delete the typed part.
     // In replace mode: Put the old characters back, if any.
     int col = compl_col + (compl_status_adding() ? compl_length : 0);
@@ -6178,6 +6196,11 @@ ins_compl_delete(void)
 	backspace_until_column(col);
 	compl_ins_end_col = curwin->w_cursor.col;
     }
+#ifdef FEAT_COMPL_FUNC
+    // After deleting, the completion text ends on the starting line.  An
+    // early return above keeps the old end line, refusing a later refresh.
+    compl_ins_end_lnum = compl_lnum;
+#endif
 
     if (remaining.string != NULL)
     {
@@ -6226,6 +6249,9 @@ ins_compl_expand_multiple(char_u *str)
 	ins_char_bytes(start, (int)(curr - start));
 
     compl_ins_end_col = curwin->w_cursor.col;
+#ifdef FEAT_COMPL_FUNC
+    compl_ins_end_lnum = curwin->w_cursor.lnum;
+#endif
 }
 
 /*
@@ -6342,22 +6368,6 @@ find_common_prefix(size_t *prefix_len, int curbuf_only)
     return NULL;
 }
 
-#ifdef FEAT_COMPL_FUNC
-/*
- * Count the newlines in the first "len" bytes of "str".
- */
-    static int
-ins_compl_count_newlines(char_u *str, size_t len)
-{
-    int count = 0;
-
-    for (size_t i = 0; i < len; ++i)
-	if (str[i] == '\n')
-	    ++count;
-    return count;
-}
-#endif
-
 /*
  * Insert the new text being completed.
  * "move_cursor" is used when 'completeopt' includes "preinsert" and when TRUE
@@ -6398,23 +6408,10 @@ ins_compl_insert(int move_cursor, int insert_prefix)
 	cp_str += skip;
     }
 
-#ifdef FEAT_COMPL_FUNC
-    // Remember how many lines the inserted text adds, so that a refresh can
-    // check that the cursor is still in the inserted text.  Count the text
-    // that is really inserted: with "longest" shown match may be the original
-    // text, and with "preinsert" only a common prefix may be inserted.
-    compl_inserted_lines = 0;
-#endif
     // Make sure we don't go over the end of the string, this can happen with
     // illegal bytes.
     if (compl_len < (int)cp_str_len)
     {
-#ifdef FEAT_COMPL_FUNC
-	size_t insert_len = cp_str_len - (size_t)compl_len;
-
-	compl_inserted_lines = ins_compl_count_newlines(cp_str + compl_len,
-							 insert_len);
-#endif
 	if (has_multiple)
 	    ins_compl_expand_multiple(cp_str + compl_len);
 	else
@@ -6424,6 +6421,9 @@ ins_compl_insert(int move_cursor, int insert_prefix)
 	    if ((preinsert || insert_prefix) && move_cursor)
 		curwin->w_cursor.col -= (colnr_T)(cp_str_len - leader_len);
 	}
+#ifdef FEAT_COMPL_FUNC
+	compl_text_inserted = true;
+#endif
     }
     if (match_at_original_text(compl_shown_match)
 	    || (preinsert && !insert_prefix))

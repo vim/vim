@@ -2131,6 +2131,152 @@ func Test_complete_refresh_selected()
   unlet g:Items
 endfunc
 
+" complete_refresh() must not change the buffer when the cursor is not at
+" the end of the completed text: inside the match, left of where the
+" completion started, right of the inserted text, or on another line.
+func Test_complete_refresh_cursor_not_at_end()
+  func! OmniNotAtEnd(findstart, base)
+    if a:findstart
+      return col('.') - 1
+    endif
+    return #{words: ['fooone'], refresh: 'always'}
+  endfunc
+
+  new
+  inoremap <buffer> <F2> <Cmd>call cursor(line('.'), 4)
+        \ <Bar> let b:ok_inside = complete_refresh()<CR>
+  inoremap <buffer> <F3> <Cmd>call cursor(line('.'), 1)
+        \ <Bar> let b:ok_left = complete_refresh()<CR>
+  inoremap <buffer> <F4> <Cmd>call setline('.', getline('.') .. 'X')
+        \ <Bar> call cursor(line('.'), 10)
+        \ <Bar> let b:ok_right = complete_refresh()
+        \ <Bar> let b:after = getline('.')<CR>
+  inoremap <buffer> <F5> <Cmd>call cursor(1, 1)
+        \ <Bar> let b:ok_moved = complete_refresh()
+        \ <Bar> let b:lines_moved = getline(1, '$')<CR>
+  set completeopt=menuone,noselect
+  set complete=Ffunction('OmniNotAtEnd')
+  call setline(1, 'zz')
+
+  " completion replaces from column 3, the inserted match ends at column 8
+  execute "normal Go..f\<C-N>\<C-N>\<F2>\<F3>\<F4>\<F5>\<Esc>"
+  call assert_equal(0, b:ok_inside)
+  call assert_equal(0, b:ok_left)
+  call assert_equal(0, b:ok_right)
+  call assert_equal('..foooneX', b:after)
+  call assert_equal(0, b:ok_moved)
+  call assert_equal(['zz', '..foooneX'], b:lines_moved)
+
+  bw!
+  set complete& completeopt&
+  delfunc OmniNotAtEnd
+endfunc
+
+" Moving the popup selection with <Down> does not insert a match.  With
+" "noinsert" nothing was inserted and the selection is kept; after CTRL-N
+" inserted a match, complete_refresh() reconciles the buffer with the kept
+" selection, and restores the typed text when that match is gone.
+func Test_complete_refresh_selection_without_insert()
+  let g:Items = ['fooone', 'footwo']
+  func! OmniDown(findstart, base)
+    if a:findstart
+      return col('.') - 1
+    endif
+    return #{words: copy(g:Items), refresh: 'always'}
+  endfunc
+
+  new
+  inoremap <buffer> <F2> <Cmd>let b:ok = complete_refresh()
+        \ <Bar> let b:line = getline('.')
+        \ <Bar> let b:sel = complete_info(['selected', 'items'])<CR>
+  inoremap <buffer> <F3> <Cmd>let g:Items = ['fooone']
+        \ <Bar> let b:ok2 = complete_refresh()
+        \ <Bar> let b:line2 = getline('.')
+        \ <Bar> let b:sel2 = complete_info(['selected'])<CR>
+  inoremap <buffer> <F4> <Cmd>let g:Items = ['fooone', 'footwo', 'foothree']
+        \ <Bar> let b:ok3 = complete_refresh()
+        \ <Bar> let b:line3 = getline('.')
+        \ <Bar> let b:sel3 = complete_info(['selected', 'items'])<CR>
+  set complete=Ffunction('OmniDown')
+  call setline(1, 'zz')
+
+  " CTRL-N inserts fooone, <Down> selects footwo without inserting it: the
+  " buffer is reconciled with the kept selection
+  set completeopt=menuone
+  call feedkeys("Gof\<C-N>\<Down>\<F2>\<F3>\<Esc>", 'tx!')
+  call assert_equal(1, b:ok)
+  call assert_equal('footwo', b:line)
+  call assert_equal(1, b:sel.selected)
+  call assert_equal('footwo', b:sel.items[b:sel.selected].word)
+  " the selected match is gone from the new list: the typed text is restored
+  call assert_equal(1, b:ok2)
+  call assert_equal('f', b:line2)
+  call assert_equal(-1, b:sel2.selected)
+
+  " with "noinsert" nothing is inserted; the second match stays selected
+  %delete _
+  call setline(1, 'zz')
+  let g:Items = ['fooone', 'footwo']
+  set completeopt=menuone,noinsert
+  execute "normal Gof\<C-N>\<Down>\<F4>\<Esc>"
+  call assert_equal(1, b:ok3)
+  call assert_equal(1, b:sel3.selected)
+  call assert_equal('footwo', b:sel3.items[b:sel3.selected].word)
+  call assert_equal('f', b:line3)
+
+  bw!
+  set complete& completeopt&
+  delfunc OmniDown
+  unlet g:Items
+endfunc
+
+" complete_refresh() does nothing while CompleteDonePre or CompleteDone is
+" firing: the completion is already being stopped.  During CompleteDonePre
+" compl_stopping refuses it (compl_started is still set); during CompleteDone
+" compl_started is already FALSE.  Checked for <Esc> and <C-Y>, which both
+" stop the completion.
+func Test_complete_refresh_in_completedone()
+  func! OmniDone(findstart, base)
+    if a:findstart
+      return col('.') - 1
+    endif
+    return #{words: ['fooone'], refresh: 'always'}
+  endfunc
+
+  new
+  let g:PreOks = []
+  augroup TestRefreshCompleteDone
+    au!
+    au CompleteDonePre * call add(g:PreOks, complete_refresh())
+    au CompleteDone * call add(g:PreOks, complete_refresh())
+  augroup END
+  set completeopt=menuone,noselect
+  set complete=Ffunction('OmniDone')
+  call setline(1, 'zz')
+
+  execute "normal Gof\<C-N>\<Esc>"
+  call assert_equal([0, 0], g:PreOks)
+  " the buffer is not changed while completion is stopping
+  call assert_equal(['zz', 'f'], getline(1, '$'))
+
+  " <C-Y> accepts the match and also stops the completion
+  let g:PreOks = []
+  %delete _
+  call setline(1, 'zz')
+  set completeopt=menuone
+  execute "normal Gof\<C-N>\<C-Y>\<Esc>"
+  call assert_equal([0, 0], g:PreOks)
+  call assert_equal(['zz', 'fooone'], getline(1, '$'))
+
+  augroup TestRefreshCompleteDone
+    au!
+  augroup END
+  bw!
+  set complete& completeopt&
+  delfunc OmniDone
+  unlet g:PreOks
+endfunc
+
 " complete_refresh() must update (or remove) the 'preinsert' text.
 func Test_complete_refresh_preinsert()
   let g:Items = ['fooone']
@@ -2152,6 +2298,9 @@ func Test_complete_refresh_preinsert()
         \ <Bar> let b:ok2 = complete_refresh()
         \ <Bar> let b:after2 = getline('.')
         \ <Bar> let b:pre2 = preinserted()<CR>
+  inoremap <buffer> <F4> <Cmd>call cursor(1, 1)
+        \ <Bar> let b:ok3 = complete_refresh()
+        \ <Bar> let b:lines3 = getline(1, '$')<CR>
   set completeopt=menuone,preinsert
   set complete=Ffunction('OmniPreinsert')
   call setline(1, 'foozz')
@@ -2168,43 +2317,17 @@ func Test_complete_refresh_preinsert()
   call assert_equal('f', b:after2)
   call assert_equal(0, b:pre2)
 
+  " the cursor moved to another line: refused, the pre-inserted text stays
+  %delete _
+  call setline(1, 'foozz')
+  let g:Items = ['fooone']
+  call feedkeys("Gof\<C-N>\<F4>\<Esc>", 'tx!')
+  call assert_equal(0, b:ok3)
+  call assert_equal(['foozz', 'fooone'], b:lines3)
+
   bw!
   set complete& completeopt&
   delfunc OmniPreinsert
-  unlet g:Items
-endfunc
-
-" complete_refresh() keeps the match the user selected when it is still
-" in the new match list.
-func Test_complete_refresh_selection_kept()
-  let g:Items = ['fooone', 'footwo']
-  func! OmniSelKeep(findstart, base)
-    if a:findstart
-      return col('.') - 1
-    endif
-    return #{words: copy(g:Items), refresh: 'always'}
-  endfunc
-
-  new
-  inoremap <buffer> <F2> <Cmd>let b:ok = complete_refresh()
-        \ <Bar> let b:line = getline('.')
-        \ <Bar> let b:sel = complete_info(['selected', 'items'])
-        \ <Bar> let b:word = b:sel.selected >= 0
-        \       ? b:sel.items[b:sel.selected].word : 'none'<CR>
-  set completeopt=menuone,noselect
-  set complete=Ffunction('OmniSelKeep')
-  call setline(1, 'foozz')
-
-  " the second CTRL-N selects the first match
-  call feedkeys("Gof\<C-N>\<C-N>\<F2>\<Esc>", 'tx!')
-  call assert_equal(1, b:ok)
-  " the selected match stays selected and inserted
-  call assert_equal('fooone', b:line)
-  call assert_equal('fooone', b:word)
-
-  bw!
-  set complete& completeopt&
-  delfunc OmniSelKeep
   unlet g:Items
 endfunc
 
@@ -2223,9 +2346,7 @@ func Test_complete_refresh_selection_kept_preinsert()
   inoremap <buffer> <F2> <Cmd>let g:Items = ['footwo', 'fooone']
         \ <Bar> let b:ok = complete_refresh()
         \ <Bar> let b:line = getline('.')
-        \ <Bar> let b:sel = complete_info(['selected', 'items'])
-        \ <Bar> let b:word = b:sel.selected >= 0
-        \       ? b:sel.items[b:sel.selected].word : 'none'<CR>
+        \ <Bar> let b:sel = complete_info(['selected', 'items'])<CR>
   set completeopt=menuone,preinsert
   set complete=Ffunction('OmniKeepPre')
   call setline(1, 'foozz')
@@ -2233,9 +2354,12 @@ func Test_complete_refresh_selection_kept_preinsert()
   " CTRL-N pre-inserts the first match
   call feedkeys("Gof\<C-N>\<F2>\<Esc>", 'tx!')
   call assert_equal(1, b:ok)
-  " the pre-inserted match stays selected even though the list is reordered
+  " the pre-inserted match stays selected and follows the reordered list
   call assert_equal('fooone', b:line)
-  call assert_equal('fooone', b:word)
+  call assert_equal(1, b:sel.selected)
+  call assert_equal('fooone', b:sel.items[b:sel.selected].word)
+  call assert_equal(['footwo', 'fooone'],
+        \ map(copy(b:sel.items), 'v:val.word'))
 
   bw!
   set complete& completeopt&
@@ -2244,123 +2368,62 @@ func Test_complete_refresh_selection_kept_preinsert()
 endfunc
 
 " complete_refresh() keeps the selection when there is no popup menu, and
-" complete_info() reports the same match as the text in the buffer.
+" complete_info() reports the same match as the text in the buffer.  Covers
+" both no "menu" flag and "menu" with a single match, which does not open
+" the popup menu either.
 func Test_complete_refresh_selection_kept_no_pum()
   let g:Items = ['fooone', 'footwo']
+  let g:Calls = 0
   func! OmniKeepNoPum(findstart, base)
     if a:findstart
       return col('.') - 1
     endif
+    let g:Calls += 1
     return #{words: copy(g:Items), refresh: 'always'}
   endfunc
 
   new
-  " no "menu" or "menuone": there is no popup menu
-  inoremap <buffer> <F2> <Cmd>let b:ok = complete_refresh()
+  inoremap <buffer> <F2> <Cmd>let b:calls = g:Calls
+        \ <Bar> let b:ok = complete_refresh()
         \ <Bar> let b:pum = complete_info(['pum_visible']).pum_visible
         \ <Bar> let b:line = getline('.')
         \ <Bar> let b:sel = complete_info(['selected', 'items'])
         \ <Bar> let b:word = b:sel.selected >= 0
         \       ? b:sel.items[b:sel.selected].word : 'none'<CR>
-  inoremap <buffer> <F3> <Cmd>let g:Items = ['foonew']
-        \ <Bar> let b:ok2 = complete_refresh()
-        \ <Bar> let b:line2 = getline('.')
-        \ <Bar> let b:sel2 = complete_info(['selected'])<CR>
-  set completeopt=noselect
   set complete=Ffunction('OmniKeepNoPum')
-  call setline(1, 'foozz')
 
-  " the second CTRL-N inserts the first match
-  call feedkeys("Gof\<C-N>\<C-N>\<F2>\<Esc>", 'tx!')
-  call assert_equal(1, b:ok)
-  call assert_equal(0, b:pum)
-  " the match stays inserted and complete_info() agrees
-  call assert_equal('fooone', b:line)
-  call assert_equal('fooone', b:word)
+  for [opts, items] in [['noselect', ['fooone', 'footwo']],
+        \ ['menu,noselect', ['fooone']]]
+    %delete _
+    call setline(1, 'foozz')
+    let g:Items = items
+    execute 'set completeopt=' . opts
 
-  " when the match is gone, nothing is selected and the typed text is back
-  call feedkeys("Gof\<C-N>\<C-N>\<F3>\<Esc>", 'tx!')
-  call assert_equal(1, b:ok2)
-  call assert_equal('f', b:line2)
-  call assert_equal(-1, b:sel2.selected)
+    " the second CTRL-N inserts the first match
+    call feedkeys("Gof\<C-N>\<C-N>\<F2>\<Esc>", 'tx!')
+    call assert_equal(1, b:ok, opts)
+    call assert_equal(0, b:pum, opts)
+    " the source was really queried again
+    call assert_true(g:Calls > b:calls, opts)
+    " the match stays inserted and complete_info() agrees
+    call assert_equal('fooone', b:line, opts)
+    call assert_equal('fooone', b:word, opts)
+  endfor
 
   bw!
   set complete& completeopt&
   delfunc OmniKeepNoPum
-  unlet g:Items
+  unlet g:Items g:Calls
 endfunc
 
-" complete_refresh() also works when the popup menu is wanted but not shown
-" because there is only one match and 'completeopt' has no "menuone".
-func Test_complete_refresh_no_pum_single_menu()
-  let g:Items = ['fooone']
-  func! OmniSingleMenu(findstart, base)
-    if a:findstart
-      return col('.') - 1
-    endif
-    return #{words: copy(g:Items), refresh: 'always'}
-  endfunc
-
-  new
-  inoremap <buffer> <F2> <Cmd>let b:ok = complete_refresh()
-        \ <Bar> let b:pum = complete_info(['pum_visible']).pum_visible
-        \ <Bar> let b:line = getline('.')
-        \ <Bar> let b:sel = complete_info(['selected', 'items'])
-        \ <Bar> let b:word = b:sel.selected >= 0
-        \       ? b:sel.items[b:sel.selected].word : 'none'<CR>
-  " "menu" without "menuone": a single match does not open the popup menu
-  set completeopt=menu,noselect
-  set complete=Ffunction('OmniSingleMenu')
-  call setline(1, 'foozz')
-
-  call feedkeys("Gof\<C-N>\<C-N>\<F2>\<Esc>", 'tx!')
-  call assert_equal(1, b:ok)
-  " the menu was wanted but not shown
-  call assert_equal(0, b:pum)
-  " the match stays inserted and complete_info() agrees
-  call assert_equal('fooone', b:line)
-  call assert_equal('fooone', b:word)
-
-  bw!
-  set complete& completeopt&
-  delfunc OmniSingleMenu
-  unlet g:Items
-endfunc
-
-" complete_refresh() does nothing when the cursor moved to another line.
-func Test_complete_refresh_cursor_moved()
-  func! OmniMoved(findstart, base)
-    if a:findstart
-      return col('.') - 1
-    endif
-    return #{words: ['fooone'], refresh: 'always'}
-  endfunc
-
-  new
-  inoremap <buffer> <F2> <Cmd>let b:pre = getline(2)
-        \ <Bar> call cursor(1, 1)
-        \ <Bar> let b:ok = complete_refresh()
-        \ <Bar> let b:lines = getline(1, '$')<CR>
-  set completeopt=menuone,preinsert
-  set complete=Ffunction('OmniMoved')
-  call setline(1, 'foozz')
-
-  " CTRL-N pre-inserts the match on the second line
-  call feedkeys("Gof\<C-N>\<F2>\<Esc>", 'tx!')
-  call assert_equal('fooone', b:pre)
-  " the cursor is on another line, so nothing is refreshed or changed
-  call assert_equal(0, b:ok)
-  call assert_equal(['foozz', 'fooone'], b:lines)
-
-  bw!
-  set complete& completeopt&
-  delfunc OmniMoved
-endfunc
-
-" complete_refresh() works for a multi-line match: the cursor is then on a
-" later line than where the completion started.
+" Multi-line matches are not supported by complete_refresh(): it refuses to
+" refresh and leaves the buffer unchanged.  The refusal does not depend on
+" the cursor position; check inside the text, on a user line below, at the
+" exact end of the inserted text, and back on the starting line.
 func Test_complete_refresh_multiline()
-  let g:Items = ["fooone\nfootwo"]
+  " the last line is shorter than the first, so that the cursor can be put
+  " back on the starting line at the end column of the inserted text
+  let g:Items = ["fooone\nfootwo\nft"]
   func! OmniMulti(findstart, base)
     if a:findstart
       return col('.') - 1
@@ -2369,38 +2432,38 @@ func Test_complete_refresh_multiline()
   endfunc
 
   new
-  inoremap <buffer> <F2> <Cmd>let b:pre = getline(1, '$')
-        \ <Bar> let b:ok = complete_refresh()
-        \ <Bar> let b:lines = getline(1, '$')
-        \ <Bar> let b:lnum = line('.')
-        \ <Bar> let b:sel = complete_info(['selected', 'items'])
-        \ <Bar> let b:word = b:sel.selected >= 0
-        \       ? b:sel.items[b:sel.selected].word : 'none'<CR>
-  " the second CTRL-N inserts the multi-line match, which puts the cursor
-  " on the line after the one where the completion started
-  inoremap <buffer> <F3> <Cmd>let g:Items = ["foonew\nfoothree"]
-        \ <Bar> let b:ok2 = complete_refresh()
-        \ <Bar> let b:lines2 = getline(1, '$')
-        \ <Bar> let b:sel2 = complete_info(['selected'])<CR>
+  inoremap <buffer> <F2> <Cmd>call cursor(2, 5)
+        \ <Bar> let b:ok_inside = complete_refresh()
+        \ <Bar> let b:lines_inside = getline(1, '$')<CR>
+  inoremap <buffer> <F3> <Cmd>call cursor(6, 1)
+        \ <Bar> let b:ok_far = complete_refresh()
+        \ <Bar> let b:lines_far = getline(1, '$')<CR>
+  " even at the exact end of the inserted text a multi-line match is refused
+  inoremap <buffer> <F4> <Cmd>call cursor(4, 3)
+        \ <Bar> let b:ok_end = complete_refresh()
+        \ <Bar> let b:lines_end = getline(1, '$')
+        \ <Bar> let b:sel_end = complete_info(['selected'])<CR>
+  " back on the starting line at the end column: only the multi-line check
+  " catches this, without it the lines below would be corrupted
+  inoremap <buffer> <F5> <Cmd>call cursor(2, 3)
+        \ <Bar> let b:ok_back = complete_refresh()
+        \ <Bar> let b:lines_back = getline(1, '$')<CR>
   set completeopt=menuone,noselect
   set complete=Ffunction('OmniMulti')
-  call setline(1, 'zz')
+  call setline(1, ['zz', 'below1', 'below2'])
 
-  " the match is still in the new list: it stays inserted and selected
-  call feedkeys("Gof\<C-N>\<C-N>\<F2>\<Esc>", 'tx!')
-  call assert_equal(['zz', 'fooone', 'footwo'], b:pre)
-  call assert_equal(1, b:ok)
-  call assert_equal(['zz', 'fooone', 'footwo'], b:lines)
-  call assert_equal(3, b:lnum)
-  call assert_equal("fooone\nfootwo", b:word)
-
-  " the match is gone: the typed text comes back on the first line
-  %delete _
-  call setline(1, 'zz')
-  call feedkeys("Gof\<C-N>\<C-N>\<F3>\<Esc>", 'tx!')
-  call assert_equal(1, b:ok2)
-  call assert_equal(['zz', 'f'], b:lines2)
-  call assert_equal(-1, b:sel2.selected)
+  " the second CTRL-N inserts the 3-line match before the user lines
+  let full = ['zz', 'fooone', 'footwo', 'ft', 'below1', 'below2']
+  execute "normal 1Gof\<C-N>\<C-N>\<F2>\<F3>\<F4>\<F5>\<Esc>"
+  call assert_equal(0, b:ok_inside)
+  call assert_equal(full, b:lines_inside)
+  call assert_equal(0, b:ok_far)
+  call assert_equal(full, b:lines_far)
+  call assert_equal(0, b:ok_end)
+  call assert_equal(full, b:lines_end)
+  call assert_equal(0, b:sel_end.selected)
+  call assert_equal(0, b:ok_back)
+  call assert_equal(full, b:lines_back)
 
   bw!
   set complete& completeopt&
@@ -2408,11 +2471,11 @@ func Test_complete_refresh_multiline()
   unlet g:Items
 endfunc
 
-" complete_refresh() refuses a cursor that moved past the lines a multi-line
-" match inserted: those lines belong to the user.
-func Test_complete_refresh_multiline_cursor_far()
-  let g:Items = ["fooone\nfootwo"]
-  func! OmniMultiFar(findstart, base)
+" complete_refresh() also works in Replace mode: the match replaces the text
+" under it, and restoring the typed text puts the replaced characters back.
+func Test_complete_refresh_replace_mode()
+  let g:Items = ['fooone']
+  func! OmniReplace(findstart, base)
     if a:findstart
       return col('.') - 1
     endif
@@ -2420,34 +2483,167 @@ func Test_complete_refresh_multiline_cursor_far()
   endfunc
 
   new
-  call setline(1, map(range(1, 12), '"user" .. v:val'))
-  inoremap <buffer> <F2> <Cmd>let b:pre = getline(1, '$')
-        \ <Bar> call cursor(11, 1)
-        \ <Bar> let b:cur = line('.')
-        \ <Bar> let b:ok = complete_refresh()
-        \ <Bar> let b:lines = getline(1, '$')<CR>
+  inoremap <buffer> <F2> <Cmd>let b:ok = complete_refresh()
+        \ <Bar> let b:lines = getline(1, '$')
+        \ <Bar> let b:sel = complete_info(['selected', 'items'])<CR>
+  inoremap <buffer> <F3> <Cmd>let g:Items = ['foonew']
+        \ <Bar> let b:ok2 = complete_refresh()
+        \ <Bar> let b:lines2 = getline(1, '$')
+        \ <Bar> let b:sel2 = complete_info(['selected'])<CR>
   set completeopt=menuone,noselect
-  set complete=Ffunction('OmniMultiFar')
+  set complete=Ffunction('OmniReplace')
 
-  " the 2-line match goes in after line 5, user lines 6..12 stay below
-  call feedkeys("5Gof\<C-N>\<C-N>\<F2>\<Esc>", 'tx!')
-  call assert_equal(['user1', 'user2', 'user3', 'user4', 'user5',
-        \ 'fooone', 'footwo', 'user6', 'user7', 'user8',
-        \ 'user9', 'user10', 'user11', 'user12'], b:pre)
-  " line 11 is far below the two inserted lines, so nothing may happen
-  call assert_equal(11, b:cur)
-  call assert_equal(0, b:ok)
-  call assert_equal(b:pre, b:lines)
+  " the match replaces the first six characters
+  call setline(1, 'zzzzzzzzzz')
+  call feedkeys("GgRf\<C-N>\<C-N>\<F2>\<Esc>", 'tx!')
+  call assert_equal(1, b:ok)
+  call assert_equal(['fooonezzzz'], b:lines)
+  call assert_equal(0, b:sel.selected)
+
+  " the match is gone: the typed text is restored
+  %delete _
+  call setline(1, 'zzzzzzzzzz')
+  let g:Items = ['fooone']
+  call feedkeys("GgRf\<C-N>\<C-N>\<F3>\<Esc>", 'tx!')
+  call assert_equal(1, b:ok2)
+  call assert_equal(['fzzzzzzzzz'], b:lines2)
+  call assert_equal(-1, b:sel2.selected)
+
+  " CTRL-N inserts fooone, <Down> selects footwo without inserting it: the
+  " buffer is reconciled with the kept selection
+  %delete _
+  call setline(1, 'zzzzzzzzzz')
+  let g:Items = ['fooone', 'footwo']
+  set completeopt=menuone
+  call feedkeys("GgRf\<C-N>\<Down>\<F2>\<Esc>", 'tx!')
+  call assert_equal(1, b:ok)
+  call assert_equal(['footwozzzz'], b:lines)
+  call assert_equal(1, b:sel.selected)
 
   bw!
   set complete& completeopt&
-  delfunc OmniMultiFar
+  delfunc OmniReplace
   unlet g:Items
 endfunc
 
-" With 'autocomplete' and "longest", only the common prefix is inserted.  A
-" match may contain more newlines than that prefix, so counting newlines in
-" the match would allow a cursor on a user line to be deleted.
+" A selected match is only kept when it comes from the same source: the
+" same word offered by another 'complete' source is a different match.
+func Test_complete_refresh_same_word_other_source()
+  let g:ItemsA = ['fooone']
+  let g:ItemsB = ['fooone']
+  func! OmniSrcA(findstart, base)
+    if a:findstart
+      return col('.') - 1
+    endif
+    return #{words: copy(g:ItemsA), refresh: 'always'}
+  endfunc
+  func! OmniSrcB(findstart, base)
+    if a:findstart
+      return col('.') - 1
+    endif
+    return #{words: copy(g:ItemsB), refresh: 'always'}
+  endfunc
+
+  new
+  inoremap <buffer> <F2> <Cmd>let g:ItemsA = []
+        \ <Bar> let b:ok = complete_refresh()
+        \ <Bar> let b:line = getline('.')
+        \ <Bar> let b:sel = complete_info(['selected', 'items'])<CR>
+  set completeopt=menuone,noselect
+  set complete=Ffunction('OmniSrcA'),Ffunction('OmniSrcB')
+  call setline(1, 'zz')
+
+  " both sources offer "fooone", only the first is added and selected
+  call feedkeys("Gof\<C-N>\<C-N>\<F2>\<Esc>", 'tx!')
+  call assert_equal(1, b:ok)
+  " the word is still offered, but now by the second source
+  call assert_equal(['fooone'], map(copy(b:sel.items), 'v:val.word'))
+  " so the selection is not kept and the typed text is restored
+  call assert_equal('f', b:line)
+  call assert_equal(-1, b:sel.selected)
+
+  bw!
+  set complete& completeopt&
+  delfunc OmniSrcA
+  delfunc OmniSrcB
+  unlet g:ItemsA g:ItemsB
+endfunc
+
+" With 'completeopt' "longest" the inserted common prefix is kept like text
+" the user typed: complete_refresh() updates the match list but does not
+" recompute the prefix.
+func Test_complete_refresh_longest_prefix()
+  let g:Items = ['fooone', 'footwo']
+  func! OmniLongest(findstart, base)
+    if a:findstart
+      return col('.') - 1
+    endif
+    return #{words: copy(g:Items), refresh: 'always'}
+  endfunc
+
+  new
+  inoremap <buffer> <F2> <Cmd>let g:Items = ['fuzz']
+        \ <Bar> let b:ok = complete_refresh()
+        \ <Bar> let b:line = getline('.')
+        \ <Bar> let b:items = complete_info(['items']).items->mapnew('v:val.word')<CR>
+  set completeopt=longest,menuone
+  set complete=Ffunction('OmniLongest')
+  call setline(1, 'zz')
+
+  " CTRL-N inserts the common prefix "foo"
+  call feedkeys("Gof\<C-N>\<F2>\<Esc>", 'tx!')
+  call assert_equal(1, b:ok)
+  call assert_equal('foo', b:line)
+  call assert_equal(['fuzz'], b:items)
+
+  bw!
+  set complete& completeopt&
+  delfunc OmniLongest
+  unlet g:Items
+endfunc
+
+" complete_refresh() refuses a multi-line match also with 'completeopt'
+" "preinsert": the inserted lines cannot be deleted and restored reliably.
+func Test_complete_refresh_preinsert_multiline()
+  let g:Items = ["fooone\nfootwo"]
+  func! OmniPreMulti(findstart, base)
+    if a:findstart
+      return col('.') - 1
+    endif
+    return #{words: copy(g:Items), refresh: 'always'}
+  endfunc
+
+  new
+  inoremap <buffer> <F2> <Cmd>let b:pre = getline(1, '$')
+        \ <Bar> let b:ok = complete_refresh()
+        \ <Bar> let b:lines = getline(1, '$')<CR>
+  inoremap <buffer> <F3> <Cmd>call cursor(2, 2)
+        \ <Bar> let b:ok_back = complete_refresh()
+        \ <Bar> let b:lines_back = getline(1, '$')<CR>
+  set completeopt=menuone,preinsert
+  set complete=Ffunction('OmniPreMulti')
+  call setline(1, 'zz')
+
+  " CTRL-N pre-inserts the multi-line match
+  execute "normal Gof\<C-N>\<F2>\<F3>\<Esc>"
+  call assert_equal(['zz', 'fooone', 'footwo'], b:pre)
+  call assert_equal(0, b:ok)
+  call assert_equal(b:pre, b:lines)
+  " moving the cursor back to the leader end is not a way to refresh a
+  " multi-line match: the text below stays untouched
+  call assert_equal(0, b:ok_back)
+  call assert_equal(b:pre, b:lines_back)
+
+  bw!
+  set complete& completeopt&
+  delfunc OmniPreMulti
+  unlet g:Items
+endfunc
+
+" With 'autocomplete' and "longest", only the common prefix is inserted, here
+" on a single line even though the matches contain newlines.  A cursor that
+" moved to a user line below it is not at the end of the inserted text, so
+" complete_refresh() must refuse.
 func Test_complete_refresh_preinsert_longest_multiline_far()
   let g:Items = ["fooone\nfootwo", "foooneXfootwo"]
   func! OmniLongestFar(findstart, base)
@@ -2626,8 +2822,8 @@ func Test_complete_refresh_textlock_autocmd()
   unlet! g:Oks g:Errs g:Pums
 endfunc
 
-" complete_refresh() does nothing while a completion function is still
-" running: the text is locked and the matches may still be collected.
+" complete_refresh() from inside a completion function does nothing: the
+" function is called with the text locked.
 func Test_complete_refresh_in_func()
   let g:Calls = 0
   let g:InFunc = []
@@ -2662,16 +2858,19 @@ func Test_complete_refresh_in_func()
 endfunc
 
 " complete_refresh() must behave consistently for every 'completeopt'
-" combination.  Two matches are offered, one CTRL-N is typed, then the list
-" is refreshed unchanged; the table gives the expected popup visibility, the
-" text in the buffer and the match reported by complete_info(['selected']).
-" The combinations cover all thirteen flags of the option.
+" combination.  Two matches are offered, one CTRL-N is typed, then the
+" refresh adds a third match; the table gives the expected popup visibility,
+" the text in the buffer and the match reported by complete_info(['selected']).
+" The combinations cover every flag of the option at least once.  With
+" "noinsert" a selected match is not inserted, but it stays selected after
+" refreshing.
 func Test_complete_refresh_completeopt_table()
+  let g:TableWords = ['fooone', 'footwo']
   func! OmniTable(findstart, base)
     if a:findstart
       return col('.') - 1
     endif
-    return #{words: ['fooone', 'footwo'], refresh: 'always'}
+    return #{words: copy(g:TableWords), refresh: 'always'}
   endfunc
 
   " [completeopt, pum_visible, text on the completed line, selected word]
@@ -2683,8 +2882,8 @@ func Test_complete_refresh_completeopt_table()
         \ ['longest,menu',                1, 'foo',    'none'],
         \ ['longest,menuone',             1, 'foo',    'none'],
         \ ['noinsert',                    0, 'f',      'none'],
-        \ ['noinsert,menu',               1, 'f',      'none'],
-        \ ['noinsert,menuone',            1, 'f',      'none'],
+        \ ['noinsert,menu',               1, 'f',      'fooone'],
+        \ ['noinsert,menuone',            1, 'f',      'fooone'],
         \ ['noselect',                    0, 'f',      'none'],
         \ ['noselect,menu',               1, 'f',      'none'],
         \ ['noselect,menuone',            1, 'f',      'none'],
@@ -2702,7 +2901,8 @@ func Test_complete_refresh_completeopt_table()
 
   for [opts, want_pum, want_text, want_sel] in cases
     new
-    inoremap <buffer> <F2> <Cmd>let g:t_ok = complete_refresh()
+    inoremap <buffer> <F2> <Cmd>let g:TableWords = ['fooone', 'footwo', 'foothree']
+          \ <Bar> let g:t_ok = complete_refresh()
           \ <Bar> let g:t_pum = complete_info(['pum_visible']).pum_visible
           \ <Bar> let g:t_line = getline('.')
           \ <Bar> let g:t_sel = complete_info(['selected', 'items'])<CR>
@@ -2719,10 +2919,8 @@ func Test_complete_refresh_completeopt_table()
     let got_sel = g:t_sel.selected >= 0
           \ ? g:t_sel.items[g:t_sel.selected].word : 'none'
     call assert_equal(want_sel, got_sel, opts)
-    " the popup state must match what complete_info() reports
-    if want_pum == 1
-      call assert_true(g:t_sel.selected >= 0 || want_sel ==# 'none', opts)
-    endif
+    " the refresh really collected the new list
+    call assert_equal(3, len(g:t_sel.items), opts)
 
     bw!
     unlet! g:t_ok g:t_pum g:t_line g:t_sel
@@ -2730,18 +2928,19 @@ func Test_complete_refresh_completeopt_table()
 
   set complete& completeopt&
   delfunc OmniTable
+  unlet g:TableWords
 endfunc
 
 " The same table with 'autocomplete' set.  Autocomplete starts the completion
-" by itself, and changes two things: pum_wanted() and pum_enough_matches()
-" are true regardless of the "menu" flags, and ins_compl_has_preinsert()
-" ignores "preinsert" when "fuzzy" is also present.
+" by itself, and changes two things: the popup menu is wanted regardless of
+" the "menu" flags, and "preinsert" has no effect when "fuzzy" is also set.
 func Test_complete_refresh_completeopt_autocomplete_table()
+  let g:TableWords = ['fooone', 'footwo']
   func! OmniTableAc(findstart, base)
     if a:findstart
       return col('.') - 1
     endif
-    return #{words: ['fooone', 'footwo'], refresh: 'always'}
+    return #{words: copy(g:TableWords), refresh: 'always'}
   endfunc
 
   " [completeopt, pum_visible, text on the completed line, selected word]
@@ -2776,7 +2975,8 @@ func Test_complete_refresh_completeopt_autocomplete_table()
 
   for [opts, want_pum, want_text, want_sel] in cases
     new
-    inoremap <buffer> <F2> <Cmd>let g:a_ok = complete_refresh()
+    inoremap <buffer> <F2> <Cmd>let g:TableWords = ['fooone', 'footwo', 'foothree']
+          \ <Bar> let g:a_ok = complete_refresh()
           \ <Bar> let g:a_pum = complete_info(['pum_visible']).pum_visible
           \ <Bar> let g:a_mode = complete_info(['mode']).mode
           \ <Bar> let g:a_line = getline('.')
@@ -2795,6 +2995,8 @@ func Test_complete_refresh_completeopt_autocomplete_table()
     let got_sel = g:a_sel.selected >= 0
           \ ? g:a_sel.items[g:a_sel.selected].word : 'none'
     call assert_equal(want_sel, got_sel, opts)
+    " the refresh really collected the new list
+    call assert_equal(3, len(g:a_sel.items), opts)
 
     bw!
     unlet! g:a_ok g:a_pum g:a_mode g:a_line g:a_sel
@@ -2804,6 +3006,7 @@ func Test_complete_refresh_completeopt_autocomplete_table()
   call test_override("char_avail", 0)
   set complete& completeopt&
   delfunc OmniTableAc
+  unlet g:TableWords
 endfunc
 
 " Select items before they are removed by refresh:always
