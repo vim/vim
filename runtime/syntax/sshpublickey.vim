@@ -3,7 +3,7 @@
 " Author:       Fionn Fitzmaurice (github.com/fionn)
 " Maintainer:   Fionn Fitzmaurice (github.com/fionn)
 " License:      Vim & Apache 2.0
-" Last Change:  2026 Jun 28
+" Last Change:  2026 Dec 3
 " 2026 Sep 27 by Vim project: Add a new SSH key type
 " 2026 Sep 28 by Vim project: update syntax file
 
