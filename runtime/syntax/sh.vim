@@ -299,6 +299,15 @@ fun! s:GenerateCmdOptAndArgItems(dict) abort
     endif
 endfun
 
+" Generate items for nested backquoted command substitution {{{1
+" =========================================================
+fun! s:GenerateNestedBQCmdSubItems(templet) abort
+    " Compute a series of [[1, 3], [3, 7], [7, 15] ...] pairs.
+    for [x, y] in reduce(range(4), {xs, _ -> add(xs, [xs[-1][0] * 2 + 1, xs[-1][1] * 2 + 1])}, [[1, 3]])
+        exec printf(a:templet, y, x, repeat('\', x * 2))
+    endfor
+endfun
+
 " sh syntax is case sensitive {{{1
 syn case match
 
@@ -477,7 +486,9 @@ else
 endif
 syn region  shCaseSingleQuote	matchgroup=shQuote start=+'+ end=+'+		contains=shStringSpecial		skipwhite skipnl nextgroup=shCaseBar	contained
 syn region  shCaseDoubleQuote	matchgroup=shQuote start=+"+ skip=+\\\\\|\\.+ end=+"+	contains=@shDblQuoteList,shStringSpecial	skipwhite skipnl nextgroup=shCaseBar	contained
-syn region  shCaseCommandSub	matchgroup=shCommandSub start=+`+ skip=+\\\\\|\\.+ end=+`+		contains=@shCommandSubList		skipwhite skipnl nextgroup=shCaseBar	contained
+syn match   shEscape	contained	'\%(^\)\@!\%(\\\\\)*\\.'
+syn region  shCaseCommandSub	matchgroup=shCommandSub start=+`+ end=+`+		contains=@shCommandSubList,shCaseCommandSub1		skipwhite skipnl nextgroup=shCaseBar	contained
+call s:GenerateNestedBQCmdSubItems('syn region shCaseCommandSub%2$s matchgroup=shCommandSub start=+%3$s`+ end=+%3$s`+ contained contains=@shCommandSubList,shCaseCommandSub%1$s skipwhite skipnl nextgroup=shCaseBar')
 call s:GenerateBracketExpressionItems({'itemGroup': 'shCaseRange', 'bracketGroup': 'shBracketExprDelim', 'extraArgs': 'skip=+\\\\+ contained'})
 if exists("b:is_bash")
     syn match   shCharClass	"\[:\%(alnum\|alpha\|ascii\|blank\|cntrl\|digit\|graph\|lower\|print\|punct\|space\|upper\|word\|xdigit\):\]"	contained
@@ -487,8 +498,9 @@ endif
 " Misc: {{{1
 "======
 syn match   shWrapLineOperator "\\$"
-syn region  shCommandSubBQ	matchgroup=shCommandSub start="`" skip="\\\\\|\\." end="`"	contains=shBQComment,@shCommandSubList
-syn match   shEscape	contained	'\%(^\)\@!\%(\\\\\)*\\.'
+syn region  shCommandSubBQ	matchgroup=shCommandSub start="`" end="`"	contains=shBQComment,@shCommandSubList,shCommandSubBQ1
+call s:GenerateNestedBQCmdSubItems('syn region shCommandSubBQ%2$s matchgroup=shCommandSub start=+%3$s`+ end=+%3$s`+ contained contains=shBQComment,@shCommandSubList,shCommandSubBQ%1$s')
+syn cluster shEchoList	add=shCommandSubBQ\d\+
 
 " $() and $(()): {{{1
 " $(..) is not supported by sh (Bourne shell).  However, apparently
@@ -1096,6 +1108,7 @@ delc ShDefSynErrRule
 delfun s:ScanAndCondExecSynErrCmd
 delfun s:GenerateBracketExpressionItems
 delfun s:GenerateCmdOptAndArgItems
+delfun s:GenerateNestedBQCmdSubItems
 
 " Set Current Syntax: {{{1
 " ===================
