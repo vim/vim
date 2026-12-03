@@ -1004,7 +1004,7 @@ func Test_usercmd_with_block()
       command DoesNotEnd {
          echo 'hello'
   END
-  call v9.CheckScriptFailure(lines, 'E1026:')
+  call v9.CheckScriptFailure(lines, 'E1026: Missing }', 3)
   delcommand DoesNotEnd
 
   let lines =<< trim END
@@ -1043,7 +1043,7 @@ func Test_usercmd_with_block()
           }
       BadCommand
   END
-  call v9.CheckScriptFailure(lines, 'E1128:')
+  call v9.CheckScriptFailure(lines, 'E1128: } without {', 5)
   delcommand BadCommand
 
   let lines =<< trim END
@@ -1229,6 +1229,208 @@ func Test_block_declaration_legacy_script()
 
   unlet g:someExpr
   delcommand Rename
+endfunc
+
+" <args>, <q-args>, <f-args> and -bar with a {} block
+func Test_usercmd_block_args()
+  let lines =<< trim END
+    vim9script
+    g:res = []
+    command -nargs=* -bar BlockArgs {
+      g:res->add(<q-args>)
+      g:res->add([<f-args>])
+    }
+    BlockArgs a b | g:res->add('next')
+    BlockArgs
+  END
+  call v9.CheckSourceSuccess(lines)
+  call assert_equal(['a b', ['a', 'b'], 'next', '', []], g:res)
+  delcommand BlockArgs
+  unlet g:res
+endfunc
+
+" A {} block that redefines or deletes its own command while it runs
+func Test_usercmd_block_changes_itself()
+  let lines =<< trim END
+    vim9script
+    g:res = []
+    execute "command! BlockSelf {\ng:res->add(1)\ncommand! BlockSelf g:res->add(9)\ng:res->add(2)\n}"
+    BlockSelf
+    BlockSelf
+    command! BlockGone {
+      g:res->add(3)
+      delcommand BlockGone
+      g:res->add(exists(':BlockGone'))
+    }
+    BlockGone
+  END
+  call v9.CheckSourceSuccess(lines)
+  call assert_equal([1, 2, 9, 3, 0], g:res)
+  delcommand BlockSelf
+  unlet g:res
+endfunc
+
+" When the command already exists the {} block is still read: its lines do
+" not run and the script continues after it.
+func Test_usercmd_block_exists_error()
+  command BlockExists echo
+  let lines =<< trim END
+    try
+      command BlockExists {
+        let g:ran = 1
+      }
+    catch
+      let g:caught = v:exception
+    endtry
+    let g:after = 1
+  END
+  call writefile(lines, 'XblockExists', 'D')
+  source XblockExists
+  call assert_match('E174: Command already exists: add ! to replace it: BlockExists', g:caught)
+  call assert_false(exists('g:ran'))
+  call assert_equal(1, g:after)
+  delcommand BlockExists
+  unlet g:caught g:after
+endfunc
+
+" An exception thrown in a {} block of a legacy script: the script is legacy
+" again afterwards.
+func Test_usercmd_block_legacy_exception()
+  let lines =<< trim END
+    command! BlockThrow {
+      var y = 1
+      throw 'boom'
+    }
+    try
+      BlockThrow
+    catch
+      let g:caught = v:exception
+    endtry
+    let s:after = 2
+    let g:after = s:after
+  END
+  call writefile(lines, 'XblockThrow', 'D')
+  source XblockThrow
+  call assert_equal('boom', g:caught)
+  call assert_equal(2, g:after)
+  delcommand BlockThrow
+  unlet g:caught g:after
+endfunc
+
+" A command block works with the -addr, -range and -complete=custom
+" attributes.
+func Test_usercmd_block_with_attributes()
+  let lines =<< trim END
+    vim9script
+    def Compl(a: string, l: string, p: number): string
+      return "one\ntwo"
+    enddef
+    g:res = []
+    command -addr=lines -range -nargs=1 -complete=custom,Compl CbAttr {
+      g:res->add([<line1>, <line2>, <q-args>])
+    }
+    g:res->add('after')
+    new
+    setline(1, ['a', 'b', 'c'])
+    :2,3CbAttr x
+    bwipe!
+    assert_equal(['after', [2, 3, 'x']], g:res)
+    assert_equal(['one', 'two'], getcompletion('CbAttr ', 'cmdline'))
+  END
+  call v9.CheckSourceSuccess(lines)
+  delcommand CbAttr
+  unlet g:res
+endfunc
+
+" Line continuation inside a command block: a legacy "\" line and a Vim9
+" line that starts with "|" are joined while the block is read.
+func Test_usercmd_block_line_continuation()
+  let lines =<< trim END
+    let g:res = []
+    command CbCont {
+      g:res->add([1,
+      \ 2])
+    }
+    call add(g:res, 'after')
+    CbCont
+  END
+  call writefile(lines, 'XcbContLegacy', 'D')
+  source XcbContLegacy
+  call assert_equal(['after', [1, 2]], g:res)
+
+  let lines =<< trim END
+    vim9script
+    g:res = []
+    command! CbCont {
+      | g:res->add('bar')
+      g:res->add('body')
+    }
+    g:res->add('after')
+    CbCont
+    assert_equal(['after', 'bar', 'body'], g:res)
+  END
+  call v9.CheckSourceSuccess(lines)
+  delcommand CbCont
+  unlet g:res
+endfunc
+
+" A block on one line, "{| ... |}": for an autocommand and in a legacy
+" script.  The lines after it are not part of the block.
+func Test_usercmd_block_one_line()
+  let lines =<< trim END
+    vim9script
+    g:res = []
+    autocmd User CbOne {| g:res->add('au') |}
+    g:res->add('next')
+    doautocmd User CbOne
+    assert_equal(['next', 'au'], g:res)
+  END
+  call v9.CheckSourceSuccess(lines)
+
+  let lines =<< trim END
+    let g:res = []
+    command! CbOne {| g:res->add('one') |}
+    call add(g:res, 'next')
+    CbOne
+  END
+  call writefile(lines, 'XcbOneLine', 'D')
+  source XcbOneLine
+  call assert_equal(['next', 'one'], g:res)
+  delcommand CbOne
+  autocmd! User CbOne
+  unlet g:res
+endfunc
+
+" A command block in a nested :def and in a block lambda in a :def.
+func Test_usercmd_block_in_nested_def_and_lambda()
+  let lines =<< trim END
+    vim9script
+    g:res = []
+    def F()
+      def G()
+        command! CbNest {
+          g:res->add('nested def')
+        }
+      enddef
+      G()
+      var L = () => {
+        command! CbLambda {
+          g:res->add('lambda')
+        }
+        return 1
+      }
+      L()
+      g:res->add('after')
+    enddef
+    F()
+    CbNest
+    CbLambda
+    assert_equal(['after', 'nested def', 'lambda'], g:res)
+  END
+  call v9.CheckSourceSuccess(lines)
+  delcommand CbNest
+  delcommand CbLambda
+  unlet g:res
 endfunc
 
 func Test_comclear_while_listing()
