@@ -29,7 +29,11 @@ endif
 syn case match
 
 " syncing method
-syn sync minlines=1000
+" fromstart avoids losing block context in very long functions.
+syn sync fromstart
+
+" Long lines can exceed synmaxcol and corrupt later syntax state.
+setlocal synmaxcol=0
 
 if lua_version >= 5
   syn keyword luaMetaMethod __add __sub __mul __div __pow __unm __concat
