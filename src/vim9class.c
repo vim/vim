@@ -225,20 +225,28 @@ add_members_to_class(
     *members = *member_count == 0 ? NULL
 				       : ALLOC_MULT(ocmember_T, *member_count);
     if (*member_count > 0 && *members == NULL)
+    {
+	*member_count = 0;
 	return FAIL;
+    }
     for (int i = 0; i < parent_count; ++i)
     {
 	// parent members need to be copied
 	ocmember_T	*m = *members + i;
 	*m = parent_members[i];
 	m->ocm_name.string = vim_strnsave(m->ocm_name.string, m->ocm_name.length);
-	if (m->ocm_name.string == NULL)
-	{
-	    m->ocm_name.length = 0;
-	    return FAIL;
-	}
 	if (m->ocm_init != NULL)
 	    m->ocm_init = vim_strsave(m->ocm_init);
+	if (m->ocm_name.string == NULL
+		|| (parent_members[i].ocm_init != NULL && m->ocm_init == NULL))
+	{
+	    // Only the members copied so far are valid, the class is freed
+	    // with them.
+	    VIM_CLEAR_STRING(m->ocm_name);
+	    VIM_CLEAR(m->ocm_init);
+	    *member_count = i;
+	    return FAIL;
+	}
     }
     if (gap->ga_len > 0)
 	// new members are moved
@@ -2227,6 +2235,7 @@ early_ret:
 
     class_T *cl = NULL;
     class_T *extends_cl = NULL;  // class from "extends" argument
+    int	    extends_cl_moved = FALSE;	// "extends_cl" moved to "cl"
     class_T **intf_classes = NULL;
     int	    intf_count = 0;	// number of items in "intf_classes"
     int	    num_enum_values = 0;
@@ -2771,7 +2780,9 @@ early_ret:
 
 	if (extends_cl != NULL)
 	{
+	    // The reference to "extends_cl" is moved to "cl".
 	    cl->class_extends = extends_cl;
+	    extends_cl_moved = TRUE;
 	    extends_cl->class_flags |= CLASS_EXTENDED;
 	}
 
@@ -2793,10 +2804,10 @@ early_ret:
 	if (ga_impl.ga_len > 0)
 	{
 	    // Move the "implements" names into the class.
-	    cl->class_interface_count = ga_impl.ga_len;
 	    cl->class_interfaces = ALLOC_MULT(char_u *, ga_impl.ga_len);
 	    if (cl->class_interfaces == NULL)
 		goto cleanup;
+	    cl->class_interface_count = ga_impl.ga_len;
 	    for (int i = 0; i < ga_impl.ga_len; ++i)
 		cl->class_interfaces[i] = ((char_u **)ga_impl.ga_data)[i];
 	    VIM_CLEAR(ga_impl.ga_data);
@@ -2865,7 +2876,9 @@ early_ret:
 
 cleanup:
     vim_free(extends);
-    class_unref(extends_cl);
+    // When moved to "cl", the reference is dropped when "cl" is freed.
+    if (!extends_cl_moved)
+	class_unref(extends_cl);
 
     if (intf_classes != NULL)
     {
