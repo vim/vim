@@ -362,7 +362,8 @@ get_list_type(type_T *member_type, garray_T *type_gap)
     // Not a common type, create a new entry.
     type = get_type_ptr(type_gap);
     if (type == NULL)
-	return &t_any;
+	// out of memory: keep at least the kind of container
+	return &t_list_any;
     type->tt_type = VAR_LIST;
     type->tt_member = member_type;
     type->tt_argcount = 0;
@@ -388,13 +389,14 @@ get_tuple_type(garray_T *tuple_types_gap, garray_T *type_gap)
     // Not a common type, create a new entry.
     type = get_type_ptr(type_gap);
     if (type == NULL)
-	return &t_any;
+	// out of memory: keep at least the kind of container
+	return &t_tuple_any;
     type->tt_type = VAR_TUPLE;
     type->tt_member = NULL;
     if (typecount > 0)
     {
 	if (tuple_type_add_types(type, typecount, type_gap) == FAIL)
-	    return &t_any;
+	    return &t_tuple_any;
 	mch_memmove(type->tt_args, tuple_types, sizeof(type_T *) * typecount);
     }
     type->tt_argcount = typecount;
@@ -430,7 +432,8 @@ get_dict_type(type_T *member_type, garray_T *type_gap)
     // Not a common type, create a new entry.
     type = get_type_ptr(type_gap);
     if (type == NULL)
-	return &t_any;
+	// out of memory: keep at least the kind of container
+	return &t_dict_any;
     type->tt_type = VAR_DICT;
     type->tt_member = member_type;
     type->tt_argcount = 0;
