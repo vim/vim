@@ -78,6 +78,8 @@ static colnr_T	Insstart_textlen;	// length of line when insert started
 static colnr_T	Insstart_blank_vcol;	// vcol for first inserted blank
 static int	update_Insstart_orig = TRUE; // set Insstart_orig to Insstart
 
+static fmark_T	last_paste;
+
 static string_T	last_insert = {NULL, 0};    // the text of the previous insert,
 					    // K_SPECIAL and CSI are escaped
 static int	last_insert_skip; // nr of chars in front of previous insert
@@ -199,6 +201,7 @@ edit(
 	return FALSE;
     }
     ins_compl_clear();	    // clear stuff for CTRL-X mode
+    last_paste.fnum = 0;
 
     /*
      * Trigger InsertEnter autocommands.  Do not do this for "r<CR>" or "grx".
@@ -3235,6 +3238,13 @@ echeck_abbr(int c)
     if (p_paste || no_abbr || arrow_used)
 	return FALSE;
 
+    bool at_paste_end = last_paste.fnum == curbuf->b_fnum
+	&& EQUAL_POS(last_paste.mark, curwin->w_cursor);
+
+    // Allow an explicit CTRL-] at the end of pasted text.
+    if (at_paste_end && c != Ctrl_RSB)
+	return FALSE;
+
     return check_abbr(c, ml_get_curline(), curwin->w_cursor.col,
 		curwin->w_cursor.lnum == Insstart.lnum ? Insstart.col : 0);
 }
@@ -4652,6 +4662,23 @@ ins_bs(
 }
 
 /*
+ * Adjust the paste endpoint when lines shift. Clear it when an edit can
+ * affect the pasted text on the endpoint's line.
+ */
+    void
+ins_paste_changed(linenr_T lnum, colnr_T col, linenr_T lnume, long xtra)
+{
+    pos_T *end = &last_paste.mark;
+
+    if (last_paste.fnum != curbuf->b_fnum || end->lnum < lnum)
+	return;
+    if (end->lnum >= lnume)
+	end->lnum += xtra;
+    else if (end->lnum != lnum || col < end->col)
+	last_paste.fnum = 0;
+}
+
+/*
  * Handle receiving P_PS: start paste mode.  Inserts the following text up to
  * P_PE literally.
  * When "drop" is TRUE then consume the text and drop it.
@@ -4723,6 +4750,8 @@ bracketed_paste(paste_mode_T mode, int drop, garray_T *gap)
 		case PASTE_INSERT:
 		    if (stop_arrow() == OK)
 		    {
+			fmark_T start = {curwin->w_cursor, curbuf->b_fnum};
+
 			c = buf[0];
 			if (idx == 1 && (c == CAR || c == K_KENTER || c == NL))
 			    ins_eol(c);
@@ -4731,6 +4760,11 @@ bracketed_paste(paste_mode_T mode, int drop, garray_T *gap)
 			    ins_char_bytes(buf, idx);
 			    AppendToRedobuffLit(buf, idx);
 			}
+
+			// Only mark pasted text that precedes the cursor.
+			if (start.fnum == curbuf->b_fnum
+				&& LT_POS(start.mark, curwin->w_cursor))
+			    last_paste = (fmark_T){curwin->w_cursor, start.fnum};
 		    }
 		    break;
 

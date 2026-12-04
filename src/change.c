@@ -732,6 +732,8 @@ changed_common(
     pos_T	*p;
     int		add;
 
+    ins_paste_changed(lnum, col, lnume, xtra);
+
     // mark the buffer as modified
     changed();
 
