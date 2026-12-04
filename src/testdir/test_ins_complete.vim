@@ -7080,4 +7080,40 @@ func Test_complete_func_startcol_redo()
   delfunc CptFunc
 endfunc
 
+" Redo of an accepted multi-line match must replay the line break as a new
+" line, not as a NUL byte in a single line.
+func Test_complete_multiline_redo_nul()
+  func OmniRedo(findstart, base)
+    if a:findstart
+      return 0
+    endif
+    return ["fooone\nootwo"]
+  endfunc
+  set omnifunc=OmniRedo completeopt=menuone noignorecase
+
+  new
+  call feedkeys("if\<C-X>\<C-O>\<Esc>", 'tx')
+  call assert_equal(['fooone', 'ootwo'], getline(1, '$'))
+  call feedkeys("u", 'x')
+  call assert_equal([''], getline(1, '$'))
+  call feedkeys(".", 'x')
+  call assert_equal(['fooone', 'ootwo'], getline(1, '$'))
+  bw!
+
+  call test_override('char_avail', 1)
+  new
+  set complete=o autocomplete
+  call feedkeys("if\<C-N>\<Esc>", 'tx')
+  call assert_equal(['fooone', 'ootwo'], getline(1, '$'))
+  call feedkeys("u", 'x')
+  call assert_equal([''], getline(1, '$'))
+  call feedkeys(".", 'x')
+  call assert_equal(['fooone', 'ootwo'], getline(1, '$'))
+  bw!
+  call test_override('char_avail', 0)
+
+  set omnifunc& completeopt& complete& autocomplete& ignorecase&
+  delfunc OmniRedo
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab nofoldenable
