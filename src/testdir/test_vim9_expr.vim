@@ -1327,6 +1327,23 @@ def Test_expr4_compare_null()
       assert_equal(null_function, d.f)
   END
   v9.CheckDefAndScriptSuccess(lines)
+
+  lines =<< trim END
+      var l = [1]
+      assert_true(l isnot null)
+      assert_true(null isnot l)
+      assert_true({a: 1} isnot null)
+      assert_true('x' isnot null)
+      assert_true(0z12 isnot null)
+      assert_true(function('len') isnot null)
+      assert_true((1,) isnot null)
+      assert_false(l is null)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+  v9.CheckDefExecAndScriptFailure(['var n = 5', 'echo n > null'],
+        'E611: Using a Special as a Number', 2)
+  v9.CheckDefExecAndScriptFailure(['var n = 5', 'echo null <= n'],
+        'E611: Using a Special as a Number', 2)
 enddef
 
 def Test_expr4_compare_none()
