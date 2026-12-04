@@ -4838,8 +4838,12 @@ exec_instructions(ectx_T *ectx)
 			if (iptr->isn_arg.string == NULL)
 			    tv->vval.v_string = NULL;
 			else
+			{
 			    tv->vval.v_string =
 					     vim_strsave(iptr->isn_arg.string);
+			    if (tv->vval.v_string == NULL)
+				goto theend;
+			}
 			break;
 		    case ISN_PUSHCHANNEL:
 #ifdef FEAT_JOB_CHANNEL
