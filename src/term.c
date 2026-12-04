@@ -7576,7 +7576,7 @@ replace_termcodes(
 find_term_bykeys(char_u *src, int *matchlen)
 {
     int		i, j;
-    int		len = (int)STRLEN(src);
+    int		len;
     int         found = -1;
     // Don't return a match for a single character
     int         foundlen = 1;
@@ -7589,6 +7589,7 @@ find_term_bykeys(char_u *src, int *matchlen)
 	gather_termleader();
     if (*src == NUL || vim_strchr(termleader, *src) == NULL)
 	return -1;
+    len = (int)STRLEN(src);
 
     // find longest match
     // borrows part of check_termcode
