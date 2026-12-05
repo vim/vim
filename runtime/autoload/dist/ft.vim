@@ -2772,6 +2772,8 @@ const ft_from_ext = {
   "pyx+": "pyrex",
   "pxd": "pyrex",
   "pxi": "pyrex",
+  # FreeCAD macro file
+  "FCMacro": "python",
   # QL
   "ql": "ql",
   "qll": "ql",
