@@ -53,7 +53,8 @@ syn match   sshconfigMAC "\<umac-\%(64\|128\)\%(-etm\)\?@openssh\.com\>"
 syn match   sshconfigMACDeprecated "\<hmac-ripemd160\%(-etm\)\?@openssh\.com\>"
 
 syn keyword sshconfigHostKeyAlgo ssh-mldsa44-ed25519 ssh-mldsa44-ed25519-cert
-syn match   sshconfigHostKeyAlgo "\<ssh-\%(ed25519\|rsa\)\%(-cert-v01@openssh\.com\)\?\>"
+syn keyword sshconfigHostKeyAlgo ssh-ed25519 ssh-ed25519-cert-v01@openssh.com
+syn keyword sshconfigHostKeyAlgo ssh-rsa ssh-rsa-cert-v01@openssh.com
 syn match   sshconfigHostKeyAlgo "\<sk-ssh-ed25519\%(-cert-v01\)\?@openssh\.com\>"
 syn match   sshconfigHostKeyAlgo "\<ecdsa-sha2-nistp\%(256\|384\|521\)\%(-cert-v01@openssh\.com\)\?\>"
 syn match   sshconfigHostKeyAlgo "\<\%(webauthn-\)\?sk-ecdsa-sha2-nistp256\%(-cert-v01\)\?@openssh\.com\>"
