@@ -1809,6 +1809,51 @@ endfunc
 " def Test_expr5()
 " enddef
 
+" bitwise shift with an operand of type "any"
+def Test_expr5_any_operand()
+  var lines =<< trim END
+    vim9script
+    def Shl(a: any, b: any): number
+      return a << b
+    enddef
+    def Shr(a: any, b: any): number
+      return a >> b
+    enddef
+    assert_equal(8, Shl(1, 3))
+    assert_equal(2, Shr(8, 2))
+    g:shift_a = 1
+    g:shift_b = 3
+    def G(): number
+      return g:shift_a << g:shift_b
+    enddef
+    assert_equal(8, G())
+    unlet g:shift_a g:shift_b
+  END
+  v9.CheckScriptSuccess(lines)
+
+  # The type check must look at the operand, not at a stale stack slot.
+  # A wrong result here is only detected with ASan.
+  lines =<< trim END
+    vim9script
+    def F(a: any, n: number): any
+      var t = n + n
+      return a << 1
+    enddef
+    F('str', 3)
+  END
+  v9.CheckScriptFailure(lines, 'E1012: Type mismatch; expected number but got string', 2)
+
+  lines =<< trim END
+    vim9script
+    def F(b: any, n: number): any
+      var t = n + (n + n)
+      return 1 << b
+    enddef
+    F('str', 3)
+  END
+  v9.CheckScriptFailure(lines, 'E1012: Type mismatch; expected number but got string', 2)
+enddef
+
 " test addition, subtraction, concatenation
 def Test_expr6()
   var lines =<< trim END
