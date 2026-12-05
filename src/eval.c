@@ -1205,8 +1205,11 @@ get_lval_check_access(
 		if (IS_ENUM(cl))
 		{
 		    if (om->ocm_type->tt_type == VAR_OBJECT)
+		    {
 			semsg(_(e_enumvalue_str_cannot_be_modified),
 				cl->class_name.string, om->ocm_name.string);
+			return FAIL;
+		    }
 		    else
 			msg = e_variable_is_not_writable_str;
 		}
