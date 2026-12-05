@@ -3541,20 +3541,17 @@ compile_expr6(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 		tv1->vval.v_number = tv1->vval.v_number - tv2->vval.v_number;
 	    else
 	    {
-		// concatenate constant strings
+		// concatenate constant strings, either may be null_string
 		char_u *s1 = tv1->vval.v_string;
 		char_u *s2 = tv2->vval.v_string;
-		size_t len1 = STRLEN(s1);
+		char_u *p = concat_str(s1, s2);
 
-		tv1->vval.v_string = alloc(len1 + STRLEN(s2) + 1);
-		if (tv1->vval.v_string == NULL)
+		if (p == NULL)
 		{
-		    vim_free(s1);
 		    clear_ppconst(ppconst);
 		    return FAIL;
 		}
-		mch_memmove(tv1->vval.v_string, s1, len1);
-		STRCPY(tv1->vval.v_string + len1, s2);
+		tv1->vval.v_string = p;
 		vim_free(s1);
 		vim_free(s2);
 	    }
