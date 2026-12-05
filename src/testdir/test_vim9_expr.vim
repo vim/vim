@@ -1634,6 +1634,31 @@ def Test_expr4_isnot()
   v9.CheckDefAndScriptSuccess(lines)
 enddef
 
+" Two equal Strings are never identical in Vim9 script
+def Test_expr4_is_string()
+  var lines =<< trim END
+      var s = 'abc'
+      assert_false(s is 'abc')
+      assert_true(s isnot 'abc')
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+  assert_true(execute("legacy echo 'abc' is 'abc'")->trim() == '1')
+enddef
+
+" ".." with a null_string that is not a constant
+def Test_expr6_null_string_var()
+  var lines =<< trim END
+      var s = null_string
+      assert_equal('a', 'a' .. s)
+      assert_equal('a', s .. 'a')
+      assert_equal('', s .. s)
+      var t = 'x'
+      t ..= s
+      assert_equal('x', t)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+enddef
+
 def g:RetVoid()
   var x = 1
 enddef
@@ -3639,6 +3664,33 @@ def Test_expr9_const_any_index_slice()
       Test()
   END
   v9.CheckScriptSuccess(lines)
+enddef
+
+def Test_expr_number_quote_separator()
+  var lines =<< trim END
+      assert_equal(16, 0x1'0)
+      assert_equal(2, 0b1'0)
+      assert_equal(1000000, 1'000'000)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+  v9.CheckDefAndScriptFailure(["var x = 1''000"], "E488: Trailing characters: ''000", 1)
+  v9.CheckDefAndScriptFailure(["var x = 1'"], "E488: Trailing characters: '", 1)
+enddef
+
+def Test_expr_is_followed_by_name_char()
+  # "isx" and "isnot1" are read as names, not as the "is" operator
+  v9.CheckDefAndScriptFailure(['var l = []', 'var x = l isx'], 'E488: Trailing characters: isx', 2)
+  v9.CheckDefAndScriptFailure(['var l = []', 'var x = l isnot1'], 'E488: Trailing characters: isnot1', 2)
+  v9.CheckDefAndScriptFailure(['var x = 1is 1'], 'E15: Invalid expression: "1is 1"', 1)
+enddef
+
+def Test_expr_syntax_error_in_unevaluated_operand()
+  # syntax errors are given also for an operand that is not evaluated
+  v9.CheckDefAndScriptFailure(['var x = false ? [1 2] : 0'], 'E696: Missing comma in List: 2] : 0', 1)
+  v9.CheckDefAndScriptFailure(['var x = true || (1 2)'], "E110: Missing ')': 2)", 1)
+  v9.CheckDefAndScriptFailure(['var x = false && {a: 1 b: 2}'], 'E722: Missing comma in Dictionary: b: 2}', 1)
+  v9.CheckDefAndScriptFailure(['var x = 1 ?? [1,2]'], "E1069: White space required after ',': ,2]", 1)
+  v9.CheckDefAndScriptFailure(['var x = false ? {a:1} : 0'], "E1069: White space required after ':': :1} : 0", 1)
 enddef
 
 def Test_expr_member_vim9script()
