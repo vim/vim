@@ -3,3 +3,6 @@
 
 const containsSymbols = password.match(/[!".../g);
 
+// Regex literal inside a template literal substitution
+const quoted = `'${value.replace(/'/g, "''")}'`;
+const after = 'not part of a template literal';
