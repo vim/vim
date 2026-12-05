@@ -301,7 +301,7 @@ def Test_generic_func_invoke()
     enddef
     Fn<number>(
   END
-  v9.CheckSourceFailure(lines, 'E116: Invalid arguments for function Fn<number>(', 4)
+  v9.CheckSourceFailure(lines, 'E116: Invalid arguments for function Fn<number>', 4)
 
   lines =<< trim END
     vim9script
@@ -317,7 +317,7 @@ def Test_generic_func_invoke()
     enddef
     Fn<number, >()
   END
-  v9.CheckSourceFailure(lines, 'E1008: Missing <type> after <number, >()', 4)
+  v9.CheckSourceFailure(lines, 'E1008: Missing <type> after <number, >', 4)
 
   lines =<< trim END
     vim9script
@@ -378,7 +378,7 @@ def Test_generic_func_invoke_whitespace_error()
     enddef
     Fn<number, >()
   END
-  v9.CheckSourceFailure(lines, "E1008: Missing <type> after <number, >()", 4)
+  v9.CheckSourceFailure(lines, "E1008: Missing <type> after <number, >", 4)
 
   lines =<< trim END
     vim9script
