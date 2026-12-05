@@ -8,7 +8,7 @@
 " Contributor:  Karsten Hopp <karsten@redhat.com>
 " Contributor:  Fionn Fitzmaurice (github.com/fionn)
 " Originally:	2009-07-09
-" Last Change:	2026 Dec 3
+" Last Change:	2026 Dec 5
 " 2026 Sep 27 by Vim project: update secure keywords #21376
 " 2026 Sep 27 by Vim project: fix typo #21390
 " 2026 Sep 28 by Vim project: update syntax file #21387
@@ -60,7 +60,8 @@ syn match   sshdconfigMAC "\<umac-\%(64\|128\)\%(-etm\)\?@openssh\.com\>"
 syn match   sshdconfigMACDeprecated "\<hmac-ripemd160\%(-etm\)\?@openssh\.com\>"
 
 syn keyword sshdconfigHostKeyAlgo ssh-mldsa44-ed25519 ssh-mldsa44-ed25519-cert
-syn match   sshdconfigHostKeyAlgo "\<ssh-\%(ed25519\|rsa\)\%(-cert-v01@openssh\.com\)\?\>"
+syn keyword sshdconfigHostKeyAlgo ssh-ed25519 ssh-ed25519-cert-v01@openssh.com
+syn keyword sshdconfigHostKeyAlgo ssh-rsa ssh-rsa-cert-v01@openssh.com
 syn match   sshdconfigHostKeyAlgo "\<sk-ssh-ed25519\%(-cert-v01\)\?@openssh\.com\>"
 syn match   sshdconfigHostKeyAlgo "\<ecdsa-sha2-nistp\%(256\|384\|521\)\%(-cert-v01@openssh\.com\)\?\>"
 syn match   sshdconfigHostKeyAlgo "\<\%(webauthn-\)\?sk-ecdsa-sha2-nistp256\%(-cert-v01\)\?@openssh\.com\>"
