@@ -4392,7 +4392,8 @@ eval4(char_u **arg, typval_T *rettv, evalarg_T *evalarg)
 	}
 	else if (evaluate && vim9script && !VIM_ISWHITE(**arg))
 	{
-	    error_white_both(*arg, len);
+	    error_white_both(*arg,
+			    len + (p[len] == '?' || p[len] == '#' ? 1 : 0));
 	    clear_tv(rettv);
 	    return FAIL;
 	}

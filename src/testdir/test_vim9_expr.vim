@@ -1563,6 +1563,11 @@ def Test_expr4_smaller()
   v9.CheckDefAndScriptSuccess(lines)
 enddef
 
+def Test_expr4_white_space_message()
+  v9.CheckDefAndScriptFailure(["var x = 'a'==?'A'"], "E1004: White space required before and after '==?' at \"==?'A'\"", 1)
+  v9.CheckDefAndScriptFailure(["var x = 'a'!=#'A'"], "E1004: White space required before and after '!=#' at \"!=#'A'\"", 1)
+enddef
+
 " test <= comparator
 def Test_expr4_smallerequal()
   var lines =<< trim END
