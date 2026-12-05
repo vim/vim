@@ -3998,6 +3998,8 @@ eval1(char_u **arg, typval_T *rettv, evalarg_T *evalarg)
 	if (eval1(arg, &var2, evalarg_used) == FAIL)
 	{
 	    evalarg_used->eval_flags = orig_flags;
+	    if (op_falsy && result)
+		clear_tv(rettv);
 	    return FAIL;
 	}
 	if (!op_falsy || !result)
