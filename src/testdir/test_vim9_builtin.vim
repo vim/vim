@@ -1012,8 +1012,30 @@ def Test_digraph_set()
 enddef
 
 def Test_digraph_setlist()
-  v9.CheckSourceDefAndScriptFailure(['digraph_setlist("a")'], ['E1013: Argument 1: type mismatch, expected list<string> but got string', 'E1216: digraph_setlist() argument must be a list of lists with two items'])
-  v9.CheckSourceDefAndScriptFailure(['digraph_setlist({})'], ['E1013: Argument 1: type mismatch, expected list<string> but got dict<any>', 'E1216: digraph_setlist() argument must be a list of lists with two items'])
+  v9.CheckSourceDefAndScriptFailure(['digraph_setlist("a")'], ['E1013: Argument 1: type mismatch, expected list<list<any>> but got string', 'E1216: digraph_setlist() argument must be a list of lists with two items'])
+  v9.CheckSourceDefAndScriptFailure(['digraph_setlist({})'], ['E1013: Argument 1: type mismatch, expected list<list<any>> but got dict<any>', 'E1216: digraph_setlist() argument must be a list of lists with two items'])
+  v9.CheckSourceDefAndScriptFailure(['digraph_setlist(["aa", "あ"])'], ['E1013: Argument 1: type mismatch, expected list<list<any>> but got list<string>', 'E1216: digraph_setlist() argument must be a list of lists with two items'])
+
+  # Test for using the digraph_setlist() and digraph_getlist() functions in a
+  # compiled function and at script level.
+  var lines =<< trim END
+    digraph_setlist([['aa', 'あ'], ['ii', 'い']])
+    assert_equal([['aa', 'あ'], ['ii', 'い']], digraph_getlist())
+  END
+  v9.CheckSourceDefAndScriptSuccess(lines)
+
+  # A list<list<any>> value and a list with mixed item types are accepted
+  lines =<< trim END
+    var l: list<list<any>> = [['uu', 'う']]
+    digraph_setlist(l)
+    assert_equal('う', digraph_get('uu'))
+    var m: list<any> = [['ee', 'え']]
+    digraph_setlist(m)
+    assert_equal('え', digraph_get('ee'))
+    digraph_setlist([['ab', 1]])
+    assert_equal('1', digraph_get('ab'))
+  END
+  v9.CheckSourceDefAndScriptSuccess(lines)
 enddef
 
 def Test_echoraw()
