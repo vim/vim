@@ -213,6 +213,24 @@ func Test_expr1_ternary_fails()
 	\ 'Z()'], 'E119:', 4)
 endfunc
 
+" Nesting of List, Dict, calls and ?: is limited when compiling
+def Test_expr1_nesting_limit()
+  var e = repeat('[', 1500) .. '1' .. repeat(']', 1500)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+  e = repeat('[', 5000) .. '1' .. repeat(']', 5000)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+  e = repeat('{a: ', 1500) .. '1' .. repeat('}', 1500)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+  e = repeat('abs(', 1500) .. '1' .. repeat(')', 1500)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+  e = repeat('true ? ', 1500) .. '1' .. repeat(' : 0', 1500)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+
+  # 100 levels are fine
+  e = repeat('[', 100) .. '1' .. repeat(']', 100)
+  v9.CheckDefSuccess(['var x = ' .. e, 'assert_equal(1, flattennew(x)[0])'])
+enddef
+
 def Test_expr1_falsy()
   var lines =<< trim END
       assert_equal(v:true, v:true ?? 456)
