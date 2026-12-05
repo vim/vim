@@ -7936,6 +7936,7 @@ handle_subscript(
 	    else if (VIM_ISWHITE(**arg))
 	    {
 		emsg(_(e_no_white_space_allowed_before_parenthesis));
+		clear_tv(rettv);
 		ret = FAIL;
 	    }
 	    else if ((**arg == '{' && !in_vim9script()) || **arg == '(')
