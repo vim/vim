@@ -3700,7 +3700,7 @@ eval_next_line(char_u *arg, evalarg_T *evalarg)
 	return NULL;
 
     ++evalarg->eval_break_count;
-    if (gap->ga_itemsize > 0 && ga_grow(gap, 1) == OK)
+    if (gap->ga_itemsize > 0)
     {
 	char_u *p = skipwhite(line);
 
@@ -3710,6 +3710,14 @@ eval_next_line(char_u *arg, evalarg_T *evalarg)
 	{
 	    vim_free(line);
 	    line = vim_strsave((char_u *)"");
+	}
+	if (line == NULL || ga_grow(gap, 1) == FAIL)
+	{
+	    // Out of memory: fail instead of leaving out the line.
+	    if (evalarg->eval_cookie != NULL)
+		vim_free(line);
+	    --evalarg->eval_break_count;
+	    return NULL;
 	}
 
 	((char_u **)gap->ga_data)[gap->ga_len] = line;
