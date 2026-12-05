@@ -6908,6 +6908,31 @@ func Test_hardlink_fname()
   call Xtest_hardlink_fname('l')
 endfunc
 
+" A relative file name in a new list is resolved in the current directory, not
+" in the one of the previous list.
+func Xtest_relative_fname_after_cd(cchar)
+  call s:setup_commands(a:cchar)
+  call mkdir('Xqfcd/a', 'pR')
+  call mkdir('Xqfcd/b', 'p')
+  let save_cwd = getcwd()
+  cd Xqfcd/a
+  Xexpr 'Xfile:1:a'
+  cd ../b
+  Xexpr 'Xfile:1:b'
+  call assert_equal("\n 1 Xfile:1: b", execute('Xlist'))
+  call g:Xsetlist([#{filename: 'Xother', lnum: 1}])
+  cd ../a
+  call g:Xsetlist([#{filename: 'Xother', lnum: 1, text: 'a'}])
+  call assert_equal("\n 1 Xother:1: a", execute('Xlist'))
+  exe 'cd ' .. save_cwd
+  call g:Xsetlist([], 'f')
+endfunc
+
+func Test_relative_fname_after_cd()
+  call Xtest_relative_fname_after_cd('c')
+  call Xtest_relative_fname_after_cd('l')
+endfunc
+
 " Test for checking if correct number of tests are deleted
 " and current list stays the same after setting Xhistory
 " to a smaller number. Do roughly the same for growing the stack.
