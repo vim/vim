@@ -593,7 +593,7 @@ luaV_pushtypval(lua_State *L, typval_T *tv)
 					    ? "" : (char *)tv->vval.v_string);
 	    break;
 	case VAR_NUMBER:
-	    lua_pushinteger(L, (int) tv->vval.v_number);
+	    lua_pushinteger(L, (lua_Integer)tv->vval.v_number);
 	    break;
 	case VAR_FLOAT:
 	    lua_pushnumber(L, (lua_Number) tv->vval.v_float);
