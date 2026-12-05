@@ -233,4 +233,27 @@ func Test_clipmethod_provider()
   set clipmethod&
 endfunc
 
+" Without VIMOSC52=1 the compiled osc52 backend is unavailable.  An
+" explicit selection then behaves like any unknown provider name and
+" fails instead of silently picking another method.
+func Test_osc52_clipmethod_without_optin()
+  if !exists('&clipmethod')
+    throw 'Skipped: clipmethod option not supported'
+  endif
+  if !has('osc52')
+    throw 'Skipped: osc52 feature missing'
+  endif
+  if $VIMOSC52 == '1'
+    throw 'Skipped: runs without VIMOSC52=1'
+  endif
+  let save_cpm = &clipmethod
+  let before = v:clipmethod
+  try
+    call assert_fails('set clipmethod=osc52', 'E474')
+    call assert_equal(before, v:clipmethod)
+  finally
+    let &clipmethod = save_cpm
+  endtry
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab

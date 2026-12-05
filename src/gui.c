@@ -158,7 +158,7 @@ gui_start(char_u *arg UNUSED)
     {
 #ifdef HAVE_CLIPMETHOD
 	// Reset clipmethod to CLIPMETHOD_NONE
-	choose_clipmethod();
+	choose_clipmethod(TRUE);
 #endif
 #ifdef FEAT_IMAGE
 	update_cell_size();

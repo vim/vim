@@ -743,7 +743,7 @@ ex_wlrestore(exarg_T *eap)
 
     vim_free(display);
 
-    choose_clipmethod();
+    choose_clipmethod(TRUE);
 }
 
 #if defined(FEAT_WAYLAND_CLIPBOARD)

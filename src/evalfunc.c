@@ -8000,7 +8000,7 @@ f_has(typval_T *argvars, typval_T *rettv)
 #endif
 		},
 	{"clipboard",
-#ifdef FEAT_CLIPBOARD
+#if defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52)
 		1
 #else
 		0
@@ -8449,6 +8449,13 @@ f_has(typval_T *argvars, typval_T *rettv)
 		0
 #endif
 		},
+	{"osc52",
+#ifdef FEAT_CLIPBOARD_OSC52
+		1
+#else
+		0
+#endif
+	},
 	{"packages",
 #ifdef FEAT_EVAL
 		1
@@ -9000,20 +9007,22 @@ f_has(typval_T *argvars, typval_T *rettv)
     else if (STRICMP(name, "clipboard_working") == 0)
     {
 	x = TRUE;
-#ifdef FEAT_CLIPBOARD
+#if defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52)
 	n = clipmethod == CLIPMETHOD_PROVIDER ? TRUE : clip_star.available;
 #endif
     }
     else if (STRICMP(name, "unnamedplus") == 0)
     {
 	x = TRUE;
-#ifdef FEAT_CLIPBOARD
+#if defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52)
 	// The + register is available when clipmethod is set to a provider,
 	// but becomes unavailable if on a platform that doesn't support it
 	// and clipmethod is "none".
 	// (Windows, MacOS).
 # if defined(FEAT_X11) || defined(FEAT_WAYLAND_CLIPBOARD)
 	n = TRUE;
+# elif defined(FEAT_CLIPBOARD_OSC52)
+	n = clipmethod == CLIPMETHOD_OSC52 && clip_plus.available;
 # elif defined(FEAT_EVAL)
 	if (clipmethod == CLIPMETHOD_PROVIDER)
 	    n = TRUE;
