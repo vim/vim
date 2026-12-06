@@ -6,7 +6,7 @@
 " Contributor:	Leonard Ehrenfried <leonard.ehrenfried@web.de>
 "		Karsten Hopp <karsten@redhat.com>
 "		Dean, Adam Kenneth <adam.ken.dean@hpe.com>
-" Last Change:	2026 Dec 3
+" Last Change:	2026 Dec 6
 " SSH Version:	10.6p2
 " 2026 Sep 19 by Vim project: Add UseKeychain keyword #21339
 " 2026 Sep 27 by Vim project: update secure keywords  #21376
@@ -46,19 +46,23 @@ syn match   sshconfigCiphers "\<\%(aes128-gcm\|aes256-gcm\|chacha20-poly1305\)@o
 syn keyword sshconfigCiphersDeprecated blowfish-cbc cast128-cbc arcfour arcfour128 arcfour256
 syn match   sshconfigCiphersDeprecated "\<rijndael-cbc@lysator\.liu\.se\>"
 
-syn match   sshconfigMAC "\<hmac-sha1\%(-96\)\?\%(-etm@openssh\.com\)\?\>"
-syn match   sshconfigMAC "\<hmac-sha2-\%(256\|512\)\%(-etm@openssh\.com\)\?\>"
-syn match   sshconfigMAC "\<hmac-md5\%(-96\)\?\%(-etm@openssh\.com\)\?\>"
+syn keyword sshconfigMAC hmac-sha1 hmac-sha1-96 hmac-sha2-256 hmac-sha2-512
+syn match   sshconfigMAC "\<hmac-sha1\%(-96\)\?-etm@openssh\.com\>"
+syn match   sshconfigMAC "\<hmac-sha2-\%(256\|512\)-etm@openssh\.com\>"
+syn keyword sshconfigMAC hmac-md5 hmac-md5-96
+syn match   sshconfigMAC "\<hmac-md5\%(-96\)\?-etm@openssh\.com\>"
 syn match   sshconfigMAC "\<umac-\%(64\|128\)\%(-etm\)\?@openssh\.com\>"
 syn match   sshconfigMACDeprecated "\<hmac-ripemd160\%(-etm\)\?@openssh\.com\>"
 
 syn keyword sshconfigHostKeyAlgo ssh-mldsa44-ed25519 ssh-mldsa44-ed25519-cert
-syn keyword sshconfigHostKeyAlgo ssh-ed25519 ssh-ed25519-cert-v01@openssh.com
-syn keyword sshconfigHostKeyAlgo ssh-rsa ssh-rsa-cert-v01@openssh.com
+syn keyword sshconfigHostKeyAlgo ssh-ed25519 ssh-rsa
+syn match   sshconfigHostKeyAlgo "\<ssh-\%(ed25519\|rsa\)-cert-v01@openssh\.com\>"
 syn match   sshconfigHostKeyAlgo "\<sk-ssh-ed25519\%(-cert-v01\)\?@openssh\.com\>"
-syn match   sshconfigHostKeyAlgo "\<ecdsa-sha2-nistp\%(256\|384\|521\)\%(-cert-v01@openssh\.com\)\?\>"
+syn keyword sshconfigHostKeyAlgo ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521
+syn match   sshconfigHostKeyAlgo "\<ecdsa-sha2-nistp\%(256\|384\|521\)-cert-v01@openssh\.com\>"
 syn match   sshconfigHostKeyAlgo "\<\%(webauthn-\)\?sk-ecdsa-sha2-nistp256\%(-cert-v01\)\?@openssh\.com\>"
-syn match   sshconfigHostKeyAlgo "\<rsa-sha2-\%(256\|512\)\%(-cert-v01@openssh\.com\)\?\>"
+syn keyword sshconfigHostKeyAlgo rsa-sha2-256 rsa-sha2-512
+syn match   sshconfigHostKeyAlgo "\<rsa-sha2-\%(256\|512\)-cert-v01@openssh\.com\>"
 syn match   sshconfigHostKeyAlgoDeprecated "\<ssh-dss\%(-cert-v01@openssh\.com\)\?\>"
 
 syn keyword sshconfigPreferredAuth hostbased publickey password gssapi-with-mic
@@ -83,8 +87,9 @@ syn keyword sshconfigKexAlgo diffie-hellman-group18-sha512
 syn keyword sshconfigKexAlgo diffie-hellman-group-exchange-sha1 diffie-hellman-group-exchange-sha256
 syn keyword sshconfigKexAlgo ecdh-sha2-nistp256 ecdh-sha2-nistp384 ecdh-sha2-nistp521
 syn keyword sshconfigKexAlgo mlkem768x25519-sha256 mlkem768nistp256-sha256 mlkem1024nistp384-sha384
-syn match   sshconfigKexAlgo "\<curve25519-sha256\%(@libssh\.org\)\?\>"
-syn match   sshconfigKexAlgo "\<sntrup761x25519-sha512\%(@openssh\.com\)\?\>"
+syn keyword sshconfigKexAlgo curve25519-sha256 sntrup761x25519-sha512
+syn match   sshconfigKexAlgo "\<curve25519-sha256@libssh\.org\>"
+syn match   sshconfigKexAlgo "\<sntrup761x25519-sha512@openssh\.com\>"
 
 syn keyword sshconfigTunnel	point-to-point ethernet
 
