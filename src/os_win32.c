@@ -3990,17 +3990,19 @@ mch_isdir(char_u *name)
     int
 mch_isdir_or_missing(char_u *name)
 {
+    WCHAR	wbuf[_MAX_PATH + 1];
+    WCHAR	*walloc = NULL;
     WCHAR	*p;
     DWORD	attr;
     DWORD	error = 0;
 
-    p = enc_to_utf16(name, NULL);
+    p = enc_to_utf16_buf(name, wbuf, ARRAY_LENGTH(wbuf), &walloc);
     if (p == NULL)
 	return FALSE;
     attr = GetFileAttributesW(p);
     if (attr == INVALID_FILE_ATTRIBUTES)
 	error = GetLastError();
-    vim_free(p);
+    vim_free(walloc);
 
     if (attr == INVALID_FILE_ATTRIBUTES)
 	return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
@@ -4159,14 +4161,16 @@ win32_fileinfo(char_u *fname, BY_HANDLE_FILE_INFORMATION *info)
 win32_getattrs(char_u *name)
 {
     int		attr;
+    WCHAR	wbuf[_MAX_PATH + 1];
+    WCHAR	*walloc = NULL;
     WCHAR	*p;
 
-    p = enc_to_utf16(name, NULL);
+    p = enc_to_utf16_buf(name, wbuf, ARRAY_LENGTH(wbuf), &walloc);
     if (p == NULL)
 	return INVALID_FILE_ATTRIBUTES;
 
     attr = GetFileAttributesW(p);
-    vim_free(p);
+    vim_free(walloc);
 
     return attr;
 }

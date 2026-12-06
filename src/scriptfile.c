@@ -573,6 +573,34 @@ find_script_callback(char_u *fname, void *cookie)
 }
 #endif
 
+#ifdef MSWIN
+/*
+ * Return TRUE if "p" is a plain literal path that gen_expand_wildcards() would
+ * not transform (no wildcards, environment variables, backticks, leading '~',
+ * or backslash escapes).
+ */
+    static int
+win32_is_simple_path(char_u *p)
+{
+    if (*p == NUL || *p == '~' || *p == '`')
+	return FALSE;
+    for ( ; *p != NUL; )
+    {
+	if (*p < 0x80)
+	{
+	    if (*p == '*' || *p == '?' || *p == '[' || *p == '~'
+		    || *p == '$' || *p == '%' || *p == '`'
+		    || (*p == '\\' && rem_backslash(p)))
+		return FALSE;
+	    ++p;
+	}
+	else
+	    MB_PTR_ADV(p);
+    }
+    return TRUE;
+}
+#endif
+
 /*
  * Find the patterns in "name" in all directories in "path" and invoke
  * "callback(fname, cookie)".
@@ -689,6 +717,32 @@ do_in_path(
 		    }
 
 		    // Expand wildcards, invoke the callback for each match.
+#ifdef MSWIN
+		    if (win32_is_simple_path(buf.string))
+		    {
+			int isdir;
+
+			if (win32_file_exists_isdir(buf.string, &isdir) == OK
+				&& ((flags & DIP_DIR) ? isdir : !isdir)
+# ifdef FNAME_ILLEGAL
+				&& vim_strpbrk(buf.string,
+						(char_u *)FNAME_ILLEGAL) == NULL
+# endif
+			   )
+			{
+			    char_u *found = vim_strsave(buf.string);
+
+			    if (found != NULL)
+			    {
+				slash_adjust(found);
+				(*callback)(found, cookie);
+				vim_free(found);
+				did_one = TRUE;
+			    }
+			}
+		    }
+		    else
+#endif
 		    if (gen_expand_wildcards(1, &buf.string, &num_files, &files,
 				  (flags & DIP_DIR) ? EW_DIR : EW_FILE) == OK)
 		    {
