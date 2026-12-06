@@ -1657,6 +1657,9 @@ do_source_ext(
 #endif
     int			    save_sticky_cmdmod_flags = sticky_cmdmod_flags;
     int			    trigger_source_post = FALSE;
+#ifdef MSWIN
+    int			    checked_isdir = FALSE;
+#endif
 #ifdef FEAT_EVAL
     funccal_entry_T	    funccalp_entry;
     int			    save_debug_break_level = debug_break_level;
@@ -1683,11 +1686,27 @@ do_source_ext(
 	fname_exp = fix_fname(fname_not_fixed);
 	if (fname_exp == NULL)
 	    goto theend;
+#ifdef MSWIN
+	// Opening a directory with fopen_noinh_readbin() / mch_fopen() always
+	// fails on MS-Windows, so defer mch_isdir() until open fails unless
+	// SourceCmd/SourcePre autocommands could observe the file first.
+	if (has_autocmd_fullname(EVENT_SOURCECMD, fname_exp, NULL)
+		|| has_autocmd_fullname(EVENT_SOURCEPRE, fname_exp, NULL))
+	{
+	    checked_isdir = TRUE;
+	    if (mch_isdir(fname_exp))
+	    {
+		smsg(_("Cannot source a directory: \"%s\""), fname);
+		goto theend;
+	    }
+	}
+#else
 	if (mch_isdir(fname_exp))
 	{
 	    smsg(_("Cannot source a directory: \"%s\""), fname);
 	    goto theend;
 	}
+#endif
     }
 #ifdef FEAT_EVAL
     estack_compiling = FALSE;
@@ -1738,6 +1757,13 @@ do_source_ext(
 	cookie.fp = fopen_noinh_readbin((char *)fname_exp);
 #else
 	cookie.fp = mch_fopen((char *)fname_exp, READBIN);
+#endif
+#ifdef MSWIN
+	if (cookie.fp == NULL && !checked_isdir && mch_isdir(fname_exp))
+	{
+	    smsg(_("Cannot source a directory: \"%s\""), fname);
+	    goto theend;
+	}
 #endif
     }
     if (cookie.fp == NULL && check_other)
