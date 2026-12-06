@@ -303,6 +303,7 @@ struct DWriteContext {
 
     IDWriteGdiInterop *mGdiInterop;
     IDWriteRenderingParams *mRenderingParams;
+    bool mCustomRenderingParams;
 
     FontCache mFontCache;
     IDWriteTextFormat *mTextFormat;
@@ -647,6 +648,7 @@ DWriteContext::DWriteContext() :
 #endif
     mGdiInterop(NULL),
     mRenderingParams(NULL),
+    mCustomRenderingParams(false),
     mFontCache(8),
     mTextFormat(NULL),
     mFontWeight(DWRITE_FONT_WEIGHT_NORMAL),
@@ -677,11 +679,12 @@ DWriteContext::DWriteContext() :
 #ifdef FEAT_DIRECTX_COLOR_EMOJI
     if (SUCCEEDED(hr))
     {
-	DWriteCreateFactory(
-		DWRITE_FACTORY_TYPE_SHARED,
+	HRESULT hr2 = mDWriteFactory->QueryInterface(
 		__uuidof(IDWriteFactory2),
-		reinterpret_cast<IUnknown**>(&mDWriteFactory2));
-	_RPT1(_CRT_WARN, "IDWriteFactory2: %s\n", SUCCEEDED(hr) ? "available" : "not available");
+		reinterpret_cast<void**>(&mDWriteFactory2));
+	_RPT1(_CRT_WARN, "IDWriteFactory2: %s\n",
+		SUCCEEDED(hr2) ? "available" : "not available");
+	(void)hr2;
     }
 #endif
 
@@ -1296,15 +1299,36 @@ DWriteContext::SetRenderingParams(
 		ToPixelGeometry(params->pixelGeometry),
 		ToRenderingMode(params->renderingMode), &renderingParams);
 	textAntialiasMode = ToTextAntialiasMode(params->textAntialiasMode);
+	if (SUCCEEDED(hr) && renderingParams != NULL)
+	{
+	    SafeRelease(&mRenderingParams);
+	    mRenderingParams = renderingParams;
+	    mCustomRenderingParams = true;
+	    mTextAntialiasMode = textAntialiasMode;
+
+	    Flush();
+	    mRT->SetTextRenderingParams(mRenderingParams);
+	    mRT->SetTextAntialiasMode(mTextAntialiasMode);
+	}
+    }
+    else if (mCustomRenderingParams || mRenderingParams == NULL)
+    {
+	hr = mDWriteFactory->CreateRenderingParams(&renderingParams);
+	if (SUCCEEDED(hr) && renderingParams != NULL)
+	{
+	    SafeRelease(&mRenderingParams);
+	    mRenderingParams = renderingParams;
+	    mCustomRenderingParams = false;
+	    mTextAntialiasMode = textAntialiasMode;
+
+	    Flush();
+	    mRT->SetTextRenderingParams(mRenderingParams);
+	    mRT->SetTextAntialiasMode(mTextAntialiasMode);
+	}
     }
     else
-	hr = mDWriteFactory->CreateRenderingParams(&renderingParams);
-    if (SUCCEEDED(hr) && renderingParams != NULL)
     {
-	SafeRelease(&mRenderingParams);
-	mRenderingParams = renderingParams;
 	mTextAntialiasMode = textAntialiasMode;
-
 	Flush();
 	mRT->SetTextRenderingParams(mRenderingParams);
 	mRT->SetTextAntialiasMode(mTextAntialiasMode);
