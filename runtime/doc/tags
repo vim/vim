@@ -4375,9 +4375,9 @@ E1131	vim9.txt	/*E1131*
 E1132	builtin.txt	/*E1132*
 E1133	vim9.txt	/*E1133*
 E1134	vim9.txt	/*E1134*
-E1135	eval.txt	/*E1135*
+E1135	vim9.txt	/*E1135*
 E1136	map.txt	/*E1136*
-E1138	eval.txt	/*E1138*
+E1138	vim9.txt	/*E1138*
 E1139	vim9.txt	/*E1139*
 E114	eval.txt	/*E114*
 E1140	eval.txt	/*E1140*
@@ -4502,7 +4502,7 @@ E1247	cmdline.txt	/*E1247*
 E1248	vim9.txt	/*E1248*
 E1249	syntax.txt	/*E1249*
 E125	userfunc.txt	/*E125*
-E1250	vim9.txt	/*E1250*
+E1250	builtin.txt	/*E1250*
 E1251	vim9.txt	/*E1251*
 E1252	vim9.txt	/*E1252*
 E1253	vim9.txt	/*E1253*
@@ -6476,9 +6476,10 @@ bug-fixes-9.3	version9.txt	/*bug-fixes-9.3*
 bug-reports	intro.txt	/*bug-reports*
 bugreport.vim	intro.txt	/*bugreport.vim*
 bugs	intro.txt	/*bugs*
-builtin-function-details	builtin.txt	/*builtin-function-details*
-builtin-function-list	builtin.txt	/*builtin-function-list*
 builtin-functions	builtin.txt	/*builtin-functions*
+builtin-functions-details	builtin.txt	/*builtin-functions-details*
+builtin-functions-errors	builtin.txt	/*builtin-functions-errors*
+builtin-functions-list	builtin.txt	/*builtin-functions-list*
 builtin-object-methods	vim9class.txt	/*builtin-object-methods*
 builtin-terms	term.txt	/*builtin-terms*
 builtin-tools	gui.txt	/*builtin-tools*
@@ -7801,11 +7802,11 @@ funcref()	builtin.txt	/*funcref()*
 function()	builtin.txt	/*function()*
 function-argument	userfunc.txt	/*function-argument*
 function-key	intro.txt	/*function-key*
-function-list	usr_41.txt	/*function-list*
 function-range-example	userfunc.txt	/*function-range-example*
 function-search-undo	userfunc.txt	/*function-search-undo*
 function_key	intro.txt	/*function_key*
 functions	eval.txt	/*functions*
+functions-lists	usr_41.txt	/*functions-lists*
 fuzzy-file-picker	cmdline.txt	/*fuzzy-file-picker*
 fuzzy-matching	pattern.txt	/*fuzzy-matching*
 fvwm.vim	syntax.txt	/*fvwm.vim*
@@ -9859,8 +9860,8 @@ popup-examples	popup.txt	/*popup-examples*
 popup-filter	popup.txt	/*popup-filter*
 popup-filter-errors	popup.txt	/*popup-filter-errors*
 popup-filter-mode	popup.txt	/*popup-filter-mode*
-popup-function-details	popup.txt	/*popup-function-details*
 popup-functions	popup.txt	/*popup-functions*
+popup-functions-details	popup.txt	/*popup-functions-details*
 popup-image	popup.txt	/*popup-image*
 popup-intro	popup.txt	/*popup-intro*
 popup-mapping	popup.txt	/*popup-mapping*
@@ -11142,8 +11143,8 @@ terminal-debugger	terminal.txt	/*terminal-debugger*
 terminal-diff	terminal.txt	/*terminal-diff*
 terminal-diffscreendump	terminal.txt	/*terminal-diffscreendump*
 terminal-dumptest	terminal.txt	/*terminal-dumptest*
-terminal-function-details	terminal.txt	/*terminal-function-details*
 terminal-functions	usr_41.txt	/*terminal-functions*
+terminal-functions-details	terminal.txt	/*terminal-functions-details*
 terminal-info	term.txt	/*terminal-info*
 terminal-job-index	index.txt	/*terminal-job-index*
 terminal-key-codes	term.txt	/*terminal-key-codes*
@@ -11752,6 +11753,7 @@ vim9-any-type	vim9.txt	/*vim9-any-type*
 vim9-autoload	vim9.txt	/*vim9-autoload*
 vim9-block	vim9.txt	/*vim9-block*
 vim9-boolean	vim9.txt	/*vim9-boolean*
+vim9-builtin-functions-errors	vim9.txt	/*vim9-builtin-functions-errors*
 vim9-class	vim9class.txt	/*vim9-class*
 vim9-class-type	vim9.txt	/*vim9-class-type*
 vim9-classes	vim9.txt	/*vim9-classes*

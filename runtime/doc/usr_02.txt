@@ -1,4 +1,4 @@
-*usr_02.txt*	For Vim version 9.2.  Last change: 2026 Aug 25
+*usr_02.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
 
 
 		     VIM USER MANUAL	by Bram Moolenaar
@@ -531,8 +531,8 @@ Summary:					*help-summary*  >
    using regular expressions, e.g. textwidth.
    Certain options have their own namespace, e.g.: >
 	:help cpo-<letter>
-<   for the corresponding flag of the 'cpoptions' settings, substitute <letter>
-   by a specific flag, e.g.: >
+<   for the corresponding flag of the 'cpoptions' settings, substitute
+   <letter> by a specific flag, e.g.: >
 	:help cpo-;
 <   And for the 'guioptions' flags: >
 	:help go-<letter>
@@ -593,18 +593,23 @@ Summary:					*help-summary*  >
 
 13) Vim script is available at >
 	:help eval.txt
+<    and Vim9 script is at >
+	:help vim9.txt
 <    Certain aspects of the language are available at :h expr-X where "X" is a
-    single letter. E.g.  >
+    single letter. For example:  >
 	:help expr-!
 <    will take you to the topic describing the "!" (Not) operator for Vim
     script.
     Also important is >
-	:help function-list
-<    to find a short description of all functions available.  Help topics for
-    Vim script functions always include the "()", so: >
+	:help functions-lists
+<    to find category lists with short descriptions of all builtin functions
+    available.  Also >
+	:help builtin-functions-list
+<    lists all builtin functions, their arguments, and their result types.
+    Help topics for Vim's builtin functions always include the "()", so: >
 	:help append()
-<    talks about the append Vim script function rather than how to append text
-    in the current buffer.
+<    talks about the |append()| Vim script function rather than how to
+    |:append| text in the current buffer.
 
 14) Mappings are talked about in the help page :h |map.txt|.  Use >
 	:help mapmode-i

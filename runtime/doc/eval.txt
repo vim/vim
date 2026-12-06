@@ -1,4 +1,4 @@
-*eval.txt*	For Vim version 9.2.  Last change: 2026 Nov 22
+*eval.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -47,8 +47,8 @@ Profiling is documented at |profiling|.
 1. Variables						*variables*
 
 1.1 Variable types ~
-					*E712* *E896* *E897* *E899* *E1098*
-					*E1107* *E1135* *E1138* *E1523*
+						*E712* *E896* *E897* *E899*
+						*E1098* *E1107* *E1523*
 There are eleven types of variables:
 
 							*Number* *Integer*
@@ -87,8 +87,8 @@ Job		Used for a job, see |job_start()|. *Job* *Jobs*
 
 Channel		Used for a channel, see |ch_open()|. *Channel* *Channels*
 
-Blob		Binary Large Object.  Stores any sequence of bytes.  See |Blob|
-		for details
+Blob		Binary Large Object.  Stores any sequence of bytes.
+		See |Blob| for details
 		Example: 0zFF00ED015DAF
 		0z is an empty Blob.
 
@@ -542,7 +542,7 @@ String.  Example: >
 
 List functions ~
 						*E714*
-Functions that are useful with a List: >
+Functions that are useful with a List (see |list-functions|): >
 	:let r = call(funcname, list)	" call a function with argument list
 	:if empty(list)			" check if list is empty
 	:let l = len(list)		" number of items in list
@@ -751,21 +751,34 @@ empty tuple then.
 
 Tuple functions ~
 						*E1536*
-Functions that are useful with a Tuple: >
-	:let xs = count(tuple, 'x')	" count number of 'x's in tuple
-	:if empty(tuple)		" check if tuple is empty
-	:let i = index(tuple, 'x')	" index of first 'x' in tuple
-	:let l = items(tuple)		" list of items in a tuple
-	:let string = join(tuple, ', ')	" create string from tuple items
-	:let l = len(tuple)		" number of items in tuple
-	:let big = max(tuple)		" maximum value in tuple
-	:let small = min(tuple)		" minimum value in tuple
-	:let r = repeat(tuple, n)	" repeat a tuple n times
-	:let r = reverse(tuple)		" reverse a tuple
-	:let s = slice(tuple, n1, n2)	" slice a tuple
-	:let s = string(tuple)		" String representation of tuple
-	:let l = tuple2list(tuple)	" convert a tuple to list
-	:let t = list2tuple(list)	" convert a list to tuple
+Functions that can be used with a Tuple (see |tuple-functions|):
+>vim9
+	vim9script
+	var t: tuple<...list<number>> = (7, 8, 9, 8)
+	echo t->count(8)		 # 2 (number of times 8 appears)
+	echo t->empty()			 # 0 (TRUE when the tuple is empty)
+	echo t->index(8)		 # 1 (index of first 8 in tuple)
+	echo t->indexof((_, v) => v > 8) # 2 (index of first match)
+	echo t->items()			 # [[0, 7], [1, 8], [2, 9], [3, 8]]
+	echo t->join(', ')		 # 7, 8, 9, 8 (string of tuple items)
+	echo t->len()			 # 4 (number of items in tuple)
+	echo t->max()			 # 9 (maximum value in tuple)
+	echo t->min()			 # 7 (minimum value in tuple)
+	echo t->get(3)			 # 8 (item at {idx}; 0 if not found)
+	echo t->reduce((s, v) => s + v)	 # 32 (sum of items)
+	echo t->repeat(2)		 # (7, 8, 9, 8, 7, 8, 9, 8)
+	echo t->reverse()		 # (8, 9, 8, 7) (new reversed tuple)
+	echo t->slice(1, 3)		 # (8, 9) (same as t[1 : 2])
+	echo t->string()		 # (7, 8, 9, 8)
+	echo t->type()			 # 17 (v:t_tuple - see type())
+	echo t->typename()		 # tuple<...list<number>>
+	echo t->tuple2list()		 # [7, 8, 9, 8]
+	echo [7, 8, 9, 8]->list2tuple()	 # (7, 8, 9, 8)
+	echo t->json_encode()		 # [7,8,9,8] (JSON string)
+	echo 't'->islocked()		 # 0 (is locked if a final or const)
+	t->foreach((_, v) => {
+	  echo v
+	  })				 # 7, 8, 9, 8 echoed separately
 <
 						*E1524*
 A tuple cannot be used with the |map()|, |mapnew()| and |filter()| functions.
@@ -942,17 +955,54 @@ a trick.  Assuming the function is 42, the command is: >
 
 
 Functions for Dictionaries ~
-							*E715*
-Functions that can be used with a Dictionary: >
-	:if has_key(dict, 'foo')	" TRUE if dict has entry with key "foo"
-	:if empty(dict)			" TRUE if dict is empty
-	:let l = len(dict)		" number of items in dict
-	:let big = max(dict)		" maximum value in dict
-	:let small = min(dict)		" minimum value in dict
-	:let xs = count(dict, 'x')	" count nr of times 'x' appears in dict
-	:let s = string(dict)		" String representation of dict
-	:call map(dict, '">> " .. v:val')  " prepend ">> " to each item
 
+Functions that can be used with a Dictionary (see |dict-functions|):
+>vim9
+	vim9script
+	var d: dict<number> = {baa: 7, ram: 8, ewe: 9}
+	echo d->has_key('ram')		# 1 (TRUE when the dict has key 'ram')
+	echo d->get('ewe')		# 9 (get entry with {key} from dict)
+	echo d->keys()			# ['ram', 'ewe', 'baa'] (keys in dict)
+	echo d->values()		# [8, 9, 7] (values in dict)
+	echo d->items()			# [['ram', 8], ['ewe', 9], ['baa', 7]]
+					# (list of key-value pairs in dict)
+	echo d->empty()			# 0 (TRUE when the dict is empty)
+	echo d->len()			# 3 (number of items in the dict)
+	echo d->max()			# 9 (maximum value in the dict)
+	echo d->min()			# 7 (minimum value in the dict)
+	echo d->count(8)		# 1 (number of times 8 appears)
+	d->remove('baa')		# (removes entry {key} from dict)
+	echo d->string()		# {'ram': 8, 'ewe': 9}
+					# (string representation of dict)
+	d->extend({neg: -8})		# (extends dict with another dict)
+	echo d->map((_, v) => v - 1)	# {'ram': 7, 'ewe': 8, 'neg': -9}
+					# (subtracting 1 from values in dict)
+	echo d->filter((_, v) => v > 0)	# {'ram': 7, 'ewe': 8}
+					# (filtering matching values)
+	echo d->type()			# 4 (type of the dict)
+	echo d->typename()		# dict<number>
+	echo d->json_encode()		# {"ram":7,"ewe":8} (JSON string)
+	echo 'd'->islocked()		# 0 (whether the dict is locked)
+	d->foreach((k, _) => {
+	  echo k
+	  })				# ram and ewe echoed successively
+<
+	Notes: 1. |keys()|, |values()|, and |items()| return unordered lists.
+	2. Using |extend()|, |filter()|, or |map()| changes the dictionary in
+	place.  Use |extendnew()| or |mapnew()| (or chain |copy()| or
+	|deepcopy()| first) to keep the original dictionary as-is.
+
+							*E715*
+In legacy Vim script, when a dictionary is required and another type is
+provided E715 or another error may be given.  In Vim9 script, |E1206| or
+another error is given.  Examples:
+>vim
+	echo getqflist(1)
+	" E715: Dictionary required
+	" {}
+	vim9cmd echo getqflist(1)
+	" E1206: Dictionary required for argument 1
+<
 
 1.6 Blobs ~
 						*blob* *Blob* *Blobs* *E978*
@@ -1782,8 +1832,8 @@ default) {N} and {M} must be present.  In |scriptversion-2| or higher and in
 Only a decimal point is accepted, not a comma.  No matter what the current
 locale is.
 
-In |scriptversion-4| and in |Vim9| script, single quotes may appear between the
-digits in {N} to improve readability; these are ignored.
+In |scriptversion-4| and in |Vim9| script, single quotes may appear between
+the digits in {N} to improve readability; these are ignored.
 
 A leading "+" or "-" is not part of a floating point literal.  E.g., -1.0e-3
 is an expression, the unary operator |expr-unary--| applied to the float
@@ -1986,9 +2036,11 @@ nesting						*expr-nesting* *E110*
 (expr1)			nested expression
 
 If text follows the expression, E110 includes it, to show where the expression
-should end: >
+should end:
+>vim
 	echo (0!)
-<	E110: Missing ')': !) ~
+	" E110: Missing ')': !)
+<
 Vim expects the ")" where the "!" is.
 
 
@@ -2080,14 +2132,17 @@ Lambda and closure support can be checked with: >
 Examples, using legacy Vim script and Vim9 script, for using a lambda
 expression with |sort()|, |map()| and |filter()|:
 >vim
-	echo sort([3, 2, 1, 4], {a, b -> a - b})		| " [1, 2, 3, 4]
-	vim9cmd echo [3, 2, 1, 4]->sort((a, b) => a - b)	  # [1, 2, 3, 4]
+	echo sort([2, 1, 3], {a, b -> a - b})
+	vim9cmd echo [2, 1, 3]->sort((a, b) => a - b)
+	" both echo [1, 2, 3]
 
-	echo map([1, 2, 3], {idx, val -> val + 1})		| " [2, 3, 4]
-	vim9cmd echo [1, 2, 3]->map((_, val) => val + 1)	  # [2, 3, 4]
+	echo map([3, 4, 5], {idx, val -> val + 1})
+	vim9cmd echo [3, 4, 5]->map((_, val) => val + 1)
+	" both echo [4, 5, 6]
 
-	echo filter([1, 2, 3], {idx, val -> val > 1})		| " [2, 3]
-	vim9cmd echo [1, 2, 3]->filter((_, val) => val > 1)	  # [2, 3]
+	echo filter([6, 7, 8, 9], {idx, val -> val > 6})
+	vim9cmd echo [6, 7, 8, 9]->filter((_, val) => val > 6)
+	" both echo [7, 8, 9]
 
 The lambda expression is also useful for Channel, Job and timer:
 >vim
@@ -2414,9 +2469,9 @@ v:colornames	A dictionary that maps color names to hex color strings.
 			\ 'mauve': '#915f6d,
 			\ }, 'keep')
 <
-		Using |extend()| with the 'keep' option updates each color only
-		if it did not exist in |v:colornames|.  Doing so allows the
-		user to choose the precise color value for a common name
+		Using |extend()| with the 'keep' option updates each color
+		only if it did not exist in |v:colornames|.  Doing so allows
+		the user to choose the precise color value for a common name
 		by setting it in their |.vimrc|.
 
 		It is possible to remove entries from this dictionary but
@@ -2441,7 +2496,7 @@ v:completed_item
 					*v:count* *count-variable*
 v:count		The count given for the last Normal mode command.  Can be used
 		to get the count before a mapping.  Read-only.  Example: >
-	:map _x :<C-U>echo "the count is " .. v:count<CR>
+		  :map _x :<C-U>echo "the count is " .. v:count<CR>
 <		Note: The <C-U> is required to remove the line range that you
 		get when typing ':' after a count.
 		When there are two counts, as in "3d2w", they are multiplied,
@@ -2469,7 +2524,7 @@ v:dying		Normally zero.  When a deadly signal is caught it's set to
 		Can be used in an autocommand to check if Vim didn't
 		terminate normally. {only works on Unix}
 		Example: >
-	:au VimLeave * if v:dying | echo "\nAAAAaaaarrrggghhhh!!!\n" | endif
+		  :au VimLeave * if v:dying | echo "\nAAaarrgggh!!!\n" | endif
 <		Note: if another deadly signal is caught when v:dying is one,
 		VimLeave autocommands will not be executed.
 
@@ -2478,7 +2533,7 @@ v:exiting	Vim exit code.  Normally zero, non-zero when something went
 		wrong.  The value is v:null before invoking the |VimLeavePre|
 		and |VimLeave| autocmds.  See |:q|, |:x| and |:cquit|.
 		Example: >
-			:au VimLeave * echo "Exit value is " .. v:exiting
+		  :au VimLeave * echo "Exit value is " .. v:exiting
 <
 					*v:echospace* *echospace-variable*
 v:echospace	Number of screen cells that can be used for an `:echo` message
@@ -2490,10 +2545,10 @@ v:echospace	Number of screen cells that can be used for an `:echo` message
 					*v:errmsg* *errmsg-variable*
 v:errmsg	Last error message that occurred (not necessarily displayed).
 		It's allowed to set this variable.  Example: >
-	:let v:errmsg = ""
-	:silent! next
-	:if v:errmsg != ""
-	:  ... handle error
+		  :let v:errmsg = ""
+		  :silent! next
+		  :if v:errmsg != ""
+		  :  ... handle error
 <		"errmsg" also works, for backwards compatibility, unless
 		|scriptversion| is 3 or higher.
 
@@ -2504,7 +2559,7 @@ v:errors	Errors found by assert functions, such as |assert_true()|.
 		The return value indicates this: a one is returned if an item
 		was added to v:errors, otherwise zero is returned.
 		To remove old results make it empty: >
-	:let v:errors = []
+		  :let v:errors = []
 <		If v:errors is set to anything but a list it is made an empty
 		list by the assert function.
 
@@ -2516,29 +2571,47 @@ v:event		Dictionary containing information about the current
 		please refer to |dict-identity| for how to get an independent
 		copy of it.  Use |deepcopy()| if you want to keep the
 		information after the event triggers.  Example: >
-			au TextYankPost * let g:foo = deepcopy(v:event)
+		  :au TextYankPost * let g:foo = deepcopy(v:event)
 <
 					*v:exception* *exception-variable*
 v:exception	The value of the exception most recently caught and not
 		finished.  See also |v:stacktrace|, |v:throwpoint|, and
 		|throw-variables|.
-		Example: >
-	:try
-	:  throw "oops"
-	:catch /.*/
-	:  echo "caught " .. v:exception
-	:endtry
-<		Output: "caught oops".
-
+		Example:
+>vim9
+		  vim9script
+		  try
+		    throw "oops"
+		  catch /.*/
+		    echo $'"caught {v:exception}!"'
+		  endtry
+		  # echoes "caught oops!"
+<
 					*v:false* *false-variable*
-v:false		A Number with value zero.  Used to put "false" in JSON.  See
-		|json_encode()|.
-		When used as a string this evaluates to "v:false". >
-			echo v:false
-<			v:false ~
-		That is so that eval() can parse the string back to the same
-		value.  Read-only.
-		In |Vim9| script "false" can be used which has a boolean type.
+v:false		The |Boolean| false value (see |v:t_bool|).  Read-only.
+		When used as a Number it has the value 0 in legacy Vim script.
+		In Vim9 script trying to use it as a Number gives an error,
+		which depends on the context (see |E1012|, |E1072|, and
+		|E1138|).
+		Used to put "false" in JSON.  See |json_encode()|.
+		When used as a string it evaluates to "v:false" in legacy Vim
+		script and "false" in Vim9 script.  That is so that |eval()|
+		can parse the string back to the same value.
+		Examples:
+>vim
+		  echo v:false->typename()
+		  " bool
+		  echo [v:false, eval('v:false')]
+		  " [v:false, v:false]
+		  echo v:false + 0
+		  " 0
+		  vim9cmd echo [v:false, eval('false')]
+		  " [false, false]
+		  vim9cmd echo v:false + 0
+		  " E1138: Using a Bool as a Number
+<
+		As shown above, in |Vim9| script either "v:false" or "false"
+		can be used.
 
 					*v:fcs_reason* *fcs_reason-variable*
 v:fcs_reason	The reason why the |FileChangedShell| event was triggered.
@@ -2704,25 +2777,49 @@ v:none		An empty String.  Used to put an empty item in JSON.  See
 		|json_encode()|.
 		This can also be used as a function argument to use the
 		default value, see |none-function_argument|.
-		When used as a number this evaluates to zero.
-		When used as a string this evaluates to "v:none". >
-			echo v:none
-<			v:none ~
+		When used as a number this evaluates to zero in legacy Vim
+		script and gives |E611| in Vim9 script:
+>vim
+		  echo 1 + v:none + 8
+		  " 9
+		  vim9cmd echo 1 + v:none + 8
+		  " E611: Using a Special as a Number
+<
+		When used as a string this evaluates to "v:none":
+>vim
+		  echo v:none
+		  " v:none
+		  vim9cmd echo v:none
+		  " v:none
+<
 		That is so that eval() can parse the string back to the same
 		value.  Read-only.
 		Note that using `== v:none` and `!= v:none`  will often give
-		an error.  Instead, use `is v:none` and `isnot v:none` .
+		an error.  Instead, use `is v:none` and `isnot v:none`.
 
 					*v:null* *null-variable*
 v:null		An empty String.  Used to put "null" in JSON.  See
 		|json_encode()|.
-		When used as a number this evaluates to zero.
-		When used as a string this evaluates to "v:null". >
-			echo v:null
-<			v:null ~
+		When used as a number this evaluates to zero in legacy Vim
+		script and gives |E611| in Vim9 script:
+>vim
+		  echo 1 + v:null + 8
+		  " 9
+		  vim9cmd echo 1 + v:null + 8
+		  " E611: Using a Special as a Number
+<
+		When used as a string this evaluates to "v:null" in legacy Vim
+		script and "null" in Vim9 script:
+>vim
+		  echo v:null
+		  " v:null
+		  vim9cmd echo [v:null, null]
+		  " [null, null]
+<
 		That is so that eval() can parse the string back to the same
 		value.  Read-only.
-		In |Vim9| script `null` can be used without "v:".
+		As the example above shows, in |Vim9| script `null` can be
+		used with or without the "v:".
 		In some places `v:null` and `null` can be used for a List,
 		Dict, Job, etc. that is not set.  That is slightly different
 		than an empty List, Dict, etc.
@@ -2884,10 +2981,10 @@ v:shell_error	Result of the last shell command.  When non-zero, the last
 		The value -1 is often used when the command could not be
 		executed.  Read-only.
 		Example: >
-	:!mv foo bar
-	:if v:shell_error
-	:  echo 'could not rename "foo" to "bar"!'
-	:endif
+		  :!mv foo bar
+		  :if v:shell_error
+		  :  echo 'could not rename "foo" to "bar"!'
+		  :endif
 <		"shell_error" also works, for backwards compatibility, unless
 		|scriptversion| is 3 or higher.
 
@@ -2939,40 +3036,40 @@ v:swapcommand	Normal mode command to be executed after a file has been
 		example, when jumping to a tag the value is ":tag tagname\r".
 		For ":edit +cmd file" the value is ":cmd\r".
 
-				*v:t_TYPE* *v:t_bool* *t_bool-variable*
-v:t_bool	Value of |Boolean| type.  Read-only.  See: |type()|
+				*v:t_TYPE* *v:t_blob* *t_blob-variable*
+v:t_blob	Value of |Blob| type (10).  Read-only.  See: |type()|
+					*v:t_bool* *t_bool-variable*
+v:t_bool	Value of |Boolean| type (6).  Read-only.  See: |type()|
 					*v:t_channel* *t_channel-variable*
-v:t_channel	Value of |Channel| type.  Read-only.  See: |type()|
-					*v:t_dict* *t_dict-variable*
-v:t_dict	Value of |Dictionary| type.  Read-only.  See: |type()|
-					*v:t_float* *t_float-variable*
-v:t_float	Value of |Float| type.  Read-only.  See: |type()|
-					*v:t_func* *t_func-variable*
-v:t_func	Value of |Funcref| type.  Read-only.  See: |type()|
-					*v:t_job* *t_job-variable*
-v:t_job		Value of |Job| type.  Read-only.  See: |type()|
-					*v:t_list* *t_list-variable*
-v:t_list	Value of |List| type.  Read-only.  See: |type()|
-					*v:t_none* *t_none-variable*
-v:t_none	Value of |None| type.  Read-only.  See: |type()|
-					*v:t_number* *t_number-variable*
-v:t_number	Value of |Number| type.  Read-only.  See: |type()|
-					*v:t_string* *t_string-variable*
-v:t_string	Value of |String| type.  Read-only.  See: |type()|
-					*v:t_blob* *t_blob-variable*
-v:t_blob	Value of |Blob| type.  Read-only.  See: |type()|
+v:t_channel	Value of |Channel| type (9).  Read-only.  See: |type()|
 					*v:t_class* *t_class-variable*
-v:t_class	Value of |class| type.  Read-only.  See: |type()|
-					*v:t_object* *t_object-variable*
-v:t_object	Value of |object| type.  Read-only.  See: |type()|
-					*v:t_typealias* *t_typealias-variable*
-v:t_typealias	Value of |typealias| type.  Read-only.  See: |type()|
+v:t_class	Value of |class| type (12).  Read-only.  See: |type()|
+					*v:t_dict* *t_dict-variable*
+v:t_dict	Value of |Dictionary| type (4).  Read-only.  See: |type()|
 					*v:t_enum* *t_enum-variable*
-v:t_enum	Value of |enum| type.  Read-only.  See: |type()|
+v:t_enum	Value of |enum| type (15).  Read-only.  See: |type()|
 					*v:t_enumvalue* *t_enumvalue-variable*
-v:t_enumvalue	Value of |enumvalue| type.  Read-only.  See: |type()|
+v:t_enumvalue	Value of |enumvalue| type (16).  Read-only.  See: |type()|
+					*v:t_float* *t_float-variable*
+v:t_float	Value of |Float| type (5).  Read-only.  See: |type()|
+					*v:t_func* *t_func-variable*
+v:t_func	Value of |Funcref| type (2).  Read-only.  See: |type()|
+					*v:t_job* *t_job-variable*
+v:t_job		Value of |Job| type (8).  Read-only.  See: |type()|
+					*v:t_list* *t_list-variable*
+v:t_list	Value of |List| type (3).  Read-only.  See: |type()|
+					*v:t_none* *t_none-variable*
+v:t_none	Value of |None| type (7).  Read-only.  See: |type()|
+					*v:t_number* *t_number-variable*
+v:t_number	Value of |Number| type (0).  Read-only.  See: |type()|
+					*v:t_object* *t_object-variable*
+v:t_object	Value of |object| type (13).  Read-only.  See: |type()|
+					*v:t_string* *t_string-variable*
+v:t_string	Value of |String| type (1).  Read-only.  See: |type()|
 					*v:t_tuple* *t_tuple-variable*
-v:t_tuple	Value of |Tuple| type.  Read-only.  See: |type()|
+v:t_tuple	Value of |Tuple| type (17).  Read-only.  See: |type()|
+					*v:t_typealias* *t_typealias-variable*
+v:t_typealias	Value of |typealias| type (14).  Read-only.  See: |type()|
 
 				    *v:termresponse* *termresponse-variable*
 v:termresponse	The escape sequence returned by the terminal for the |t_RV|
@@ -3055,23 +3152,42 @@ v:this_session	Full filename of the last loaded or saved session file.  See
 v:throwpoint	The point where the exception most recently caught and not
 		finished was thrown.  Not set when commands are typed.  See
 		also |v:exception|, |v:stacktrace|, and |throw-variables|.
-		Example: >
-	:try
-	:  throw "oops"
-	:catch /.*/
-	:  echo "Exception from" v:throwpoint
-	:endtry
-<		Output: "Exception from test.vim, line 2"
-
+		Example:
+>vim9
+		  vim9script
+		  try
+		    throw "oops"
+		  catch /.*/
+		    echo $'"exception from {v:throwpoint}"'
+		  endtry
+		  # echoes "exception from" followed by the filepath of this
+		  # help file and line number containing "throw"
+<
 						*v:true* *true-variable*
-v:true		A Number with value one.  Used to put "true" in JSON.  See
-		|json_encode()|.
-		When used as a string this evaluates to "v:true". >
-			echo v:true
-<			v:true ~
-		That is so that eval() can parse the string back to the same
-		value.  Read-only.
-		In |Vim9| script "true" can be used which has a boolean type.
+v:true		The |Boolean| true value (see |v:t_bool|).  Read-only.
+		When used as a Number it has the value 1 in legacy Vim script.
+		In Vim9 script trying to use it as a Number gives an error,
+		which depends on the context (see |E1012|, |E1072|, and
+		|E1138|).
+		Used to put "true" in JSON.  See |json_encode()|.
+		When used as a string it evaluates to "v:true" in legacy Vim
+		script and "true" in Vim9 script.  That is so that |eval()|
+		can parse the string back to the same value.
+>vim
+		  echo v:true->typename()
+		  " bool
+		  echo [v:true, eval('v:true')]
+		  " [v:true, v:true]
+		  echo v:true + 1
+		  " 2
+		  vim9cmd echo [v:true, eval('true')]
+		  " [true, true]
+		  vim9cmd echo v:true + 1
+		  " E1138: Using a Bool as a Number
+<
+		As shown above, in |Vim9| script either "v:true" or "true" can
+		be used.
+
 						*v:val* *val-variable*
 v:val		Value of the current item of a |List| or |Dictionary|.  Only
 		valid while evaluating the expression used with |map()| and
@@ -3079,20 +3195,20 @@ v:val		Value of the current item of a |List| or |Dictionary|.  Only
 
 					*v:version* *version-variable*
 v:version	Version number of Vim: Major version number times 100 plus
-		minor version number.  Version 5.0 is 500.  Version 5.1
-		is 501.  Read-only.  "version" also works, for backwards
+		minor version number.  Version 9.0 is 900.  Version 9.2
+		is 902.  Read-only.  "version" also works, for backwards
 		compatibility, unless |scriptversion| is 3 or higher.
 		Use |has()| to check if a certain patch was included, e.g.: >
-			if has("patch-7.4.123")
+			if has("patch-9.1.123")
 <		Note that patch numbers are specific to the version, thus both
-		version 5.0 and 5.1 may have a patch 123, but these are
+		version 9.0 and 9.1 may have a patch 123, but these are
 		completely different.
 
 					*v:versionlong* *versionlong-variable*
 v:versionlong	Like v:version, but also including the patchlevel in the last
-		four digits.  Version 8.1 with patch 123 has value 8010123.
+		four digits.  Version 9.1 with patch 123 has value 9010123.
 		This can be used like this: >
-			if v:versionlong >= 8010123
+			if v:versionlong >= 9010123
 <		However, if there are gaps in the list of patches included
 		this will not work well.  This can happen if a recent patch
 		was included into an older version, e.g. for a security fix.
@@ -3130,7 +3246,8 @@ v:windowid	When any X11 based GUI is running or when running in a
 ==============================================================================
 4. Builtin Functions					*functions*
 
-See |function-list| for a list grouped by what the function is used for.
+See |functions-lists| for lists grouped by what particular functions can be
+used for, such as Folding, History, and List manipulation.
 
 The alphabetic list of all builtin functions and details are in a separate
 help file: |builtin-functions|.
@@ -4254,83 +4371,79 @@ Exceptions can be caught by a try conditional with one or more |:catch|
 commands, see |try-conditionals|.   The values to be caught by each ":catch"
 command can be specified as a pattern argument.  The subsequent catch clause
 gets executed when a matching exception is caught.
-   Example: >
-
-	:function! Foo(value)
-	:  try
-	:    throw a:value
-	:  catch /^\d\+$/
-	:    echo "Number thrown"
-	:  catch /.*/
-	:    echo "String thrown"
-	:  endtry
-	:endfunction
-	:
-	:call Foo(0x1267)
-	:call Foo('string')
-
-The first call to Foo() displays "Number thrown", the second "String thrown".
+Example:
+>vim
+	function! CatchExample(value)
+	  try
+	    throw a:value
+	  catch /^\d\+$/
+	    echo "Number thrown"
+	  catch /.*/
+	    echo "String thrown"
+	  endtry
+	endfunction
+	call CatchExample(0x1267)	" Number thrown
+	call CatchExample('string')	" String thrown
+<
 An exception is matched against the ":catch" commands in the order they are
 specified.  Only the first match counts.  So you should place the more
-specific ":catch" first.  The following order does not make sense: >
-
-	:  catch /.*/
-	:    echo "String thrown"
-	:  catch /^\d\+$/
-	:    echo "Number thrown"
-
-The first ":catch" here matches always, so that the second catch clause is
-never taken.
+specific ":catch" first.  For example, the following order does not make
+sense:
+>
+	catch /.*/
+	  echo "String thrown"
+	catch /^\d\+$/
+	  echo "Number thrown"
+<
+The first ":catch" here always matches, so the second ":catch" is never
+reached.
 
 							*throw-variables*
 If you catch an exception by a general pattern, you may access the exact value
-in the variable |v:exception|: >
-
-	:  catch /^\d\+$/
-	:    echo "Number thrown.  Value is" v:exception
-
-You may also be interested where an exception was thrown.  This is stored in
-|v:throwpoint|.  And you can obtain the stack trace from |v:stacktrace|.
+in the variable |v:exception|:
+>
+	catch /^\d\+$/
+	  echo "Number thrown.  Value is " .. v:exception
+<
+You may also be interested in where an exception was thrown.  This is stored
+in |v:throwpoint|.  And you can obtain the stack trace from |v:stacktrace|.
 Note that "v:exception", "v:stacktrace" and "v:throwpoint" are valid for the
-exception most recently caught as long it is not finished.
-   Example: >
+exception most recently caught as long as it is not finished.
+   Example:
+>vim
+	function! Caught()
+	  if v:exception != ""
+	    echo 'Caught "' .. v:exception .. '" in ' .. v:throwpoint
+	  else
+	    echo 'Nothing caught'
+	  endif
+	endfunction
 
-	:function! Caught()
-	:  if v:exception != ""
-	:    echo 'Caught "' .. v:exception .. '" in ' .. v:throwpoint
-	:  else
-	:    echo 'Nothing caught'
-	:  endif
-	:endfunction
-	:
-	:function! Foo()
-	:  try
-	:    try
-	:      try
-	:	 throw 4711
-	:      finally
-	:	 call Caught()
-	:      endtry
-	:    catch /.*/
-	:      call Caught()
-	:      throw "oops"
-	:    endtry
-	:  catch /.*/
-	:    call Caught()
-	:  finally
-	:    call Caught()
-	:  endtry
-	:endfunction
-	:
-	:call Foo()
+	function! ThrowExample()
+	  try
+	    try
+	      try
+	        throw 4711
+	      finally
+	        call Caught()
+	      endtry
+	    catch /.*/
+	      call Caught()
+	      throw "oops"
+	    endtry
+	  catch /.*/
+	    call Caught()
+	  finally
+	    call Caught()
+	  endtry
+	endfunction
 
-This displays >
-
-	Nothing caught
-	Caught "4711" in function Foo, line 4
-	Caught "oops" in function Foo, line 10
-	Nothing caught
-
+	call ThrowExample()
+	" Nothing caught
+	" Caught "4711" in :source buffer=...function ThrowExample, line 4
+	" Caught "oops" in :source buffer=...function ThrowExample, line 10
+	" Nothing caught
+<
 A practical Vim9 script example:  The following command, "LineNumber",
 displays the line number in the script or function where it has been used:
 >vim9
@@ -4352,82 +4465,98 @@ displays the line number in the script or function where it has been used:
 	LineNumber
 <							*try-nested*
 An exception that is not caught by a try conditional can be caught by
-a surrounding try conditional: >
-
-	:try
-	:  try
-	:    throw "foo"
-	:  catch /foobar/
-	:    echo "foobar"
-	:  finally
-	:    echo "inner finally"
-	:  endtry
-	:catch /foo/
-	:  echo "foo"
-	:endtry
-
-The inner try conditional does not catch the exception, just its finally
+a surrounding try conditional:
+>vim
+	try
+	  try
+	    throw 'foo'
+	  catch /foobar/
+	    echo 'foobar'
+	  finally
+	    echo 'inner finally'
+	  endtry
+	catch /foo/
+	  echo 'foo'
+	endtry
+	" inner finally
+	" foo
+<
+The inner try conditional does not catch the exception, only its finally
 clause is executed.  The exception is then caught by the outer try
-conditional.  The example displays "inner finally" and then "foo".
+conditional.
 
 							*throw-from-catch*
 You can catch an exception and throw a new one to be caught elsewhere from the
-catch clause: >
+catch clause:
+>vim9
+	vim9script
 
-	:function! Foo()
-	:  throw "foo"
-	:endfunction
-	:
-	:function! Bar()
-	:  try
-	:    call Foo()
-	:  catch /foo/
-	:    echo "Caught foo, throw bar"
-	:    throw "bar"
-	:  endtry
-	:endfunction
-	:
-	:try
-	:  call Bar()
-	:catch /.*/
-	:  echo "Caught" v:exception
-	:endtry
+	def Foo(): void
+	  throw 'foo'
+	enddef
 
-This displays "Caught foo, throw bar" and then "Caught bar".
+	def Bar(): void
+	  try
+	    Foo()
+	  catch /foo/
+	    echo 'Caught foo, throw bar'
+	    throw 'bar'
+	  endtry
+	enddef
 
+	try
+	  Bar()
+	catch /.*/
+	  echo $'Caught {v:exception}'
+	endtry
+	# Caught foo, throw bar
+	# Caught bar
+<
 							*rethrow*
 There is no real rethrow in the Vim script language, but you may throw
-"v:exception" instead: >
+"v:exception" instead:
+>vim
+	function! RethrowInner()
+	  throw "oops"
+	endfunction
 
-	:function! Bar()
-	:  try
-	:    call Foo()
-	:  catch /.*/
-	:    echo "Rethrow" v:exception
-	:    throw v:exception
-	:  endtry
-	:endfunction
-<							*try-echoerr*
+	function! RethrowExample()
+	  try
+	    call RethrowInner()
+	  catch /.*/
+	    echo "Rethrow" v:exception
+	    throw v:exception
+	  endtry
+	endfunction
+
+	try
+	  call RethrowExample()
+	catch /^oops$/
+	  echo "Caught" v:exception
+	endtry
+	" Rethrow oops
+	" Caught oops
+<
+							*try-echoerr*
 Note that this method cannot be used to "rethrow" Vim error or interrupt
 exceptions, because it is not possible to fake Vim internal exceptions.
-Trying so causes an error exception.  You should throw your own exception
-denoting the situation.  If you want to cause a Vim error exception containing
-the original error exception value, you can use the |:echoerr| command: >
-
-	:try
-	:  try
-	:    asdf
-	:  catch /.*/
-	:    echoerr v:exception
-	:  endtry
-	:catch /.*/
-	:  echo v:exception
-	:endtry
-
-This code displays
-
-	Vim(echoerr):Vim:E492: Not an editor command:	asdf ~
-
+Trying to do so causes an error exception.  You should throw your own
+exception denoting the situation.  If you want to cause a Vim error exception
+containing the original error exception value, you can use the |:echoerr|
+command:
+>vim9
+	vim9script
+	try
+	  try
+	    execute 'asdf'
+	  catch /.*/
+	    echoerr v:exception
+	  endtry
+	catch /.*/
+	  echo v:exception
+	endtry
+	# Vim(echoerr):Vim:E492: Not an editor command: asdf
+<
 
 CLEANUP CODE						*try-finally*
 
@@ -4952,11 +5081,11 @@ parentheses can be cut out from |v:exception| with the ":substitute" command.
 	:
 	:catch /^EXCEPT:IO/
 	:  let dir = substitute(v:exception, '.*(\(.\+\),\s*.\+).*', '\1', "")
-	:  let file = substitute(v:exception, '.*(.\+,\s*\(.\+\)).*', '\1', "")
-	:  if file !~ '^/'
-	:    let file = dir .. "/" .. file
+	:  let fil = substitute(v:exception, '.*(.\+,\s*\(.\+\)).*', '\1', "")
+	:  if fil !~ '^/'
+	:    let fil = dir .. "/" .. fil
 	:  endif
-	:  echo 'I/O error for "' .. file .. '"'
+	:  echo 'I/O error for "' .. fil .. '"'
 	:
 	:catch /^EXCEPT/
 	:  echo "Unspecified error"
@@ -5080,34 +5209,41 @@ a "E600: Missing :endtry" error message is given, see |except-single-line|.
 9. Examples						*eval-examples*
 
 Printing in Binary ~
->
-  :" The function Nr2Bin() returns the binary string representation of a number.
-  :func Nr2Bin(nr)
-  :  let n = a:nr
-  :  let r = ""
-  :  while n
-  :    let r = '01'[n % 2] .. r
-  :    let n = n / 2
-  :  endwhile
-  :  return r
-  :endfunc
 
-  :" The function String2Bin() converts each character in a string to a
-  :" binary string, separated with dashes.
-  :func String2Bin(str)
-  :  let out = ''
-  :  for ix in range(strlen(a:str))
-  :    let out = out .. '-' .. Nr2Bin(char2nr(a:str[ix]))
-  :  endfor
-  :  return out[1:]
-  :endfunc
+Two Vim9 script functions: first, Nr2Bin(), which returns the binary
+representation of a number and, second, String2Bin(), which converts each
+character in a string to a binary string, separated by dashes:
+>vim9
+	vim9script
 
-Example of its use: >
-  :echo Nr2Bin(32)
-result: "100000" >
-  :echo String2Bin("32")
-result: "110011-110010"
+	def Nr2Bin(nr: number): number
+	  var n: number = nr
+	  var r: string
+	  while n > 0
+	    r = '01'[n % 2] .. r
+	    n = n / 2
+	  endwhile
+	  return r->str2nr()
+	enddef
 
+	def String2Bin(str: string): string
+	  var out: list<number>
+	  for nr in str->str2list()
+	    out->add(Nr2Bin(nr))
+	  endfor
+	  return out->join('-')
+	enddef
+
+	# Usage examples
+	echo Nr2Bin(32)			# 100000
+	echo Nr2Bin(127)		# 1111111
+	echo String2Bin("32")		# 110011-110010
+	echo String2Bin("127")		# 110001-110010-110111
+	# with composed é (U+00E9)
+	echo String2Bin("\u00E9")	# 11101001
+	# with decomposed é, i.e., "e" + combining acute (U+0301)
+	echo String2Bin("e\u0301")	# 1100101-1100000001
+<
 
 Sorting lines ~
 
@@ -5434,7 +5570,7 @@ only be available when |v:clipmethod| is set to a provider.  If you want to
 check if the "+" is available for use, it can be checked with: >
 	if has('unnamedplus')
 <
-						*clipboard-providers-clipmethod*
+					*clipboard-providers-clipmethod*
 To integrate the providers with Vim's clipboard functionality, the
 'clipmethod' option is used on all platforms.  The names of clipboard
 providers should be put inside the option, and if Vim chooses it, then it
@@ -5502,7 +5638,8 @@ A callback that uses |system()| or |systemlist()| should prepend |:silent|.
 Otherwise terminal output such as focus events appears on the screen while
 the command runs.
 
-Below is a sample script that makes use of the clipboard provider feature: >vim
+Below is a sample script that makes use of the clipboard provider feature:
+>vim
 	func Available()
 	    return v:true
 	endfunc
