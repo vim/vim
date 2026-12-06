@@ -8,7 +8,7 @@
 " Contributor:  Karsten Hopp <karsten@redhat.com>
 " Contributor:  Fionn Fitzmaurice (github.com/fionn)
 " Originally:	2009-07-09
-" Last Change:	2026 Dec 5
+" Last Change:	2026 Dec 6
 " 2026 Sep 27 by Vim project: update secure keywords #21376
 " 2026 Sep 27 by Vim project: fix typo #21390
 " 2026 Sep 28 by Vim project: update syntax file #21387
@@ -53,19 +53,23 @@ syn match   sshdconfigCiphers "\<\%(aes128-gcm\|aes256-gcm\|chacha20-poly1305\)@
 syn keyword sshdconfigCiphersDeprecated blowfish-cbc cast128-cbc arcfour arcfour128 arcfour256
 syn match   sshdconfigCiphersDeprecated "\<rijndael-cbc@lysator\.liu\.se\>"
 
-syn match   sshdconfigMAC "\<hmac-sha1\%(-96\)\?\%(-etm@openssh\.com\)\?\>"
-syn match   sshdconfigMAC "\<hmac-sha2-\%(256\|512\)\%(-etm@openssh\.com\)\?\>"
-syn match   sshdconfigMAC "\<hmac-md5\%(-96\)\?\%(-etm@openssh\.com\)\?\>"
+syn keyword sshdconfigMAC hmac-sha1 hmac-sha1-96 hmac-sha2-256 hmac-sha2-512
+syn match   sshdconfigMAC "\<hmac-sha1\%(-96\)\?-etm@openssh\.com\>"
+syn match   sshdconfigMAC "\<hmac-sha2-\%(256\|512\)-etm@openssh\.com\>"
+syn keyword sshdconfigMAC hmac-md5 hmac-md5-96
+syn match   sshdconfigMAC "\<hmac-md5\%(-96\)\?-etm@openssh\.com\>"
 syn match   sshdconfigMAC "\<umac-\%(64\|128\)\%(-etm\)\?@openssh\.com\>"
 syn match   sshdconfigMACDeprecated "\<hmac-ripemd160\%(-etm\)\?@openssh\.com\>"
 
 syn keyword sshdconfigHostKeyAlgo ssh-mldsa44-ed25519 ssh-mldsa44-ed25519-cert
-syn keyword sshdconfigHostKeyAlgo ssh-ed25519 ssh-ed25519-cert-v01@openssh.com
-syn keyword sshdconfigHostKeyAlgo ssh-rsa ssh-rsa-cert-v01@openssh.com
+syn keyword sshdconfigHostKeyAlgo ssh-ed25519 ssh-rsa
+syn match   sshdconfigHostKeyAlgo "\<ssh-\%(ed25519\|rsa\)-cert-v01@openssh\.com\>"
 syn match   sshdconfigHostKeyAlgo "\<sk-ssh-ed25519\%(-cert-v01\)\?@openssh\.com\>"
-syn match   sshdconfigHostKeyAlgo "\<ecdsa-sha2-nistp\%(256\|384\|521\)\%(-cert-v01@openssh\.com\)\?\>"
+syn keyword sshdconfigHostKeyAlgo ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521
+syn match   sshdconfigHostKeyAlgo "\<ecdsa-sha2-nistp\%(256\|384\|521\)-cert-v01@openssh\.com\>"
 syn match   sshdconfigHostKeyAlgo "\<\%(webauthn-\)\?sk-ecdsa-sha2-nistp256\%(-cert-v01\)\?@openssh\.com\>"
-syn match   sshdconfigHostKeyAlgo "\<rsa-sha2-\%(256\|512\)\%(-cert-v01@openssh\.com\)\?\>"
+syn keyword sshdconfigHostKeyAlgo rsa-sha2-256 rsa-sha2-512
+syn match   sshdconfigHostKeyAlgo "\<rsa-sha2-\%(256\|512\)-cert-v01@openssh\.com\>"
 syn match   sshdconfigHostKeyAlgoDeprecated "\<ssh-dss\%(-cert-v01@openssh\.com\)\?\>"
 
 syn keyword sshdconfigLogLevel QUIET FATAL ERROR INFO VERBOSE
@@ -87,8 +91,9 @@ syn keyword sshdconfigKexAlgo diffie-hellman-group18-sha512
 syn keyword sshdconfigKexAlgo diffie-hellman-group-exchange-sha1 diffie-hellman-group-exchange-sha256
 syn keyword sshdconfigKexAlgo ecdh-sha2-nistp256 ecdh-sha2-nistp384 ecdh-sha2-nistp521
 syn keyword sshdconfigKexAlgo mlkem768x25519-sha256 mlkem768nistp256-sha256 mlkem1024nistp384-sha384
-syn match   sshdconfigKexAlgo "\<curve25519-sha256\%(@libssh\.org\)\?\>"
-syn match   sshdconfigKexAlgo "\<sntrup761x25519-sha512\%(@openssh\.com\)\?\>"
+syn keyword sshdconfigKexAlgo curve25519-sha256 sntrup761x25519-sha512
+syn match   sshdconfigKexAlgo "\<curve25519-sha256@libssh\.org\>"
+syn match   sshdconfigKexAlgo "\<sntrup761x25519-sha512@openssh\.com\>"
 syn match   sshdconfigKexAlgoDeprecated "\<sntrup4591761x25519-sha512@tinyssh\.org\>"
 
 syn keyword sshdconfigTunnel	point-to-point ethernet
