@@ -2326,4 +2326,45 @@ func Test_botline_cache_invalidated_on_option_change()
   let &cmdheight = save_cmdheight
 endfunc
 
+func Test_scrolloffpad_small_scrolloff()
+  new
+  resize 20
+  call setline(1, range(1, 40)->map({_, v -> 'line ' .. v}))
+  setlocal scrolloff=5 scrolloffpad=1
+
+  normal! 35G
+  call assert_equal(21, winsaveview().topline)
+  call assert_equal(15, winline())
+
+  normal! j
+  call assert_equal(22, winsaveview().topline)
+  call assert_equal(15, winline())
+
+  normal! j
+  call assert_equal(23, winsaveview().topline)
+  call assert_equal(15, winline())
+
+  normal! G
+  call assert_equal(26, winsaveview().topline)
+  call assert_equal(15, winline())
+
+  normal! 4k
+  call assert_equal(26, winsaveview().topline)
+  call assert_equal(11, winline())
+
+  normal! 36Gztj
+  call assert_equal(31, winsaveview().topline)
+  call assert_equal(7, winline())
+  normal! 39Gztk
+  call assert_equal(33, winsaveview().topline)
+  call assert_equal(6, winline())
+
+  setlocal wrap smoothscroll
+  normal! gg35Gj
+  call assert_equal(22, winsaveview().topline)
+  call assert_equal(15, winline())
+
+  bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
