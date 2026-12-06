@@ -499,7 +499,8 @@ plines_win_col(win_T *wp, linenr_T lnum, long column)
 	return 9999;
 
     lines += 1;
-    if (col > width)
+    // The byte at screen column "width" starts the next row.
+    if (col >= width)
 	lines += (col - width) / (width + win_col_off2(wp)) + 1;
     return lines;
 }
