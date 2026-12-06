@@ -1,4 +1,4 @@
-*vim9.txt*	For Vim version 9.2.  Last change: 2026 Nov 22
+*vim9.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -28,7 +28,7 @@ https://learnxinyminutes.com/vim9script/.
 NOTE: In this vim9.txt help file, the Vim9 script code blocks beginning with
 `vim9script` (and individual lines starting with `vim9cmd`) are Vim9 script
 syntax highlighted.  Also, they are sourceable, meaning you can run them to
-see what they output.  To source them, use `:'<,'>source` (see |:source-range|),
+see what they output.  To source them, use `:'<,'>source` (|:source-range|),
 which is done by visually selecting the line(s) with |V| and typing `:so`.
 For example, try it on the following Vim9 script:
 >vim9
@@ -106,7 +106,8 @@ rewrite old scripts, they keep working as before.  You may want to use a few
 		  neither required nor allowed - see |#{}|.
 
 							*E1164*
-		`:vim9cmd` cannot stand alone; it must be followed by a command.
+		`:vim9cmd` cannot stand alone; it must be followed by a
+		command.
 
 :leg[acy] {cmd}						*:leg* *:legacy*
 		Evaluate and execute {cmd} using legacy Vim script syntax,
@@ -144,7 +145,8 @@ rewrite old scripts, they keep working as before.  You may want to use a few
 			enddef
 			F_1189()
 <							*E1234*
-		`:legacy` cannot stand alone; it must be followed by a command.
+		`:legacy` cannot stand alone; it must be followed by a
+		command.
 
 
 ==============================================================================
@@ -198,8 +200,8 @@ Vim script and Vim9 script, including `:def` functions:
 	enddef
 	echo Cubed(input("Enter a float to cube: ")->str2float())
 <
-- Calling functions does not require `:call`.  Although it is deprecated, using
-  it does not give an error:
+- Calling functions does not require `:call`.  Although it is deprecated,
+  using it does not give an error:
 >vim9
 	vim9script
 	popup_notification("Builtin function called WITHOUT :call", {})
@@ -227,10 +229,10 @@ Vim script and Vim9 script, including `:def` functions:
 	Note: There are some commands that do not give errors but behave
 	differently in Vim9 script.  One is `:dl`, which is an abbreviation of
 	`:dlist` (whereas it is `:delete` in legacy Vim script).  Others are
-	`:sc`, `:si`, and `:sr`, which in legacy Vim script are short substitute
-	commands (like the 38 others listed above).  However, in Vim9 script
-	they are shortened forms of `:scriptnames`, `:simalt`, and `:srewind`
-	respectively.
+	`:sc`, `:si`, and `:sr`, which in legacy Vim script are short
+	substitute commands (like the 38 others listed above).  However, in
+	Vim9 script they are shortened forms of `:scriptnames`, `:simalt`, and
+	`:srewind` respectively.
 						*vim9-no-shorten* *E1065*
 - Many commands cannot be shortened.  Trying to use a shortened command will
   give E1065.  Specifically, these commands' full names must be used:
@@ -327,14 +329,14 @@ syntax, so a quotation mark:
 	vim9script
 	# Vim9 script comment
 <
-You may think that looks peculiar.  Placing all comments after the `vim9script`
+You may think that looks strange.  Placing all comments after the `vim9script`
 is tidier.
 >vim9
 	vim9script
 	# All comments here
 <
-	Note that in the |vim9-mix| scenario, legacy Vim script comments cannot
-	be avoided.
+	Note that in the |vim9-mix| scenario, legacy Vim script comments
+	cannot be avoided.
 
 In legacy Vim script, # is also used for the alternate file name.  In Vim9
 script you must use %% instead.  Instead of ##, use %%%, which stands for
@@ -439,7 +441,7 @@ A `:def` function has no options like `:function` (i.e., "abort", "range",
 - automatically supports closures (for an example, see |vim9-closure|), and
 - cannot be a "dict" function (see |vim9-no-dict-function|, which follows).
 
-							*vim9-no-dict-function*
+						*vim9-no-dict-function*
 Neither the "dict" option nor "dict" functions are supported in a `:def`
 function.  To illustrate, first consider this working legacy Vim script:
 >vim
@@ -617,7 +619,7 @@ An E1106 example:
 	(technically, "matching arity"), even when only one appears to be
 	required.  So, "(val)" should be "(_, val)", explained below.
 
-							*vim9-ignored-argument*
+						*vim9-ignored-argument*
 The argument "_" (an underscore) can be used to ignore the argument.  This is
 most useful in callbacks where you don't need it, but do need to give an
 argument to match the call.  For example, when using |map()| with a list, two
@@ -941,8 +943,8 @@ it gives an E1149 error:
 	remove the global variable.
 
 							*E1150*
-Variables' types are not cleared when using `noclear` (|vim9-noclear|).  If you
-try to change a variable's type, E1150 may be given.  For example, if you
+Variables' types are not cleared when using `noclear` (|vim9-noclear|).  If
+you try to change a variable's type, E1150 may be given.  For example, if you
 source the following script it echoes "string".  If you then source the second
 script it gives E1150:
 >vim9
@@ -988,8 +990,8 @@ Variable declarations with :var, :final, and :const ~
 						*vim9-declaration* *:var*
 Local variables need to be declared with `:var`.  Local constants need to be
 declared with either `:final` or `:const`.  Collectively they are referred to
-as "variables" in this section.  Shortening `:var`, `:final`, or `:const` is not
-allowed - see |vim9-no-shorten|.
+as "variables" in this section.  Shortening `:var`, `:final`, or `:const` is
+not allowed - see |vim9-no-shorten|.
 
 Variables can be local to a script, function, or code block.  The following
 example demonstrates all three:
@@ -1799,7 +1801,7 @@ Default values are not allowed in a lambda:
 	vim9script
 	var F_1172 = (n = 1) => n + 1	# E1172: Cannot use default values in…
 <
-							*vim9-lambda-arguments*
+						*vim9-lambda-arguments*
 In legacy Vim script, a lambda could be called with any number of extra
 arguments and there was no way to warn for not using them.  In Vim9 script the
 number of arguments must match.  If you want to accept either any arguments or
@@ -1953,7 +1955,7 @@ interpreted as a command block:
 
 
 Automatic line continuation ~
-							*vim9-line-continuation*
+						*vim9-line-continuation*
 In many cases it is obvious that an expression continues on the next line.
 In such cases, there is no need in Vim9 script to prefix the line with a
 backslash, which is required in legacy Vim script (see |line-continuation|)
@@ -2166,10 +2168,10 @@ script will give errors.
 	  exit_cb: Msg})
 	# Gives E121, E116 and the script stops executing
 <
-The equivalent legacy Vim script, below, fails on the `:let` command.  However,
-then it continues and interprets "exit" as the `:exit` command with argument
-"_cb: Msg})", causing Vim to save changes to a file literally with that name
-and exits: >
+The equivalent legacy Vim script, below, fails on the `:let` command.
+However, then it continues and interprets "exit" as the `:exit` command with
+argument "_cb: Msg})", causing Vim to save changes to a file literally with
+that name and exit:
 >
 	" *** DO NOT SOURCE this legacy Vim script ***
 	" If sourced, this will write the file '_cb: Msg})' and exit!
@@ -2849,8 +2851,9 @@ The depth of |:for| and |:while| loops added together, cannot exceed 10.
 Conditions and expressions ~
 
 Vim9 script has stricter type checking than legacy Vim script in boolean
-contexts.  Most operators require either a boolean, or 0/1, or a |Special| type.
-The falsy (|??|) and logical NOT (|expr-!|) operators use truthiness rules.
+contexts.  Most operators require either a boolean, or 0/1, or a |Special|
+type.  The falsy (|??|) and logical NOT (|expr-!|) operators use truthiness
+rules.
 
 – Strict Boolean Expressions ~
 							*vim9-boolean*
@@ -3059,12 +3062,12 @@ A "null_<type>" value is treated the same as an empty value only in some
 cases.  See |null-details|.
 
 The following types do not have predefined "null_<type>" values:
-- Number (instead use 0, though it is not `null`)
-- Float (instead use 0.0, though, like the number 0, it also is not `null`)
-- Typealias (which cannot be used as a value; it gives |E1403|)
-- Enum (which cannot be used as a value; it gives |E1421|)
-- EnumValue (however, it can be a `null_object` - see the "Switch" example in
-  |vim9-comparators|)
+- |Number| (instead use 0, though it is not `null`)
+- |Float| (instead use 0.0, though, like the number 0, it also is not `null`)
+- |typealias| (which cannot be used as a value; it gives |E1403|)
+- |enum| (which cannot be used as a value; it gives |E1421|)
+- |enumvalue| (however, it can be a `null_object` - see the "Switch" example
+  in |vim9-comparators|)
 
 The "null_<type>" values can be useful for clearing script-local variables
 because they cannot be deleted with `:unlet`.  For example:
@@ -3102,9 +3105,9 @@ The values can also be useful as the default value for an argument:
 	and |null-anomalies| for more information testing against null.
 
 It is possible to compare `null` with any value - it does not give a type
-error.  However, comparing `null` with a number, float or bool always results
-in `false`.  This is different than number and float in legacy Vim script
-where comparing `v:null` with 0 or 0.0 returns 1.  For example:
+error.  However, comparing `null` with a |Number|, |Float| or |Boolean| always
+results in `false`.  This is different than |Number| and |Float| in legacy Vim
+script where comparing `v:null` with 0 or 0.0 returns 1.  For example:
 >vim9
 	vim9script
 	echo [0 == null, 0.0 == null]		   # [false, false]
@@ -3501,7 +3504,7 @@ Other differences ~
 			    echo max(a b)  # E1123: Missing comma before ar...
 			  enddef
 			  F_1123(1, 2)
-<							*E1003* *E1027* *E1096*
+<						*E1003* *E1027* *E1096*
 			The type of value used with `:return` must match
 			{return-type}.  When {return-type} is omitted or is
 			"void" the function is not allowed to return
@@ -3528,18 +3531,19 @@ Other differences ~
 			When ": {return-type}" is specified, {return-type}
 			cannot be omitted (leaving a hanging colon).  The ": "
 			also cannot be preceded by white space.  Examples:
->vim
+>vim9
 			  def F_1056():
 			  # E1056: Expected a type:
 			  enddef
-			  def F_1059() : bool
-			  # E1059: No white space allowed before colon: ...
+
+			  def F_1059() : any
+			  # E1059: No white space allowed before colon:  : any
 			  enddef
 <
 			The function will be compiled into instructions when
-			called or when either `:defcompile` or `:disassemble` is
-			used.  (For an example, see |:disassemble|.)  Syntax
-			and type errors will be produced at that time.
+			called or when either `:defcompile` or `:disassemble`
+			is used.  (For an example, see |:disassemble|.)
+			Syntax and type errors will be produced at that time.
 
 							*E1058*
 			It is possible to nest `:def` inside another `:def` or
@@ -3584,10 +3588,10 @@ Other differences ~
 			reported at https://github.com/vim/vim/issues as
 			it could represent a gap in Vim's error reporting.
 
-							*:enddef*
-							*E1057* *E1152* *E1173*
-:enddef			End of a function defined with `:def`.  It should be on
-			a line by itself.  Examples:
+						*:enddef*
+						*E1057* *E1152* *E1173*
+:enddef			End of a function defined with `:def`.  It should be
+			on a line by itself.  Examples:
 >vim9
 			  vim9script
 			  def MyFunc()
@@ -3619,7 +3623,7 @@ or within a `:function`.  The three rules are:
     script type or the function's parent context (such as nested within
     another function).  Similarly, "s:" is also mandatory in the script-local
     scope of a legacy Vim script.
- 2. In a Vim9 script, "s:" always gives |E1268| when used in a `:def` function,
+ 2. In a Vim9 script, "s:" always gives |E1268| when used in a `:def` function
     regardless of the function's parent context.  Similarly, it gives E1268 in
     the script-local scope of a Vim9 script.
  3. In a legacy Vim script, "s:" is optional in a `:def` function, regardless
@@ -3666,8 +3670,8 @@ The following three scripts demonstrate these rules:
 	call Outer()
 <
 Using |exists()|, which is evaluated at runtime, cannot be used conditionally
-to skip undeclared variables, though |exists_compiled()|, which is evaluated at
-compile time, may be used.  For example:
+to skip undeclared variables, though |exists_compiled()|, which is evaluated
+at compile time, may be used.  For example:
 >vim9
 	vim9script
 	def MyDef()
@@ -4049,10 +4053,10 @@ Examples:
 	    echo v:exception  # E1186: Expression does not result in a valu...
 	  endtry
 	endtry
-<						*E1008* *E1009* *E1010* *E1012*
+<					*E1008* *E1009* *E1010* *E1012*
 Ill-formed declarations and mismatching types result in errors.  The following
 are examples of errors E1008, E1009, E1010, and E1012:
->vim9
+>vim
 	vim9cmd var l_1008: list
 	vim9cmd var l_1009: list<number
 	vim9cmd var l_1010: list<invalidtype>
@@ -4093,7 +4097,7 @@ Examples:
 	var t4: tuple<...list<string>> = ('a', 'b', 'c')
 	var t5: tuple<number, ...list<string>> = (3, 'a', 'b', 'c', 'd')
 <
-							*variadic-tuple* *E1539*
+						*variadic-tuple* *E1539*
 A variadic tuple has zero or more items of the same type.  The type of a
 variadic tuple must end with a list type otherwise E1539 is given.  Examples:
 >vim9
@@ -4363,7 +4367,7 @@ classes, objects, and interface:
 	echo $"MySquare\t{mySquare->type()}\t{mySquare->typename()}"
 	echo $"shapes\t\t{shapes->type()}\t{shapes->typename()}"
 <
-					*vim9-enum-type*  *vim9-enumvalue-type*
+				*vim9-enum-type*  *vim9-enumvalue-type*
 An |enum| may be used as a type (|v:t_enum|).  Variables holding enum values
 have the enumvalue type (|v:t_enumvalue|) at runtime.  The following
 interactive example prompts for a character and returns information about
@@ -4596,7 +4600,7 @@ may change, as this example shows:
 
 Stricter type checking ~
 							*type-checking*
-In legacy Vim script, where a number was expected, a string would be
+In legacy Vim script, where a |Number| was expected, a |String| would be
 automatically converted to a number.  This was convenient for an actual number
 such as "123", but leads to unexpected problems (and no error message) if the
 string doesn't start with a number.  Quite often this leads to hard-to-find
@@ -4615,78 +4619,90 @@ legacy Vim script and Vim9 script trying to use anything other than a
 dictionary when it is required:
 >vim
 	echo [8, 9]->keys()
-	vim9cmd echo [8, 9]->keys()	# E1206: Dictionary required
+	vim9cmd echo [8, 9]
+	  \ ->keys()  # E1206: Dictionary required for argument 1
 <
-							*E1023* *E1024* *E1029*
-							*E1030* *E1174* *E1175*
-							*E1210* *E1212*
+						*E1023* *E1024* *E1029*
+						*E1030* *E1135* *E1138*
+						*E1174* *E1175* *E1210*
+						*E1212*
 However, sometimes there will be an error in Vim9 script, which breaks
 backwards compatibility.  The following examples illustrate various places
 this happens.  The legacy Vim script behavior, which does not fail, is shown
 first.  It is followed by the error that occurs if the same command is used
 in Vim9 script.
 
-- Using a number (except 0 or 1) where a bool is expected:
+- Using a |Number| (except 0 or 1) as a |Boolean|:
 >vim
 	echo v:version ? v:true : v:false
-	vim9cmd echo v:version ? true : false	# E1023: Using a Number as ...
+	vim9cmd echo v:version ? true : false
+		\ # E1023: Using a Number as a Bool: 902
 <
-- Using a number where a string is expected:
+- Using a |Number| where a |String| is required:
 >vim
 	echo filter([1, 2], 0)
-	vim9cmd echo filter([1, 2], 0)	# E1024: Using a Number as a String
+	vim9cmd echo filter([1, 2], 0)
+		\ # E1024: Using a Number as a String
 <
-- Assigning a number to an environment variable, a register or a String
+- Assigning a |Number| to an environment variable, a register or a |String|
   v: variable:
 >vim
 	let $FOO = 123
-	vim9cmd $FOO = 123	# E1012: Type mismatch; expected string but ...
+	vim9cmd $FOO = 123
+		\ # E1012: Type mismatch; expected string but got number
 <
-- Not using a number where a number is expected:
+- Not using a |Number| when it is expected:
 >vim
 	" In this example, legacy Vim script treats v:false as 0
 	function Not1029()
-	    let b:l = [42] | unlet b:l[v:false]
+	  let b:l = [42] | unlet b:l[v:false]
 	endfunction
 	call Not1029() | echo b:l
 < >vim9
 	vim9script
 	def E1029(): void
-	    b:l = [42] | unlet b:l[false]
+	  b:l = [42] | unlet b:l[false]
 	enddef
 	E1029()  # E1029: Expected number but got bool
 <
-- Using a string as a number:
+- Using a |String| as a |Number|:
 >vim
 	let b:l = [42] | unlet b:l['#'] | echo b:l
-	vim9cmd b:l = [42] | vim9cmd unlet b:l['#']  # E1030: Using a string
+	vim9cmd b:l = [42] | vim9cmd unlet b:l['#']
+		\ # E1030: Using a String as a Number: "#"
+	" And a builtin function example:
+	vim9cmd echo appendbufline(bufnr(), "'a", '#')
+		\ # E1030: Using a String as a Number: "'a"
 <
-- Not using a string where an argument requires a string:
->vim9
+- Not using a |String| where an argument requires one:
+>vim
 	echo substitute('Hallo', 'a', 'e', v:true)
-	vim9cmd echo substitute('Hallo', 'a', 'e', true)  # E1174: String ...
+	vim9cmd echo substitute('Hallo', 'a', 'e', true)
+		\ # E1174: String required for argument 4
 <
 - Using an empty string in an argument that requires a non-empty string:
->vim9
+>vim
 	echo exepath('')
-	vim9cmd echo exepath('')  # E1175: Non-empty string required for ar...
+	vim9cmd echo exepath('')
+		\ # E1175: Non-empty string required for argument 1
 <
-- Not using a number when it is required:
+- Not using a |Number| when required:
 >vim
 	echo gettabinfo('a')
 	vim9cmd echo gettabinfo('a')  # E1210: Number required for argument 1
 <
-- Not using a bool when it is required:
+- Not using a |Boolean| when required:
 >vim
 	echo char2nr('¡', 2)
 	vim9cmd echo char2nr('¡', 2)  # E1212: Bool required for argument 2
 <
-- Not using a number when a number is required (|E521|):
+- Not using a |Number| when required (|E521|):
 >vim
 	let &laststatus='2'
 	vim9cmd &laststatus = '2'
+		" E521: Number required: &laststatus = '2'
 <
-- Not using a string when a string is required (|E928|):
+- Not using a |String| when required (|E928|):
 >vim
 	let &langmenu = 42
 	vim9cmd &langmenu = 42  # E928: String required
@@ -4712,15 +4728,16 @@ in Vim9 script.
 	echo v:null is 8	# false
 	echo true is v:null	# false
 <
-- Using a string where a bool is required (|E1135|):
+- Using a |String| where a |Boolean| is required:
 >vim
-	echo '42' ? v:true : v:false
-	vim9cmd echo '42' ? true : false  # E1135: Using a String as a Bool
+	echo str2float('1.5', 'x')
+	vim9cmd echo str2float('1.5', 'x')
+		\ # E1135: Using a String as a Bool: "x"
 <
-- Using a bool as a number (|E1138|):
+- Using a |Boolean| as a |Number|:
 >vim
-	let &laststatus=v:true
-	vim9cmd &laststatus = true
+	echo 0z0300->get(v:false)
+	vim9cmd echo 0z0300->get(false)  # E1138: Using a Bool as a Number
 <
 One consequence is that the item type of a list or dict given to |map()| must
 not change when its type is either declared or inferred.  For example, this
@@ -4740,8 +4757,8 @@ whereas in Vim9 script it gives |E1012|:
 The error occurs because `map()` tries to modify the list elements to strings,
 which conflicts with the declared type.
 
-Use |mapnew()| instead.  It creates a new list, and Vim infers its type when it
-is not specified.  Inferred and declared types are shown in this example:
+Use |mapnew()| instead.  It creates a new list, and Vim infers its type when
+it is not specified.  Inferred and declared types are shown in this example:
 >vim9
 	vim9script
 	var mylist = [0, 1]
@@ -4878,45 +4895,66 @@ following time:
 	FlexArgs = (...values: list<string>): string => join(values, ', ')
 	echo FlexArgs('3', '2', '1', 'GO!')
 <
-					*E1211* *E1217* *E1218* *E1219* *E1220*
-					*E1221* *E1222* *E1223* *E1224* *E1225*
-					*E1226* *E1228* *E1235* *E1238* *E1251*
-					*E1253* *E1256* *E1297* *E1298* *E1301*
-					*E1528* *E1529* *E1530* *E1531* *E1534*
+					*vim9-builtin-functions-errors*
+					*E1211* *E1217* *E1218* *E1219*
+					*E1220* *E1221* *E1222* *E1223*
+					*E1224* *E1225* *E1226* *E1228*
+					*E1235* *E1238* *E1251* *E1253*
+					*E1256* *E1297* *E1298* *E1301*
+					*E1528* *E1529* *E1530* *E1531*
+					*E1534*
 Types are checked for most builtin functions to make it easier to spot
 mistakes.  The following one-line |:vim9| commands, calling builtin functions,
 demonstrate many of those type-checking errors:
 >vim9
-	vim9 9->list2blob()		  # E1211: List required for argume...
-	vim9 9->ch_close()		  # E1217: Channel or Job required ...
-	vim9 9->job_info()		  # E1218: Job required for argumen...
-	vim9 [9]->cos()			  # E1219: Float or Number required...
-	vim9 {}->remove([])		  # E1220: String or Number require...
-	vim9 null_channel->ch_evalraw(9)  # E1221: String or Blob required ...
-	vim9 9->col()			  # E1222: String or List required ...
-	vim9 9->complete_add()		  # E1223: String or Dictionary req...
-	vim9 setbufline(9, 9, {})	  # E1224: String, Number or List r...
-	vim9 9->count(9)		  # E1225: String, List, Tuple or D...
-	vim9 9->add(9)			  # E1226: List or Blob required fo...
-	vim9 9->remove(9)		  # E1228: List, Dictionary, or Blo...
-	vim9 getcharstr('9')		  # E1235: Bool or number required ...
-	vim9 9->blob2list()		  # E1238: Blob required for argume...
-	vim9 9->filter(9)		  # E1251: List, Tuple, Dictionary,...
-	vim9 9->reverse()		  # E1253: String, List, Tuple or B...
-	vim9 9->call(9)			  # E1256: String or Function requi...
-	vim9 null_dict->winrestview()	  # E1297: Non-NULL Dictionary requ...
-	vim9 {}->prop_add_list(null_list) # E1298: Non-NULL List required f...
-	vim9 {}->repeat(9)		  # E1301: String, Number, List, Tu...
-	vim9 9->index(9)		  # E1528: List or Tuple or Blob re...
-	vim9 9->join()			  # E1529: List or Tuple required f...
-	vim9 9->max()			  # E1530: List or Tuple or Diction...
-	vim9 9->get(9)			  # E1531: Argument of get() must b...
-	vim9 9->tuple2list()		  # E1534: Tuple required for argum...
+  vim9 9->list2blob()	# E1211: List required for argument 1
+  vim9 9->ch_close()	# E1217: Channel or Job required for argument 1
+  vim9 9->job_info()	# E1218: Job required for argument 1
+  vim9 [9]->cos()	# E1219: Float or Number required for argument 1
+  vim9 {}->remove([])	# E1220: String or Number required for argument 2
+  vim9 null_channel
+    \ ->ch_evalraw(9)	# E1221: String or Blob required for argument 2
+  vim9 9->col()		# E1222: String or List required for argument 1
+  vim9 9
+    \ ->complete_add()	# E1223: String or Dictionary required for argument...
+  vim9 setbufline(9, 9,
+    \ {})		# E1224: String, Number or List required for argume...
+  vim9 9->count(9)	# E1225: String, List, Tuple or Dictionary required...
+  vim9 9->add(9)	# E1226: List or Blob required for argument 1
+  vim9 9->remove(9)	# E1228: List, Dictionary or Blob required for argu...
+  vim9 getcharstr('9')	# E1235: Bool or Number required for argument 1
+  vim9 9->blob2list()	# E1238: Blob required for argument 1
+  vim9 9->filter(9)	# E1251: List, Tuple, Dictionary, Blob or String re...
+  vim9 9->reverse()	# E1253: String, List, Tuple or Blob required for a...
+  vim9 9->call(9)	# E1256: String or function required for argument 1
+  vim9 null_dict
+    \ ->winrestview()	# E1297: Non-NULL Dictionary required for argument 1
+  vim9 {}->prop_add_list(
+    \ null_list)	# E1298: Non-NULL List required for argument 2
+  vim9 {}->repeat(9)	# E1301: String, Number, List, Tuple or Blob requir...
+  vim9 9->index(9)	# E1528: List or Tuple or Blob required for argumen...
+  vim9 9->join()	# E1529: List or Tuple required for argument 1
+  vim9 9->max()		# E1530: List or Tuple or Dictionary required for a...
+  vim9 9->get(9)	# E1531: Argument of get() must be a List, Tuple, D...
+  vim9 9->tuple2list()	# E1534: Tuple required for argument 1
 <
-Reserved for future use:			*E1227* *E1250* *E1252*
-	E1227: List or Dictionary required for argument %d
-	E1250: Argument of %s must be a List, String, Dictionary or Blob
-	E1252: String, List or Blob required for argument %d
+	Notes: Other builtin function errors that may be encountered in Vim9
+	script are:
+		|E1024|: Using a Number as a String
+		|E1030|: Using a String as a Number: "{string}"
+		|E1135|: Using a String as a Bool: "{string}"
+		|E1138|: Using a Bool as a Number
+		|E1174|: String required for argument {nr}
+		|E1175|: Non-empty string required for argument {nr}
+		|E1206|: Dictionary required for argument {nr}
+		|E1210|: Number required for argument {nr}
+		|E1212|: Bool required for argument {nr}
+	For a list of legacy Vim script builtin function errors see
+	|builtin-functions-errors|.
+							*E1227* *E1252*
+	The following errors were superseded by |E1530| and |E1253|:
+		E1227: List or Dictionary required for argument {nr}
+		E1252: String, List or Blob required for argument {nr}
 
 
 Categories of variables, defaults and null handling ~
@@ -5076,7 +5114,7 @@ Conceptually, think of the null_<type> construct as a hybrid/bridge between
 the general `null` and typed `empty` containers, having properties of both.
 In the following section there are details about comparison results.
 
-						*null-details* *null-anomalies*
+					*null-details* *null-anomalies*
 This section describes issues about using null and null_<type>; included below
 are the enumerated results of null comparisons.  In some cases, if familiar
 with vim9 null semantics, the programmer may choose to use null_<type> in
@@ -5282,7 +5320,7 @@ meaning of the type parameter in the function:
 <
 
 Calling a generic function~
-							*generic-function-call*
+						*generic-function-call*
 To call a generic function, specify the concrete types in "<" and ">"
 between the function name and the argument list:
 >
@@ -5291,7 +5329,7 @@ between the function name and the argument list:
 	Note: There are several working examples in this section, which may be
 	sourced, including |generic-function-example|.
 
-						*E1555* *E1556* *E1557* *E1559*
+					*E1555* *E1556* *E1557* *E1559*
 The number of passed type arguments to the function must match the number
 of its declared type parameters.  An empty type list is not allowed.
 Examples:
@@ -5398,7 +5436,7 @@ A Vim9 class method can be a generic function:
 	echo c.Get<number>('timeout')
 	echo c.Get<bool>('debug')
 <
-							*E1432* *E1433* *E1434*
+						*E1432* *E1433* *E1434*
 A generic class method in a base class can be overridden by a generic method
 in a child class.  The number of type variables must match between both
 methods.  A concrete class method cannot be overridden by a generic method,
@@ -5668,7 +5706,7 @@ when changing the variable the copy will change, not the original variable.
 You need to use the full name (i.e., including the '.').
 
 Imported items are intended to exist at the script level and only be imported
-once.  Also, `:import` can not be used in a `:function` or `:def` - see |E1094|.
+once.  And `:import` cannot be used in a `:function` or `:def` - see |E1094|.
 
 The script name after `:import` can be:
 - A relative path, starting "." or "..".  This finds a file relative to the
@@ -5888,8 +5926,8 @@ actually needed.  Using the autoload mechanism is recommended:
 	item.  The prefix is obtained from the file name, just as you would
 	add it manually in a legacy autoload script.  Thus the exported
 	function can be found with "for#search#Stuff", but you would normally
-	use `import autoload` and not use the prefix (which has the side effect
-	of loading the autoload script when compiling a function that
+	use `import autoload` and not use the prefix (which has the side
+	effect of loading the autoload script when compiling a function that
 	encounters this name).
 
 	You can split up the functionality and import other scripts from the

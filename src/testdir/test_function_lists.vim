@@ -1,8 +1,8 @@
-" Test to verify that the three function lists:
+" Test to verify that the three functions lists:
 "
 "  - global_functions[] in src/evalfunc.c
 "  - *functions* in runtime/doc/builtin.txt
-"  - *function-list* in runtime/doc/usr_41.txt
+"  - *functions-lists* in runtime/doc/usr_41.txt
 "
 " contain the same functions and that the global_functions and
 " ":help functions" lists are in ASCII order.  Also that the arguments in
@@ -72,7 +72,7 @@ func Test_function_lists()
     call system("diff -u Xsorted_current_global_functions Xfunctions > Xfunctions.diff")
   endif
 
-  " Verify that the ":help function-list" list is complete.
+  " Verify that the ":help functions-lists" list is complete.
   enew!
   if filereadable('../../doc/usr_41.txt')
     " unpacked MS-Windows zip archive
@@ -80,7 +80,7 @@ func Test_function_lists()
   else
     read ../../runtime/doc/usr_41.txt
   endif
-  call search('\*function-list\*$')
+  call search('\*functions-lists\*$')
   1,.d
   call search('^==*$')
   .,$d
@@ -90,7 +90,7 @@ func Test_function_lists()
   sort u
   w! ++ff=unix Xfunction-list
   let l:unequal = assert_equalfile("Xsorted_current_global_functions", "Xfunction-list",
-      \ "\":help function-list\" incomplete")
+      \ "\":help functions-lists\" incomplete")
   if l:unequal && executable("diff")
     call system("diff -u Xsorted_current_global_functions Xfunction-list > Xfunction-list.diff")
   endif

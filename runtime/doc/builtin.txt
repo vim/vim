@@ -1,4 +1,4 @@
-*builtin.txt*	For Vim version 9.2.  Last change: 2026 Dec 03
+*builtin.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -9,15 +9,15 @@ Builtin functions				*builtin-functions*
 Note: Expression evaluation can be disabled at compile time, the builtin
 functions are not available then.  See |+eval| and |no-eval-feature|.
 
-For functions grouped by what they are used for see |function-list|.
+For functions grouped by what they are used for see |functions-lists|.
 
-1. Overview				|builtin-function-list|
-2. Details				|builtin-function-details|
+1. Overview				|builtin-functions-list|
+2. Details				|builtin-functions-details|
 3. Feature list				|feature-list|
 4. Matching a pattern in a String	|string-match|
 
 ==============================================================================
-1. Overview					*builtin-function-list*
+1. Overview					*builtin-functions-list*
 
 Use CTRL-] on the function name to jump to the full explanation.
 
@@ -180,7 +180,8 @@ executable({expr})		Number	1 if executable {expr} exists
 execute({command} [, {silent}])	String	execute {command} and get the output
 exepath({expr})			String	full path of the command {expr}
 exists({expr})			Number	|TRUE| if {expr} exists
-exists_compiled({expr})		Number	|TRUE| if {expr} exists at compile time
+exists_compiled({expr})		Number	|TRUE| if {expr} exists at compile
+				time
 exp({expr})			Float	exponential of {expr}
 expand({expr} [, {nosuf} [, {list}]])
 				any	expand special keywords in {expr}
@@ -854,26 +855,92 @@ writefile({object}, {fname} [, {flags}])
 xor({expr}, {expr})		Number	bitwise XOR
 
 ==============================================================================
-2. Details					*builtin-function-details*
+2. Details					*builtin-functions-details*
 
-Not all functions are here, some have been moved to a help file covering the
-specific functionality.
-Return type specifies the type for |Vim9-script|, see |vim9-types|
+Not all functions are here.  Those covering specific functionality are in:
+	|assert-functions-details|
+	|channel-functions-details|
+	|popup-functions-details|
+	|sign-functions-details|
+	|terminal-functions-details|
+	|test-functions-details|
+	|text-prop-functions-details|
+
+Return type specifies the type for |Vim9-script| - see |vim9-types|.
+
+						*builtin-functions-errors*
+When a builtin function's argument has the wrong type:
+- Vim9 script usually gives the applicable "Using a {type} as a {type}" or
+  "{type} required for argument {nr}" error.  For examples, see
+  |vim9-builtin-functions-errors|.
+- Legacy Vim script converts it where it can, e.g., a |Number| to a
+  |String|, a |String| to a |Number| (non-numeric text to 0), and a
+  |Special| to its name or 0/1.  Otherwise the applicable error, typically
+  "Using a {type} as a {type}", is given.
+  Examples:
+>vim
+	echo abs(function('tr'))    |	" E703: Using a Funcref as a Number
+	echo setqflist(1)	    |	" E714: List required
+	echo getqflist([])	    |	" E715: Dictionary required
+	echo abs({})		    |	" E728: Using a Dictionary as a Number
+	echo str2nr(function('tr')) |	" E729: Using a Funcref as a String
+	echo substitute([1],
+	  \ '', '', '')		    |	" E730: Using a List as a String
+	echo strchars({})	    |	" E731: Using a Dictionary as a String
+	echo abs([])		    |	" E745: Using a List as a Number
+	echo and(1.5, 1)	    |	" E805: Using a Float as a Number
+	echo sin(0z00)		    |	" E808: Number or Float required
+	echo add({}, 1)		    |	" E897: List or Blob required
+	echo abs(test_null_job())   |	" E910: Using a Job as a Number
+	echo abs(
+	  \ test_null_channel())    |	" E913: Using a Channel as a Number
+	echo abs(0z00)		    |	" E974: Using a Blob as a Number
+	echo str2nr(0z12)	    |	" E976: Using a Blob as a String
+	echo strchars('a', 2)	    |	" E1023: Using a Number as a Bool: 2
+	echo and((8, ), 1)	    |	" E1520: Using a Tuple as a Number
+<
+Notes:
+- In Vim9 script, some functions give an error that you may expect to
+  apply in legacy Vim script (and vice versa).  For example:
+>vim
+	vim9cmd echo get([1, 2], [])	 # E745: Using a List as a Number
+<
+  In Vim9 script |E745| may be unexpected because |E1210| ("Number required
+  for argument 2") is the more common error encountered when not using a
+  |Number|.
+  A legacy Vim script example:
+>vim
+	echo strutf16len('a', '1')	|" E1212: Bool required for argument 2
+<
+  Here you may expect "1" to be converted to 1, as |strchars()| does.
+- The values that builtin functions return when an error is given, which
+  happens only in legacy Vim script, vary.  Those are documented, where
+  applicable, in the function's entry.
+- Some functions give a function-specific error, e.g., |E1250| for using a
+  |Number| with |filter()| or |map()| in legacy Vim script.  Those are
+  documented in each applicable function's entry.
+
 
 abs({expr})						*abs()*
-		Return the absolute value of {expr}.  When {expr} evaluates to
-		a |Float| abs() returns a |Float|.  When {expr} can be
-		converted to a |Number| abs() returns a |Number|.  Otherwise
-		abs() gives an error message and returns -1.
-		Examples: >
-			echo abs(1.456)
-<			1.456  >
-			echo abs(-5.456)
-<			5.456  >
-			echo abs(-4)
-<			4
+		Return the absolute value of {expr}.
+		When {expr} evaluates to a |Float| abs() returns a |Float|,
+		and when it evaluates or can be converted to a |Number| abs()
+		returns a |Number|.
+		Examples:
+>vim9
+		  vim9script
+		  echo abs(1.456)	# 1.456
+		  echo abs(-890)	# 890
+		  echo -2026.0->abs()	# 2026.0
+<
+		When {expr} is not a |Float| or a |Number|:
+		- legacy Vim script converts it to a |Number| if it can, as
+		  for the String "-5", otherwise gives a type-specific error
+		  (e.g., |E745| for a |List|) and returns -1.
+		- Vim9 script gives |E1219|.
 
-		Can also be used as a |method|: >
+		Can also be used as a |method| (like in the last line of the
+		Vim9 script example above): >
 			Compute()->abs()
 <
 		Return type: |Number| or |Float| depending on {expr}
@@ -883,14 +950,21 @@ acos({expr})						*acos()*
 		Return the arc cosine of {expr} measured in radians, as a
 		|Float| in the range of [0, pi].
 		{expr} must evaluate to a |Float| or a |Number| in the range
-		[-1, 1].  Otherwise acos() returns "nan".
-		Examples: >
-			:echo acos(0)
-<			1.570796 >
-			:echo acos(-0.5)
-<			2.094395
+		[-1, 1].
+		Returns "nan" if {expr} is outside the range [-1, 1].
+		Examples:
+>vim9
+		  vim9script
+		  echo acos(0)		# 1.570796
+		  echo acos(-0.5)	# 2.094395
+		  echo 1.1->acos()	# nan
+<
+		When {expr} does not evaluate to a |Float| or a |Number|:
+		- legacy Vim script gives |E808| and returns 0.0.
+		- Vim9 script gives |E1219|.
 
-		Can also be used as a |method|: >
+		Can also be used as a |method| (like in the last line of the
+		Vim9 script example above): >
 			Compute()->acos()
 <
 		Return type: |Float|
@@ -898,30 +972,52 @@ acos({expr})						*acos()*
 
 add({object}, {expr})					*add()*
 		Append the item {expr} to |List| or |Blob| {object}.  Returns
-		the resulting |List| or |Blob|.  Examples: >
-			:let alist = add([1, 2, 3], item)
-			:call add(mylist, "woodstock")
-<		Note that when {expr} is a |List| it is appended as a single
-		item.  Use |extend()| to concatenate |Lists|.
-		When {object} is a |Blob| then  {expr} must be a number.
-		Use |insert()| to add an item at another position.
-		Returns 1 if {object} is not a |List| or a |Blob|.
+		the resulting |List| or |Blob|.
+		When {expr} is a |List| it is appended as a single item.
+		When {object} is a |Blob| {expr} must be a number.
+		Note: Use |extend()| to concatenate |Lists| and |insert()| to
+		add an item at another position.
+		Examples:
+>vim9
+		  vim9script
+		  var mylist: list<any> = add([1, 2], 3)
+		  var myblob: blob = add(0z3132, 0x33)
+		  echo (mylist, myblob)		# ([1, 2, 3], 0z313233)
+		  echo mylist->add(4)		# [1, 2, 3, 4]
+<
+		If {object} is not a |List| or a |Blob|:
+		- legacy Vim script gives |E897| and returns 1.
+		- Vim9 script gives |E1226|.
 
-		Can also be used as a |method|: >
-			mylist->add(val1)->add(val2)
+		Can also be used as a |method| (like in the last line of the
+		Vim9 script example above): >
+			GetList()->add({expr})
+			GetBlob()->add({expr})
 <
 		Return type: list<{type}> (depending on the given |List|) or
 		|Blob|
 
 
-and({expr}, {expr})					*and()*
-		Bitwise AND on the two arguments.  The arguments are converted
-		to a number.  A List, Dict or Float argument causes an error.
+and({expr1}, {expr2})					*and()*
+		Bitwise AND on the two arguments.
+		Legacy Vim script converts {expr1} and {expr2} to a |Number|
+		where it can, otherwise gives a type-specific error and:
+		- If only one of them can be converted, returns that number.
+		- If neither can be converted, returns -1.
+		In Vim9 script, |E1210| is given when {expr1} or {expr2} does
+		not evaluate to a |Number|.
 		Also see |or()| and |xor()|.
-		Example: >
-			:let flag = and(bits, 0x80)
-<		Can also be used as a |method|: >
-			:let flag = bits->and(0x80)
+		Examples:
+>vim9
+		  vim9script
+		  echo and(9, 3)				# 1
+		  echo and(0b1100, 0b1010)			# 8
+		  echo printf('0x%x', and(0x1234, 0x00ff))	# 0x34
+		  echo 0b1100->and(0b1010)->printf("0b%0b")	# 0b1000
+<
+		Can also be used as a |method| (like in the last line of the
+		Vim9 script example above): >
+			GetNumber()->and({expr2})
 <
 		Return type: |Number|
 
@@ -934,17 +1030,58 @@ append({lnum}, {text})					*append()*
 		Any type of item is accepted and converted to a String.
 		{lnum} can be zero to insert a line before the first one.
 		{lnum} is used like with |getline()|.
-		Returns 1 for failure ({lnum} out of range or out of memory),
-		0 for success.  When {text} is an empty list zero is returned,
-		no matter the value of {lnum}.
-		In |Vim9| script an invalid argument or negative number
-		results in an error.  Example: >
-			:let failed = append(line('$'), "# THE END")
-			:let failed = append(0, ["Chapter 1", "the beginning"])
+		Returns 0 for success, 1 for failure.
+		Example - this creates a new buffer and appends two lines
+		using a list, then appends one line using a string.  The third
+		append fails, though no error is given.  Finally, the returned
+		values are appended.
+>vim9
+		  vim9script
+		  new
+		  var a: number = append(0, ['A Story', 'Once upon a time'])
+		  var z: number = append('$', "THE END")
+		  var x: number = append(90, 'After the end!')
+		  [a, z, x]->string()->append('$')	# [0, 0, 1]
+<
+		When {lnum} is greater than the number of lines, 1 is
+		returned, no error is given, and nothing is appended.
+		When {lnum} is negative:
+		- legacy Vim script returns 1 and no error is given.
+		- Vim9 script gives |E966|.
+		When {lnum} is not a |Number| or a |String|:
+		- legacy Vim script converts a |Special| to a Number,
+		  otherwise returns 1 and gives a type-specific error.
+		- Vim9 script gives |E1220|.
+		When {lnum} is a String that is not a valid line number (see
+		|getline()|):
+		- legacy Vim script uses 0, so {text} is added before the
+		  first line.
+		- Vim9 script gives |E1209|, including with a |String| such as
+		  "1", which legacy Vim script accepts.
+		When {text} is an empty List, 0 is returned.
+		When the buffer is not modifiable |E21| is given and legacy
+		Vim script returns 1.
+		Examples:
+>vim
+		  " negative {lnum}
+		  let s:neg = append(-99, 'no') | echo s:neg
+		  " 1
+		  vim9cmd append(-99, 'no')
+		  " E966: Invalid line number: -99
 
-<		Can also be used as a |method| after a List, the base is
+		  " invalid {lnum}
+		  vim9cmd append("%", 'no')
+		  " E1209: Invalid value for a line number: "%"
+
+		  " non-modifiable buffer (like this help buffer)
+		  vim9cmd append("$", 'no')
+		  " E21: Cannot make changes, 'modifiable' is off
+<
+		Can be used as a |method| after a List or a String, as in the
+		last line of the Vim9 script example above.  The base is
 		passed as the second argument: >
 			mylist->append(lnum)
+			mystring->append(lnum)
 <
 		Return type: |Number|
 
@@ -959,20 +1096,82 @@ appendbufline({buf}, {lnum}, {text})			*appendbufline()*
 
 		{lnum} is the line number to append below.  Note that using
 		|line()| would use the current buffer, not the one appending
-		to.  Use "$" to append at the end of the buffer.  Other string
-		values are not supported.
+		to.  Use "$" to append at the end of the buffer.
+		Returns 0 for success, 1 for failure.
+		Example - this creates a new buffer named "Story", appends
+		two lines using a list, then appends one line using a string.
+		The third append fails, though no error is given.  Finally,
+		the buffer's lines and return values of the appendbufline()
+		calls are echoed and the buffer is wiped.
+>vim9
+		  vim9script
+		  var myb: number = bufadd('Story')
+		  bufload(myb)
+		  var a: number = appendbufline(myb, 0, ['Story',
+		    'Once upon a time'])
+		  var z: number = appendbufline(myb, '$', 'THE END')
+		  var x: number = appendbufline(myb, 900, 'After the end!')
+		  [a, z, x]->string()->appendbufline(myb, '$')
+		  echo getbufline(myb, 1, '$')
+		  # ['Story', 'Once upon a time', '', 'THE END', '[0, 0, 1]']
+		  execute $'bwipeout! {myb}'
+<
+		When {buf} is not a loaded buffer, 1 is returned and no error
+		is given.
+		When {buf} is a String that does not match a buffer name,
+		|E94| is given and legacy Vim script also returns 1.
+		When {buf} is not a |Number| or a |String|:
+		- legacy Vim script returns 1 and no error is given.
+		- Vim9 script gives |E1220|.
+		When {lnum} is greater than the number of lines, 1 is
+		returned, no error is given, and nothing is appended.
+		When {lnum} is negative:
+		- legacy Vim script returns 1 and no error is given.
+		- Vim9 script gives |E966|.
+		When {lnum} is not a |Number| or a |String|:
+		- legacy Vim script converts a |Special| to a Number,
+		  otherwise returns 1 and gives a type-specific error.
+		- Vim9 script gives |E1220|.
+		When {lnum} is a String other than "$":
+		- legacy Vim script uses it like |str2nr()|, so "1" is line 1,
+		  but other Strings, such as "." or "'a", are 0 and {text} is
+		  added before the first line.
+		- Vim9 script gives |E1030|.
+		When {text} is an empty List, 0 is returned.
+		When {text} is not a |String|, |Number| or |List|, Vim9 script
+		gives |E1224|.
+		When the buffer is not modifiable, |E21| is given and legacy
+		Vim script also returns 1.
+		Examples:
+>vim
+		  let s:myb = bufadd('IamNotLoaded')
+		  echo appendbufline('IamNotLoaded', '$', 'NO')
+		  " 1
 
-		On success 0 is returned, on failure 1 is returned.
-		In |Vim9| script an error is given for an invalid {lnum}.
+		  echo appendbufline('NOTABUFFER', '$', 'NO')
+		  " E94: No matching buffer for NOTABUFFER
+		  " 1
 
-		If {buf} is not a valid buffer or {lnum} is not valid, an
-		error message is given.  Example: >
-			:let failed = appendbufline(13, 0, "# THE START")
-<		However, when {text} is an empty list then no error is given
-		for an invalid {lnum}, since {lnum} isn't actually used.
+		  vim9cmd echo appendbufline(bufnr(), 99999, 'NO')
+		  " 1
 
-		Can also be used as a |method| after a List, the base is
-		passed as the third argument: >
+		  echo appendbufline(bufnr(), -9, 'NO')
+		  " 1
+		  vim9cmd echo appendbufline(bufnr(), -9, 'NO')
+		  " E966: Invalid line number: -9
+
+		  vim9cmd echo appendbufline(bufnr(), '$', [])
+		  " 0
+
+		  echo appendbufline(bufnr(), '$', "builtin.txt is 'noma'")
+		  " E21: Cannot make changes, 'modifiable' is off
+		  " 1
+<
+		Can also be used as a |method| after a |Number|, |String|, or
+		|List|, as in the last appendbufline() in the Vim9 script
+		above.  The base is passed as the third argument: >
+			mynumber->appendbufline(buf, lnum)
+			mystring->appendbufline(buf, lnum)
 			mylist->appendbufline(buf, lnum)
 <
 		Return type: |Number|
@@ -981,19 +1180,36 @@ appendbufline({buf}, {lnum}, {text})			*appendbufline()*
 argc([{winid}])						*argc()*
 		The result is the number of files in the argument list.  See
 		|arglist|.
-		If {winid} is not supplied, the argument list of the current
-		window is used.
+		If {winid} is 0 or not supplied, the argument list of the
+		current window is used.
 		If {winid} is -1, the global argument list is used.
 		Otherwise {winid} specifies the window of which the argument
 		list is used: either the window number or the window ID.
-		Returns -1 if the {winid} argument is invalid.
-
+		When {winid} is not a window number or window ID, -1 is
+		returned and no error is given.
+		When {winid} is not a |Number|:
+		- legacy Vim script converts it to a Number if it can, so
+		  "x" is 0 (the current window), otherwise returns -1 and
+		  gives a type-specific error.
+		- Vim9 script gives |E1210|.
+		Examples:
+>vim9
+		  vim9script
+		  # the global argument list's number of files, which varies
+		  echo argc(-1)
+		  # an implausible million windows
+		  echo argc(1000000)	# -1
+<
 		Return type: |Number|
 
 
 argidx()						*argidx()*
-		The result is the current index in the argument list.  0 is
-		the first file.  |argc()| - 1 is the last one.  See |arglist|.
+		The result is the index of the current entry in the argument
+		list of the current window, i.e., the one shown in square
+		brackets by |:args|.  0 is the first entry, |argc()| - 1 is
+		the last one.
+		When the argument list is empty 0 is returned.
+		See |arglist|.
 
 		Return type: |Number|
 
@@ -1015,14 +1231,19 @@ arglistid([{winid} [, {tabnr}]])			*arglistid()*
 
 argv([{nr} [, {winid}]])				*argv()*
 		The result is the {nr}th file in the argument list.  See
-		|arglist|.  "argv(0)" is the first one.  Example: >
-	:let i = 0
-	:while i < argc()
-	:  let f = escape(fnameescape(argv(i)), '.')
-	:  exe 'amenu Arg.' .. f .. ' :e ' .. f .. '<CR>'
-	:  let i = i + 1
-	:endwhile
-<		Without the {nr} argument, or when {nr} is -1, a |List| with
+		|arglist|.  "argv(0)" is the first one.  An example creating
+		a popup with the argument list:
+>vim9
+		  vim9script
+		  var i: number
+		  var fl: list<string>
+		  while i < argc()
+		    fl[i] = $"{i}\t{fnameescape(argv(i))}"
+		    ++i
+		  endwhile
+		  fl->popup_notification({time: 5000})
+<
+		Without the {nr} argument, or when {nr} is -1, a |List| with
 		the whole |arglist| is returned.
 
 		The {winid} argument specifies the window ID, see |argc()|.
@@ -1040,18 +1261,22 @@ asin({expr})						*asin()*
 		in the range of [-pi/2, pi/2].
 		{expr} must evaluate to a |Float| or a |Number| in the range
 		[-1, 1].
-		Returns "nan" if {expr} is outside the range [-1, 1].  Returns
-		0.0 if {expr} is not a |Float| or a |Number|.
-		Examples: >
-			:echo asin(0.8)
-<			0.927295 >
-			:echo asin(-0.5)
-<			-0.523599
-
-		Can also be used as a |method|: >
+		Returns "nan" if {expr} is outside the range [-1, 1].
+		When {expr} does not evaluate to a |Float| or a |Number|:
+		- legacy Vim script returns 0.0 and gives |E808|.
+		- Vim9 script gives |E1219|.
+		Examples:
+>vim9
+		  vim9script
+		  echo asin(0.8)	# 0.927295
+		  echo asin(-0.5)	# -0.523599
+		  echo 1.1->asin()	# nan
+<
+		Can also be used as a |method|, as in the last example above: >
 			Compute()->asin()
 <
 		Return type: |Float|
+
 
 assert_ functions are documented here: |assert-functions-details|
 
@@ -1060,14 +1285,16 @@ atan({expr})						*atan()*
 		Return the principal value of the arc tangent of {expr}, in
 		the range [-pi/2, +pi/2] radians, as a |Float|.
 		{expr} must evaluate to a |Float| or a |Number|.
-		Returns 0.0 if {expr} is not a |Float| or a |Number|.
-		Examples: >
-			:echo atan(100)
-<			1.560797 >
-			:echo atan(-4.01)
-<			-1.326405
-
-		Can also be used as a |method|: >
+		When {expr} does not evaluate to a |Float| or a |Number|:
+		- legacy Vim script returns 0.0 and gives |E808|.
+		- Vim9 script gives |E1219|.
+		Examples:
+>vim9
+		  vim9script
+		  echo atan(100)	# 1.560797
+		  echo -4.01->atan()	# -1.326405
+<
+		Can also be used as a |method|, as in the last example above: >
 			Compute()->atan()
 <
 		Return type: |Float|
@@ -1077,16 +1304,18 @@ atan2({expr1}, {expr2})					*atan2()*
 		Return the arc tangent of {expr1} / {expr2}, measured in
 		radians, as a |Float| in the range [-pi, pi].
 		{expr1} and {expr2} must evaluate to a |Float| or a |Number|.
-		Returns 0.0 if {expr1} or {expr2} is not a |Float| or a
-		|Number|.
-		Examples: >
-			:echo atan2(-1, 1)
-<			-0.785398 >
-			:echo atan2(1, -1)
-<			2.356194
-
-		Can also be used as a |method|: >
-			Compute()->atan2(1)
+		When {expr1} or {expr2} does not evaluate to a |Float| or a
+		|Number|:
+		- legacy Vim script returns 0.0 and gives |E808|.
+		- Vim9 script gives |E1219|, for argument 1 or 2.
+		Examples:
+>vim9
+		  vim9script
+		  echo atan2(-1, 1)	# -0.785398
+		  echo 1->atan2(-1)	# 2.356194
+<
+		Can also be used as a |method|, as in the last example above: >
+			Compute()->atan2({expr2})
 <
 		Return type: |Float|
 
@@ -1222,7 +1451,8 @@ autocmd_get([{opts}])					*autocmd_get()*
 		    nested	Boolean flag, set to v:true for a nested
 				autocmd.  See |autocmd-nested|.
 		    once	Boolean flag, set to v:true, if the autocmd
-				will be executed only once.  See |autocmd-once|.
+				will be executed only once.
+				See |autocmd-once|.
 		    pattern	Autocmd pattern.  For a buffer-local
 				autocmd, this will be of the form
 				"<buffer=n>".
@@ -1411,8 +1641,9 @@ blob2str({blob} [, {options}])				*blob2str()*
 		Can also be used as a |method|: >
 			GetBlob()->blob2str()
 <
-		If `iconv` is not available and the encoding cannot be converted
-		using built-in conversion rules, an error will be reported.
+		If `iconv` is not available and the encoding cannot be
+		converted using built-in conversion rules, an error will be
+		reported.
 
 		Return type: list<string>
 
@@ -1649,7 +1880,8 @@ byte2line({byte})					*byte2line()*
 <
 		Return type: |Number|
 
-		{not available when compiled without the |+byte_offset| feature}
+		{not available when compiled without the |+byte_offset|
+		feature}
 
 
 byteidx({expr}, {nr} [, {utf16}])			*byteidx()*
@@ -1776,8 +2008,8 @@ char2nr({string} [, {utf8}])				*char2nr()*
 		A combining character is a separate character.
 		|nr2char()| does the opposite.
 		To turn a string into a list of character numbers: >
-		    let str = "ABC"
-		    let list = map(split(str, '\zs'), {_, val -> char2nr(val)})
+		  let str = "ABC"
+		  let list = map(split(str, '\zs'), {_, val -> char2nr(val)})
 <		Result: [65, 66, 67]
 
 		Returns 0 if {string} is not a |String|.
@@ -2085,10 +2317,11 @@ complete_info([{what}])					*complete_info()*
 				the currently selected index item.
 		   items	List of all completion candidates.  Each item
 				is a dictionary containing the entries "word",
-				"abbr", "menu", "kind", "info", "abbr_hlgroup",
-				"kind_hlgroup" and "user_data".  The highlight
-				group entries hold the name that the item was
-				added with, or an empty string.
+				"abbr", "menu", "kind", "info",
+				"abbr_hlgroup", "kind_hlgroup" and
+				"user_data".  The highlight group entries hold
+				the name that the item was added with, or an
+				empty string.
 				See |complete-items|.
 		   matches	Same as "items", but only returns items that
 				are matching current query.  If both "matches"
@@ -2248,8 +2481,8 @@ cos({expr})						*cos()*
 
 
 cosh({expr})						*cosh()*
-		Return the hyperbolic cosine of {expr} as a |Float| in the range
-		[1, inf].
+		Return the hyperbolic cosine of {expr} as a |Float| in the
+		range [1, inf].
 		{expr} must evaluate to a |Float| or a |Number|.
 		Returns 0.0 if {expr} is not a |Float| or a |Number|.
 		Examples: >
@@ -2523,16 +2756,60 @@ diff({fromlist}, {tolist} [, {options}])		*diff()*
 		Returns an empty List or String if {fromlist} and {tolist} are
 		identical.
 
-		Examples: >
-		    :echo diff(['abc'], ['xxx'])
-		     @@ -1 +1 @@
-		     -abc
-		     +xxx
-
-		    :echo diff(['abc'], ['xxx'], {'output': 'indices'})
-		     [{'from_idx': 0, 'from_count': 1, 'to_idx': 0, 'to_count': 1}]
-		    :echo diff(readfile('oldfile'), readfile('newfile'))
-		    :echo diff(getbufline(5, 1, '$'), getbufline(6, 1, '$'))
+		Examples, with outputs:
+>vim
+		  " Only the first item is different
+		  echo diff(['Ow!', 'Aïe!'], ['Ouch!', 'Aïe!'])
+>
+			@@ -1 +1 @@
+			-Ow!
+			+Ouch!
+< >vim9
+		  vim9script
+		  # All white space is ignored meaning the white space only
+		  # item, '   ', is considered the same as ''
+		  echo ['    ItemOne', '   ', '	 Item3	']
+		    ->diff(['Item1', '', 'Item3'], {'iwhiteall': true})
+< >
+			@@ -1 +1 @@
+			-    ItemOne
+			+Item1
+< >vim9
+		  vim9script
+		  # Using 'context', this shows one item either side of the
+		  # changed item
+		  echo ['One', '2', 'Three', 'Four']
+		    ->diff(['One', 'Two', 'Three', 'Four'], {context: 1})
+< >
+			@@ -1,3 +1,3 @@
+			 One
+			-2
+			+Two
+			 Three
+< >vim9
+		  vim9script
+		  # Returning only the 'to' item from indices
+		  var old: list<string> = ['Aïe!', 'Aua!', 'Ow!']
+		  var new: list<string> = ['Aïe!', 'Aua!', 'Ouch!']
+		  var to_only: list<dict<number>> = diff(old, new,
+		    {'output': 'indices'})
+		    ->map((_, d) => d
+		    ->filter((k, _) => k =~ '^to_'))
+		  echo to_only
+< >
+			[{'to_idx': 2, 'to_count': 1}]
+< >vim9
+		  vim9script
+		  # When sourced, line 4 of this buffer is diff'ed with line 5
+		  echo getbufline(bufnr(), 4, '$')
+		    ->diff(getbufline(bufnr(), 5, '$'))
+>
+		    @@ -1 +0,0 @@
+		    -		  VIM REFERENCE MANUAL	  by Bram Moolenaar
+<
+		For a diff of two files:
+>
+		  :echo diff(readfile('oldfile'), readfile('newfile'))
 <
 		For more examples, refer to |diff-func-examples|
 
@@ -3318,8 +3595,15 @@ filewritable({file})					*filewritable()*
 		Return type: |Number|
 
 
-filter({expr1}, {expr2})				*filter()*
-		{expr1} must be a |List|, |String|, |Blob| or |Dictionary|.
+filter({expr1}, {expr2})				*filter()* *E1250*
+		{expr1} must be a |List|, |String|, |Blob| or |Dictionary| and
+		any other type will give E1250 in legacy Vim script (but
+		|E1251| in Vim9 script):
+>vim
+		  echo filter(99, 9)
+		  " E1250: Argument of filter() must be a List, String, Dic...
+		  " 99
+<
 		For each item in {expr1} evaluate {expr2} and when the result
 		is zero or false remove the item from the |List| or
 		|Dictionary|.  Similarly for each byte in a |Blob| and each
@@ -3775,8 +4059,8 @@ funcref({name} [, {arglist}] [, {dict}])		*funcref()*
 <
 		Return type: func(...): any or |Number| on error
 
-
-function({name} [, {arglist}] [, {dict}])	*function()* *partial* *E700* *E923*
+						*function()* *partial*
+function({name} [, {arglist}] [, {dict}])		 *E700* *E923*
 		Return a |Funcref| variable that refers to function {name}.
 		{name} can be the name of a user defined function or an
 		internal function.
@@ -4694,8 +4978,8 @@ getfsize({fname})					*getfsize()*
 getftime({fname})					*getftime()*
 		The result is a Number, which is the last modification time of
 		the given file {fname}.  The value is measured as seconds
-		since 1st Jan 1970, and may be passed to |strftime()|.  See also
-		|localtime()| and |strftime()|.
+		since 1st Jan 1970, and may be passed to |strftime()|.
+		See also |localtime()| and |strftime()|.
 		If the file {fname} can't be found -1 is returned.
 
 		Can also be used as a |method|: >
@@ -4973,8 +5257,8 @@ getline({lnum} [, {end}])				*getline()*
 		from the current buffer.  Example: >
 			getline(1)
 <		When {lnum} is a String that doesn't start with a
-		digit, |line()| is called to translate the String into a Number.
-		To get the line under the cursor: >
+		digit, |line()| is called to translate the String into a
+		Number.  To get the line under the cursor: >
 			getline(".")
 <		When {lnum} is a number smaller than 1 or bigger than the
 		number of lines in the buffer, an empty string is returned.
@@ -5337,8 +5621,8 @@ getreg([{regname} [, 1 [, {list}]]])			*getreg()*
 		be restored with |setreg()|.  For other registers the extra
 		argument is ignored, thus you can always give it.
 
-		If {list} is present and |TRUE|, the result type is changed
-		to |List|.  Each list item is one text line.  Use it if you care
+		If {list} is present and |TRUE|, the result type is changed to
+		|List|.  Each list item is one text line.  Use it if you care
 		about zero bytes possibly present inside register: without
 		third argument both NLs and zero bytes are represented as NLs
 		(see |NL-used-for-Nul|).
@@ -5359,7 +5643,8 @@ getreginfo([{regname}])					*getreginfo()*
 		Dictionary with the following entries:
 			regcontents	List of lines contained in register
 					{regname}, like
-					getreg({regname}, 1, 1), see |getreg()|.
+					getreg({regname}, 1, 1),
+					see |getreg()|.
 			regtype		the type of register {regname}, as in
 					|getregtype()|.
 			isunnamed	Boolean flag, v:true if this register
@@ -5367,11 +5652,11 @@ getreginfo([{regname}])					*getreginfo()*
 					register.
 			points_to	for the unnamed register, gives the
 					single letter name of the register
-					currently pointed to (see |quotequote|).
-					For example, after deleting a line
-					with `dd`, this field will be "1",
-					which is the register that got the
-					deleted text.
+					currently pointed to (see
+					|quotequote|).  For example, after
+					deleting a line with `dd`, this field
+					will be "1", which is the register
+					that got the deleted text.
 
 		The {regname} argument is a string.  If {regname} is invalid
 		or not set, an empty Dictionary will be returned.
@@ -5945,8 +6230,8 @@ has({feature} [, {check}])				*has()*
 			if has('feature')
 			  let x = this->breaks->without->the->feature
 			endif
-<		If the `endif` would be moved to the second line as "| endif" it
-		would not be found.
+<		If the `endif` would be moved to the second line as "| endif"
+		it would not be found.
 
 		Return type: |Number|
 
@@ -6095,7 +6380,8 @@ histdel({history} [, {item}])				*histdel()*
 		The following three are equivalent: >
 			:call histdel("search", histnr("search"))
 			:call histdel("search", -1)
-			:call histdel("search", '^' .. histget("search", -1) .. '$')
+			:call histdel("search", '^' ..
+			  \ histget("search", -1) .. '$')
 <
 		To delete the last search pattern and use the last-but-one for
 		the "n" command and 'hlsearch': >
@@ -6179,7 +6465,8 @@ hlget([{name} [, {resolve}]])				*hlget()*
 				See |highlight-ctermbg|.
 			ctermfg	cterm foreground color.
 				See |highlight-ctermfg|.
-			ctermul	cterm underline color.  See |highlight-ctermul|.
+			ctermul	cterm underline color.
+				See |highlight-ctermul|.
 			default boolean flag, set to v:true if the highlight
 				group link is a default link.  See
 				|highlight-default|.
@@ -6326,8 +6613,8 @@ id({item})						*id()*
 		dictionary, rather than one based on equals.
 
 		This operation does not reference {item} and there is no
-		function to convert the `id` to the {item}.  It may be useful to
-		have a map of `id` to {item}.  The following >
+		function to convert the `id` to the {item}.  It may be useful
+		to have a map of `id` to {item}.  The following >
 		    var referenceMap: dict<any>
 		    var id = item->id()
 		    referenceMap[id] = item
@@ -6464,11 +6751,11 @@ image_add({dict})					*image_add()*
 image_discard({id})					*image_discard()*
 		Discard an image with ID {id}, internally decreasing its
 		reference count.  The image will only actually be deleted when
-		there are no more references to it left.  Note that after this,
-		the given image and its ID can not be referenced or modified.
-		This function only works on images created with |image_add()|,
-		images created directly from popup windows can not be
-		discarded or referenced anywhere else.
+		there are no more references to it left.  Note that after
+		this, the given image and its ID can not be referenced or
+		modified.  This function only works on images created with
+		|image_add()|, images created directly from popup windows can
+		not be discarded or referenced anywhere else.
 
 		For example, if discarding an image that is still referenced
 		by a popup window, the popup window will still display the
@@ -6641,8 +6928,8 @@ inputsecret({prompt} [, {text}])			*inputsecret()*
 
 
 insert({object}, {item} [, {idx}])			*insert()*
-		When {object} is a |List| or a |Blob| insert {item} at the start
-		of it.
+		When {object} is a |List| or a |Blob| insert {item} at the
+		start of it.
 
 		If {idx} is specified insert {item} before the item with index
 		{idx}.  If {idx} is zero it goes before the first item, just
@@ -6728,8 +7015,8 @@ isabsolutepath({path})					*isabsolutepath()*
 isdirectory({directory})				*isdirectory()*
 		The result is a Number, which is |TRUE| when a directory
 		with the name {directory} exists.  If {directory} doesn't
-		exist, or isn't a directory, the result is |FALSE|.  {directory}
-		is any expression, which is used as a String.
+		exist, or isn't a directory, the result is |FALSE|.
+		{directory} is any expression, which is used as a String.
 
 		Can also be used as a |method|: >
 			GetName()->isdirectory()
@@ -6983,7 +7270,7 @@ len({expr})						*len()* *E701*
 		Return type: |Number|
 
 
-libcall({libname}, {funcname}, {argument})		*libcall()* *E364* *E368*
+libcall({libname}, {funcname}, {argument})	    *libcall()* *E364* *E368*
 		Call function {funcname} in the run-time library {libname}
 		with single argument {argument}.
 		This is useful to call functions in a library that you
@@ -7414,7 +7701,14 @@ luaeval({expr} [, {expr}])				*luaeval()*
 
 
 map({expr1}, {expr2})					*map()*
-		{expr1} must be a |List|, |String|, |Blob| or |Dictionary|.
+		{expr1} must be a |List|, |String|, |Blob| or |Dictionary| and
+		any other type will give |E1250| in legacy Vim script (but
+		|E1251| in Vim9 script):
+>vim
+		  echo map(99, 9)
+		  " E1250: Argument of map() must be a List, String, Dictio...
+		  " 99
+<
 		When {expr1} is a |List| or |Dictionary|, replace each
 		item in {expr1} with the result of evaluating {expr2}.
 		For a |Blob| each byte is replaced.
@@ -7754,7 +8048,8 @@ match({expr}, {pat} [, {start} [, {count}]])		*match()*
 		Return type: |Number|
 
 
-					*matchadd()* *E290* *E798* *E799* *E801* *E957*
+						*E290* *E798* *E799*
+						*E801* *E957* *matchadd()*
 matchadd({group}, {pattern} [, {priority} [, {id} [, {dict}]]])
 		Defines a pattern to be highlighted in the current window (a
 		"match").  It will be highlighted with {group}.  Returns an
@@ -8010,24 +8305,25 @@ matchfuzzy({list}, {str} [, {dict}])			*matchfuzzy()*
 		matching strings.
 
 		Example: >
-		   :echo matchfuzzy(["clay", "crow"], "cay")
+		  :echo matchfuzzy(["clay", "crow"], "cay")
 <		results in ["clay"]. >
-		   :echo getbufinfo()->map({_, v -> v.name})->matchfuzzy("ndl")
+		  :echo getbufinfo()->map({_, v -> v.name})->matchfuzzy("ndl")
 <		results in a list of buffer names fuzzy matching "ndl". >
-		   :echo getbufinfo()->matchfuzzy("ndl", {'key' : 'name'})
+		  :echo getbufinfo()->matchfuzzy("ndl", {'key' : 'name'})
 <		results in a list of buffer information dicts with buffer
 		names fuzzy matching "ndl". >
-		   :echo getbufinfo()->matchfuzzy("spl",
+		  :echo getbufinfo()->matchfuzzy("spl",
 						\ {'text_cb' : {v -> v.name}})
 <		results in a list of buffer information dicts with buffer
 		names fuzzy matching "spl". >
-		   :echo v:oldfiles->matchfuzzy("test")
+		  :echo v:oldfiles->matchfuzzy("test")
 <		results in a list of file names fuzzy matching "test". >
-		   :let l = readfile("buffer.c")->matchfuzzy("str")
-<		results in a list of lines in "buffer.c" fuzzy matching "str". >
-		   :echo ['one two', 'two one']->matchfuzzy('two one')
+		  :let l = readfile("buffer.c")->matchfuzzy("str")
+<		results in a list of lines in "buffer.c" fuzzy matching
+		"str". >
+		  :echo ['one two', 'two one']->matchfuzzy('two one')
 <		results in ['two one', 'one two']. >
-		   :echo ['one two', 'two one']->matchfuzzy('two one',
+		  :echo ['one two', 'two one']->matchfuzzy('two one',
 						\ {'matchseq': 1})
 <		results in ['two one'].
 
@@ -8485,7 +8781,8 @@ pathshorten({path} [, {len}])				*pathshorten()*
 		result.  The tail, the file name, is kept as-is.  The other
 		components in the path are reduced to {len} letters in length.
 		If {len} is omitted or smaller than 1 then 1 is used (single
-		letters).  Leading '~' and '.' characters are kept.  Examples: >
+		letters).  Leading '~' and '.' characters are kept.
+		Examples: >
 			:echo pathshorten('~/.vim/autoload/myfile.vim')
 <			~/.v/a/myfile.vim ~
 >
@@ -8607,7 +8904,7 @@ printf({fmt} [, {expr1} ...])				*printf()*
 		The "%" starts a conversion specification.  The following
 		arguments appear in sequence:
 
-			% [pos-argument] [flags] [field-width] [.precision] type
+		  % [pos-argument] [flags] [field-width] [.precision] type
 
 		pos-argument
 			At most one positional argument specifier.  These take
@@ -8795,18 +9092,17 @@ printf({fmt} [, {expr1} ...])				*printf()*
 		    msgstr "waarde %2$s komt terug van %1$s"
 <
 		In this example, the sentence has its 2 string arguments
-		reversed in the output. >
-
-		    echo printf(
-			"In The Netherlands, vim's creator's name is: %1$s %2$s",
-			"Bram", "Moolenaar")
-<		    In The Netherlands, vim's creator's name is: Bram Moolenaar >
-
-		    echo printf(
-			"In Belgium, vim's creator's name is: %2$s %1$s",
-			"Bram", "Moolenaar")
-<		    In Belgium, vim's creator's name is: Moolenaar Bram
-
+		reversed in the output.
+>vim
+		  echo printf("In The Netherlands, Vim's creator's name is:\n"
+			\ .. "%1$s %2$s", "Bram", "Moolenaar")
+		  " In The Netherlands, Vim's creator's name is:
+		  " Bram Moolenaar
+		  echo printf("In Belgium, Vim's creator's name is:\n"
+			\ .. "%2$s %1$s", "Bram", "Moolenaar")
+		  " In Belgium, Vim's creator's name is:
+		  " Moolenaar Bram
+<
 		Width (and precision) can be specified using the '*'
 		specifier.  In this case, you must specify the field width
 		position in the argument list. >
@@ -8926,23 +9222,27 @@ prompt_setcallback({buf}, {expr})			*prompt_setcallback()*
 		The callback is invoked with one argument, which is the text
 		that was entered at the prompt.  This can be an empty string
 		if the user only typed Enter.
-		Example: >
-		   func s:TextEntered(text)
-		     if a:text == 'exit' || a:text == 'quit'
-		       stopinsert
-		       " Reset 'modified' to allow the buffer to be closed.
-		       " We assume there is nothing useful to be saved.
-		       set nomodified
-		       close
-		     else
-		       " Do something useful with "a:text".  In this example
-		       " we just repeat it.
-		       call append(line('$') - 1, 'Entered: "' .. a:text .. '"')
-		     endif
-		   endfunc
-		   call prompt_setcallback(bufnr(), function('s:TextEntered'))
-
-<		Can also be used as a |method|: >
+		In this example, a new prompt buffer is created and a popup is
+		generated for text entered until the user quits:
+>vim9
+		  vim9script
+		  def Entered(txt: string): void
+		    if txt ==# 'q' || txt ==# 'quit'
+		      # Stop, and completely delete the prompt buffer
+		      stopinsert
+		      bwipeout!
+		    else
+		      # Do something useful with txt (here just pop it)
+		      popup_notification(txt, {time: 2000})
+		    endif
+		  enddef
+		  new
+		  set buftype=prompt
+		  startinsert
+		  prompt_setprompt(bufnr(), 'q[uit] or type anything: ')
+		  prompt_setcallback(bufnr(), Entered)
+<
+		Can also be used as a |method|: >
 			GetBuffer()->prompt_setcallback(callback)
 <
 		Return type: void
@@ -9356,11 +9656,13 @@ reduce({object}, {func} [, {initial}])			*reduce()* *E998*
 		item.  If {initial} is not given and {object} is empty no
 		result can be computed, an E998 error is given.
 
-		Examples: >
-			echo reduce([1, 3, 5], { acc, val -> acc + val })
-			echo reduce(['x', 'y'], { acc, val -> acc .. val }, 'a')
-			echo reduce(0z1122, { acc, val -> 2 * acc + val })
-			echo reduce('xyz', { acc, val -> acc .. ',' .. val })
+		Examples:
+>vim9
+		  vim9script
+		  echo reduce('bc', (r, i) => $"{r},{i}", 'a')	# a,b,c
+		  echo reduce([1, 3, 5], (r, i) => r + i)	# 9
+		  echo ('V', 9)->reduce((r, i) => $"{r}{i}")	# V9
+		  echo 0z1122->reduce((r, i) => 2 * r + i)	# 68
 <
 		Can also be used as a |method|: >
 			echo mylist->reduce({ acc, val -> acc + val }, 0)
@@ -9608,9 +9910,9 @@ remove({list}, {idx}, {end})
 		Without {end}: Remove the item at {idx} from |List| {list} and
 		return the item.
 		With {end}: Remove items from {idx} to {end} (inclusive) and
-		return a |List| with these items.  When {idx} points to the same
-		item as {end} a list with one item is returned.  When {end}
-		points to an item before {idx} this is an error.
+		return a |List| with these items.  When {idx} points to the
+		same item as {end} a list with one item is returned.  When
+		{end} points to an item before {idx} this is an error.
 		See |list-index| for possible values of {idx} and {end}.
 		Returns zero on error.
 		Example: >
@@ -9630,9 +9932,9 @@ remove({blob}, {idx}, {end})
 		Without {end}: Remove the byte at {idx} from |Blob| {blob} and
 		return the byte.
 		With {end}: Remove bytes from {idx} to {end} (inclusive) and
-		return a |Blob| with these bytes.  When {idx} points to the same
-		byte as {end} a |Blob| with one byte is returned.  When {end}
-		points to a byte before {idx} this is an error.
+		return a |Blob| with these bytes.  When {idx} points to the
+		same byte as {end} a |Blob| with one byte is returned.  When
+		{end} points to a byte before {idx} this is an error.
 		Returns zero on error.
 		Example: >
 			:echo "last byte: " .. remove(myblob, -1)
@@ -9761,9 +10063,9 @@ rubyeval({expr})					*rubyeval()*
 		{only available when compiled with the |+ruby| feature}
 
 screenattr({row}, {col})				*screenattr()*
-		Like |screenchar()|, but return the attribute.  This is a rather
-		arbitrary number that can only be used to compare to the
-		attribute at other positions.
+		Like |screenchar()|, but return the attribute.  This is a
+		rather arbitrary number that can only be used to compare to
+		the attribute at other positions.
 		Returns -1 when row or col is out of range.
 
 		Can also be used as a |method|: >
@@ -9789,8 +10091,8 @@ screenchar({row}, {col})				*screenchar()*
 
 
 screenchars({row}, {col})				*screenchars()*
-		The result is a |List| of Numbers.  The first number is the same
-		as what |screenchar()| returns.  Further numbers are
+		The result is a |List| of Numbers.  The first number is the
+		same as what |screenchar()| returns.  Further numbers are
 		composing characters on top of the base character.
 		This is mainly to be used for testing.
 		Returns an empty List when row or col is out of range.
@@ -10211,27 +10513,38 @@ searchpair({start}, {middle}, {end} [, {flags} [, {skip}
 		that when the cursor is inside a match with the end it finds
 		the matching start.
 
-		Example, to find the "endif" command in a Vim script: >
-
-	:echo searchpair('\<if\>', '\<el\%[seif]\>', '\<en\%[dif]\>', 'W',
-			\ 'getline(".") =~ "^\\s*\""')
-
-<		The cursor must be at or after the "if" for which a match is
-		to be found.  Note that single-quote strings are used to avoid
-		having to double the backslashes.  The skip expression only
-		catches comments at the start of a line, not after a command.
-		Also, a word "en" or "if" halfway a line is considered a
-		match.
-		Another example, to search for the matching "{" of a "}": >
-
-	:echo searchpair('{', '', '}', 'bW')
-
-<		This works when the cursor is at or before the "}" for which a
-		match is to be found.  To reject matches that syntax
-		highlighting recognized as strings: >
-
-	:echo searchpair('{', '', '}', 'bW',
-	     \ 'synIDattr(synID(line("."), col("."), 0), "name") =~? "string"')
+		A simple example finding the paired "endif" command in a Vim9
+		script (Note this script must be visually selected then
+		sourced with :'<,'>so to echo the line number of the "endif"
+		paired to "if true"):
+>vim9
+		  vim9script
+		  # positions the cursor on the # in the second if block
+		  cursor(line('.') + 6, 9)
+		  echo searchpair('\v<if>', '', '\v<endif>')
+		  if 1 == 1
+		    if true == true
+		      # comment
+		    endif
+		  endif
+		  # echoes the line number of the first endif (where the
+		  # cursor now is positioned)
+<
+		Another example, to search for the matching "{" of a "}":
+>vim
+		  call searchpair('{', '', '}', 'bW')
+		  " Note: Place the cursor somewhere after the { and
+		  " on/before the }.  Then use :.so to source the command.
+<
+		An extended example, this time skipping matches that syntax
+		highlighting recognizes as a "comment" highlight group:
+>vim
+		  vim9cmd echo searchpair('{', '', '}', 'W',
+			'synIDattr(synID(line("."), col("."), 0), ' ..
+			'"name") =~? "vim9Comment"')	# Skip this: }
+		  " Finds this } - it is in vimLineComment, not vim9Comment
+		  " which is why {skip} skips over the } after "Skip this:"
+		  " (Without {skip}, that } would be found instead.)
 <
 		Return type: |Number|
 
@@ -10598,8 +10911,8 @@ setloclist({winid}, {list} [, {action} [, {what}]])	*setloclist()*
 		For {action} see |setqflist-action|.
 
 		If the optional {what} dictionary argument is supplied, then
-		only the items listed in {what} are set.  Refer to |setqflist()|
-		for the list of supported keys in {what}.
+		only the items listed in {what} are set.  Refer to
+		|setqflist()| for the list of supported keys in {what}.
 
 		Can also be used as a |method|, the base is passed as the
 		second argument: >
@@ -10769,8 +11082,8 @@ setqflist({list} [, {action} [, {what}]])		*setqflist()*
 				argument.
 		    lines	use 'errorformat' to parse a list of lines and
 				add the resulting entries to the quickfix list
-				{nr} or {id}.  Only a |List| value is supported.
-				See |quickfix-parse|
+				{nr} or {id}.  Only a |List| value is
+				supported.  See |quickfix-parse|
 		    nr		list number in the quickfix stack; zero
 				means the current quickfix list and "$" means
 				the last quickfix list.
@@ -10790,9 +11103,9 @@ setqflist({list} [, {action} [, {what}]])		*setqflist()*
 		specify the list.
 
 		Examples (See also |setqflist-examples|): >
-		   :call setqflist([], 'r', {'title': 'My search'})
-		   :call setqflist([], 'r', {'nr': 2, 'title': 'Errors'})
-		   :call setqflist([], 'a', {'id':qfid, 'lines':["F1:10:L10"]})
+		  :call setqflist([], 'r', {'title': 'My search'})
+		  :call setqflist([], 'r', {'nr': 2, 'title': 'Errors'})
+		  :call setqflist([], 'a', {'id':qfid, 'lines':["F1:10:L10"]})
 <
 		Returns zero for success, -1 for failure.
 
@@ -11266,7 +11579,8 @@ sound_stop({id})					*sound_stop()*
 		package, otherwise sound may not stop.
 
 		On MS-Windows, this does not work for event sound started by
-		`sound_playevent()`.  To stop event sounds, use `sound_clear()`.
+		`sound_playevent()`.  To stop event sounds, use
+		`sound_clear()`.
 
 		Can also be used as a |method|: >
 			soundid->sound_stop()
@@ -11440,8 +11754,8 @@ state([{what}])						*state()*
 		    o	operator pending, e.g. after |d|
 		    a	Insert mode autocomplete active
 		    x	executing an autocommand
-		    w	blocked on waiting, e.g. |ch_evalexpr()|, |ch_read()| and
-			|ch_readraw()| when reading json
+		    w	blocked on waiting, e.g. |ch_evalexpr()|, |ch_read()|
+			and |ch_readraw()| when reading json
 		    S	not triggering SafeState or SafeStateAgain, e.g. after
 			|f| or a count
 		    c	callback invoked, including timer (repeats for
@@ -11721,19 +12035,20 @@ string({expr})						*string()*
 		Return {expr} converted to a String.  If {expr} is a Number,
 		Float, String, Blob or a composition of them, then the result
 		can be parsed back with |eval()|.
-			{expr} type	result ~
-			String		'string' (single quotes are doubled)
-			Number		123
-			Float		123.123456 or 1.123456e8
-			Funcref		function('name')
-			Blob		0z00112233.44556677.8899
-			List		[item, item]
-			Tuple		(item, item)
-			Dictionary	{key: value, key: value}
-			Class		class SomeName
-			Object		object of SomeName {lnum: 1, col: 3}
-			Enum		enum EnumName
-			EnumValue	enum name.value {name: str, ordinal: nr}
+
+		  {expr} type	result ~
+		  String	'string' (single quotes are doubled)
+		  Number	123
+		  Float		123.123456 or 1.123456e8
+		  Funcref	function('name')
+		  Blob		0z00112233.44556677.8899
+		  List		[item, item]
+		  Tuple		(item, item)
+		  Dictionary	{key: value, key: value}
+		  Class		class SomeName
+		  Object	object of SomeName {lnum: 1, col: 3}
+		  Enum		enum EnumName
+		  EnumValue	enum name.value {name: str, ordinal: nr}
 
 		When a |List|, |Tuple| or |Dictionary| has a recursive
 		reference it is replaced by "[...]" or "(...)" or "{...}".
@@ -11800,7 +12115,9 @@ strpart({src}, {start} [, {len} [, {chars}]])		*strpart()*
 strptime({format}, {timestring})			*strptime()*
 		The result is a Number, which is a unix timestamp representing
 		the date and time in {timestring}, which is expected to match
-		the format specified in {format}.
+		the format specified in {format}.  {timestring} is interpreted
+		as local time, so the Number returned depends on the time
+		zone, including the value of $TZ.
 
 		The accepted {format} depends on your system, thus this is not
 		portable!  See the manual page of the C function strptime()
@@ -11818,15 +12135,20 @@ strptime({format}, {timestring})			*strptime()*
 
 		See also |strftime()|.
 
-		Examples: >
-		  :echo strptime("%Y %b %d %X", "1997 Apr 27 11:49:23")
-<		  862156163 >
-		  :echo strftime("%c", strptime("%y%m%d %T", "970427 11:53:55"))
-<		  Sun Apr 27 11:53:55 1997 >
-		  :echo strftime("%c", strptime("%Y%m%d%H%M%S", "19970427115355") + 3600)
-<		  Sun Apr 27 12:53:55 1997
-
-		Can also be used as a |method|: >
+		Examples, converting each timestamp back with |strftime()|
+		so that the output does not depend on the time zone:
+>vim9
+		  vim9script
+		  const FORMAT: string = '%Y-%m-%d %H:%M:%S'
+		  echo strftime(FORMAT, strptime('%Y %b %d %T',
+		    '1997 Apr 27 11:49:23'))	# 1997-04-27 11:49:23
+		  echo strftime(FORMAT, strptime('%y%m%d %T',
+		    '970427 11:53:55'))		# 1997-04-27 11:53:55
+		  # adding an hour (3600 seconds) to a timestamp
+		  const T: number = '%Y%m%d%H%M%S'->strptime('19970427225959')
+		  echo FORMAT->strftime(T + 3600)	# 1997-04-27 23:59:59
+<
+		Can also be used as a |method|, as in the last line above: >
 			GetFormat()->strptime(timestring)
 <
 		Not available on all systems.  To check use: >
@@ -11939,8 +12261,8 @@ submatch({nr} [, {list}])				*submatch()* *E935*
 		Returns an empty string or list on error.
 
 		Examples: >
-			:s/\d\+/\=submatch(0) + 1/
-			:echo substitute(text, '\d\+', '\=submatch(0) + 1', '')
+		  :s/\d\+/\=submatch(0) + 1/
+		  :echo substitute(text, '\d\+', '\=submatch(0) + 1', '')
 <		This finds the first number in the line and adds one to it.
 		A line break is included as a newline character.
 
@@ -12073,8 +12395,9 @@ synID({lnum}, {col}, {trans})				*synID()*
 
 		Returns zero on error.
 
-		Example (echoes the name of the syntax item under the cursor): >
-			:echo synIDattr(synID(line("."), col("."), 1), "name")
+		Example (echoes the name of the syntax item under the cursor):
+>vim
+		  echo synIDattr(synID(line('.'), col('.'), 1), 'name')
 <
 		Return type: |Number|
 
@@ -12265,7 +12588,7 @@ system({expr} [, {input}])				*system()* *E677*
 
 		When {expr} is a String, the command executed is constructed
 		using several options:
-	'shell' 'shellcmdflag' 'shellxquote' {expr} 'shellredir' {tmp} 'shellxquote'
+		  'shell' 'shellcmdflag' 'sxq' {expr} 'shellredir' {tmp} 'sxq'
 		({tmp} is an automatically generated file name).
 		For Unix, braces are put around {expr} to allow for
 		concatenated commands.
@@ -12411,7 +12734,8 @@ tagfiles()						*tagfiles()*
 
 
 taglist({expr} [, {filename}])				*taglist()*
-		Returns a |List| of tags matching the regular expression {expr}.
+		Returns a |List| of tags matching the regular expression
+		{expr}.
 
 		If {filename} is passed it is used to prioritize the results
 		in the same way that |:tselect| does.  See |tag-priority|.
@@ -12460,8 +12784,8 @@ taglist({expr} [, {filename}])				*taglist()*
 
 
 tan({expr})						*tan()*
-		Return the tangent of {expr}, measured in radians, as a |Float|
-		in the range [-inf, inf].
+		Return the tangent of {expr}, measured in radians, as a
+		|Float| in the range [-inf, inf].
 		{expr} must evaluate to a |Float| or a |Number|.
 		Returns 0.0 if {expr} is not a |Float| or a |Number|.
 		Examples: >
@@ -12509,43 +12833,44 @@ tempname()					*tempname()* *temp-file-name*
 		Return type: |String|
 
 
-term_ functions are documented here: |terminal-function-details|
+term_ functions are documented here: |terminal-functions-details|
 
 
 terminalprops()						*terminalprops()*
-		Returns a |Dictionary| with properties of the terminal that Vim
-		detected from the response to |t_RV| request.  See
+		Returns a |Dictionary| with properties of the terminal that
+		Vim detected from the response to |t_RV| request.  See
 		|v:termresponse| for the response itself.  If |v:termresponse|
 		is empty most values here will be 'u' for unknown.
-		   cursor_style		whether sending |t_RS| works  **
-		   cursor_blink_mode	whether sending |t_RC| works  **
-		   underline_rgb	whether |t_8u| works **
-		   mouse		mouse type supported
-		   kitty		whether Kitty terminal was detected
-		   decrqm		whether sending DECRQM sequences work
-		   rgb			whether the terminal has true color  **
-		   undercurl		whether "\e[4:3m" gives undercurl  **
+		  cursor_style		whether sending |t_RS| works **
+		  cursor_blink_mode	whether sending |t_RC| works **
+		  underline_rgb		whether |t_8u| works **
+		  mouse			mouse type supported
+		  kitty			whether Kitty terminal was detected
+		  decrqm		whether sending DECRQM sequences work
+		  rgb			whether the terminal has true color **
+		  undercurl		whether "\e[4:3m" gives undercurl **
 
-		** value 'u' for unknown, 'y' for yes, 'n' for no
+		  ** value 'u' for unknown, 'y' for yes, 'n' for no
 
 		If the |+termresponse| feature is missing then the result is
 		an empty dictionary.
 
-		If "cursor_style" is 'y' then |t_RS| will be sent to request the
-		current cursor style.
+		If "cursor_style" is 'y' then |t_RS| will be sent to request
+		the current cursor style.
 		If "cursor_blink_mode" is 'y' then |t_RC| will be sent to
 		request the cursor blink status.
 		"cursor_style" and "cursor_blink_mode" are also set if |t_u7|
 		is not empty, Vim will detect the working of sending |t_RS|
 		and |t_RC| on startup.
 
-		When "underline_rgb" is not 'y', then |t_8u| will be made empty.
-		This avoids sending it to xterm, which would clear the colors.
+		When "underline_rgb" is not 'y', then |t_8u| will be made
+		empty.  This avoids sending it to xterm, which would clear the
+		colors.
 
 		When |t_Cs| is empty, Vim asks the terminal whether it takes
 		"\e[4:3m" for the curly underline.  When "undercurl" is 'y'
-		then |t_Cs| is set to "\e[4:3m" and |t_Ce| to "\e[4:0m", unless
-		they were set.
+		then |t_Cs| is set to "\e[4:3m" and |t_Ce| to "\e[4:0m",
+		unless they were set.
 
 		For "mouse" the value 'u' is unknown
 
@@ -12573,8 +12898,8 @@ timer_info([{id}])					*timer_info()*
 		returned.
 		When {id} is omitted information about all timers is returned.
 
-		For each timer the information is stored in a |Dictionary| with
-		these items:
+		For each timer the information is stored in a |Dictionary|
+		with these items:
 		    "id"	    the timer ID
 		    "time"	    time the timer was started with
 		    "remaining"	    time until the timer fires
@@ -12612,7 +12937,7 @@ timer_pause({timer}, {paused})				*timer_pause()*
 		{only available when compiled with the |+timers| feature}
 
 
-						*timer_start()* *timer* *timers*
+					*timer_start()* *timer* *timers*
 timer_start({time}, {callback} [, {options}])
 		Create a timer and return the timer ID.
 
@@ -12623,9 +12948,9 @@ timer_start({time}, {callback} [, {options}])
 		the main loop.
 
 		{callback} is the function to call.  It can be the name of a
-		function or a |Funcref|.  It is called with one argument, which
-		is the timer ID.  The callback is only invoked when Vim is
-		waiting for input.
+		function or a |Funcref|.  It is called with one argument,
+		which is the timer ID.  The callback is only invoked when Vim
+		is waiting for input.
 		If you want to show a message look at |popup_notification()|
 		to avoid interfering with what the user is doing.
 
@@ -12661,8 +12986,8 @@ timer_start({time}, {callback} [, {options}])
 
 timer_stop({timer})					*timer_stop()*
 		Stop a timer.  The timer callback will no longer be invoked.
-		{timer} is an ID returned by |timer_start()|, thus it must be a
-		Number.  If {timer} does not exist there is no error.
+		{timer} is an ID returned by |timer_start()|, thus it must be
+		a Number.  If {timer} does not exist there is no error.
 
 		Can also be used as a |method|: >
 			GetTimer()->timer_stop()
@@ -12744,17 +13069,16 @@ trim({text} [, {mask} [, {dir}]])			*trim()*
 		This function deals with multibyte characters properly.
 		Returns an empty string on error.
 
-		Examples: >
-			echo trim("   some text ")
-<		returns "some text" >
-			echo trim("  \r\t\t\r RESERVE \t\n\x0B\xA0") .. "_TAIL"
-<		returns "RESERVE_TAIL" >
-			echo trim("rm<Xrm<>X>rrm", "rm<>")
-<		returns "Xrm<>X" (characters in the middle are not removed) >
-			echo trim("  vim  ", " ", 2)
-<		returns "  vim"
-
-		Can also be used as a |method|: >
+		Examples:
+>vim9
+		  vim9script
+		  echo trim("\tOnly \t\t", "\x09") .. 'tabs'	# Only tabs
+		  echo trim("	 something ", '', 1) .. '<<'	# something <<
+		  echo trim(" \r\t\ R \n\x0B\xA0") .. "_TAIL"	# R_TAIL
+		  echo trim("rm<Xrm<>X>rrm", "rm<>")		# Xrm<>X
+		  echo "    vim  "->trim(" ", 2)		#     vim
+<
+		Can also be used as a |method|, as in the last line above: >
 			GetText()->trim()
 <
 		Return type: |String|
@@ -12856,8 +13180,8 @@ undofile({name})					*undofile()*
 		If {name} is empty undofile() returns an empty string, since a
 		buffer without a file name will not write an undo file.
 		Useful in combination with |:wundo| and |:rundo|.
-		When compiled without the |+persistent_undo| option this always
-		returns an empty string.
+		When compiled without the |+persistent_undo| option this
+		always returns an empty string.
 
 		Can also be used as a |method|: >
 			GetFilename()->undofile()
@@ -13064,24 +13388,26 @@ virtcol({expr} [, {list} [, {winid}]])			*virtcol()*
 
 		Note that only marks in the current file can be used.
 
-		Examples: >
-			" With text "foo^Lbar" and cursor on the "^L":
-
-			virtcol(".")	" returns 5
-			virtcol(".", 1)	" returns [4, 5]
-			virtcol("$")	" returns 9
-
-			" With text "	  there", with 't at 'h':
-
-			virtcol("'t")	" returns 6
+		Examples (when the following script is selected in
+		|linewise-visual| mode and sourced):
+>vim9
+		  vim9script
+		  echo virtcol(".")	# 8
+		  echo virtcol(".", 1)	# [1, 8]
+		  echo virtcol("$")	# 29
 <
 		The first column is 1.  0 or [0, 0] is returned for an error.
 
-		A more advanced example that echoes the maximum length of
-		all lines: >
-		    echo max(map(range(1, line('$')), "virtcol([v:val, '$'])"))
-
-<		Can also be used as a |method|: >
+		A more advanced example, echoing the line containing the
+		maximum screen column of all lines in this buffer and the
+		line's screen column:
+>vim9
+		  vim9script
+		  echo range(1, line('$'))
+		    ->mapnew((_, ln) => [ln, virtcol([ln, '$'])])
+		    ->reduce((acc, val) => val[1] > acc[1] ? val : acc)
+<
+		Can also be used as a |method|: >
 			GetPos()->virtcol()
 <
 		Return type: |Number|
@@ -13300,7 +13626,7 @@ win_move_separator({winid}, {offset})			*win_move_separator()*
 		Return type: |Number|
 
 
-win_move_statusline({winid}, {offset})			*win_move_statusline()*
+win_move_statusline({winid}, {offset})		*win_move_statusline()*
 		Move window {winid}'s status line (i.e., the bottom border) by
 		{offset} rows, as if being dragged by the mouse.  {winid} can
 		be a window number or |window-ID|.  A positive {offset} moves
@@ -13345,7 +13671,8 @@ win_splitmove({winid}, {target} [, {options}])		*win_splitmove()*
 
 		Returns zero for success, non-zero for failure.
 
-		{options} is a |Dictionary| with the following optional entries:
+		{options} is a |Dictionary| with the following optional
+		entries:
 		  "vertical"	When TRUE, the split is created vertically,
 				like with |:vsplit|.
 		  "rightbelow"	When TRUE, the split is made below or to the
@@ -13775,11 +14102,12 @@ hurd			GNU/Hurd version of Vim
 iconv			Can use iconv() for conversion.
 image			Compiled with the popup window "image" attribute.
 			See |popup-image|.
-image_cairo		Compiled with the Cairo image backend (GTK2 and GTK3 GUI).
+image_cairo		Compiled with the Cairo image backend (GTK2 and GTK3
+			GUI).
 image_gdi		Compiled with the GDI image backend (Windows GUI).
 image_gdk		Compiled with the GDK image backend (GTK4 GUI).
-image_kitty		Compiled with the kitty graphics protocol image backend
-			(terminal).
+image_kitty		Compiled with the kitty graphics protocol image
+			backend (terminal).
 image_sixel		Compiled with the DEC sixel image backend (terminal).
 insert_expand		Compiled with support for CTRL-X expansion commands in
 			Insert mode. (always true)
@@ -13803,15 +14131,16 @@ mac			Any Macintosh version of Vim  cf. osx
 macunix			Synonym for osxdarwin
 menu			Compiled with support for |:menu|.
 mksession		Compiled with support for |:mksession|.
-modify_fname		Compiled with file name modifiers. |filename-modifiers|
-			(always true)
+modify_fname		Compiled with file name modifiers.
+			|filename-modifiers| (always true)
 mouse			Compiled with support for mouse.
 mouse_dec		Compiled with support for Dec terminal mouse.
 mouse_gpm		Compiled with support for gpm (Linux console mouse)
 mouse_gpm_enabled	GPM mouse is working
 mouse_netterm		Compiled with support for netterm mouse.
 mouse_pterm		Compiled with support for qnx pterm mouse.
-mouse_sysmouse		Compiled with support for sysmouse (*BSD console mouse)
+mouse_sysmouse		Compiled with support for sysmouse (*BSD console
+			mouse)
 mouse_sgr		Compiled with support for sgr mouse.
 mouse_urxvt		Compiled with support for urxvt mouse.
 mouse_xterm		Compiled with support for xterm mouse.
@@ -13838,10 +14167,12 @@ profile			Compiled with |:profile| support.
 prof_nsec		Profile results are in nanoseconds.
 python			Python 2.x interface available. |has-python|
 python_compiled		Compiled with Python 2.x interface. |has-python|
-python_dynamic		Python 2.x interface is dynamically loaded. |has-python|
+python_dynamic		Python 2.x interface is dynamically loaded.
+			|has-python|
 python3			Python 3.x interface available. |has-python|
 python3_compiled	Compiled with Python 3.x interface. |has-python|
-python3_dynamic		Python 3.x interface is dynamically loaded. |has-python|
+python3_dynamic		Python 3.x interface is dynamically loaded.
+			|has-python|
 python3_stable		Python 3.x interface is using Python Stable ABI.
 			|has-python|
 pythonx			Python 2.x and/or 3.x interface available. |python_x|
