@@ -4062,7 +4062,7 @@ store_aff_word(
     size_t	wordlen = STRLEN(word);
     int		use_condit;
     garray_T	*idx;
-    unsigned	afffl[MAXLINELEN];	// flags in "afflist", sorted
+    unsigned	*afffl;			// flags in "afflist", sorted
     int		nflags = 0;
     int		fi;
     char_u	*fp;
@@ -4077,6 +4077,9 @@ store_aff_word(
     // Collect the flags in "afflist" and sort them, so that a flag listed more
     // than once is handled once.  A flag takes at least one byte of "afflist",
     // so there is room for all of them in "afffl".
+    afffl = ALLOC_MULT(unsigned, STRLEN(afflist) + 1);
+    if (afffl == NULL)
+	return FAIL;
     for (fp = afflist; *fp != NUL; )
     {
 	flag = aff_next_flag(affile->af_flagtype, &fp);
@@ -4349,6 +4352,7 @@ store_aff_word(
 	}
     }
 
+    vim_free(afffl);
     return retval;
 }
 
