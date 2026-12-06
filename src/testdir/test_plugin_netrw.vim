@@ -740,6 +740,24 @@ func Test_netrw_browse_keeps_mtime()
   endtry
 endfunc
 
+" Files opened from a listing must respect 'swapfile' (see #22124), only the
+" listing buffer itself has to be created without one (see #18854).
+func Test_netrw_edit_file_swapfile()
+  let dir = getcwd() .. '/Xnetrwswap'
+  call mkdir(dir, 'pR')
+  call writefile(['swap'], dir .. '/Xswapfile')
+  try
+    exe 'Explore' dir
+    call search('^Xswapfile$')
+    exe "normal \<CR>"
+    call assert_equal('Xswapfile', expand('%:t'))
+    call assert_true(&swapfile)
+    call assert_notequal('', swapname('%'))
+  finally
+    bwipe!
+  endtry
+endfunc
+
 func Test_netrw_hostname()
   let valid_hostnames = [
   \   'localhost',
