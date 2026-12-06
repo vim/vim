@@ -509,6 +509,18 @@ gui_init_check(void)
     return result;
 }
 
+#if defined(FEAT_MENU) && (defined(FEAT_GUI_X11) || defined(FEAT_GUI_GTK) \
+	    || defined(FEAT_GUI_MSWIN) || defined(FEAT_GUI_PHOTON) \
+	    || defined(FEAT_GUI_HAIKU)) \
+	    && defined(FEAT_TOOLBAR)
+# define USE_BITMAP_RTP
+// 'runtimepath' entries that have a "bitmaps" directory, used while creating
+// the initial menus.
+static bool	s_bitmap_rtp_active = false;
+static bool	s_bitmap_rtp_built = false;
+static char_u	*s_bitmap_rtp = NULL;
+#endif
+
 /*
  * This is the call which starts the GUI.
  */
@@ -735,7 +747,15 @@ gui_init(void)
     gui_create_scrollbar(&gui.bottom_sbar, SBAR_BOTTOM, NULL);
 
 #ifdef FEAT_MENU
+# ifdef USE_BITMAP_RTP
+    s_bitmap_rtp_active = true;
+# endif
     gui_create_initial_menus(root_menu);
+# ifdef USE_BITMAP_RTP
+    s_bitmap_rtp_active = false;
+    s_bitmap_rtp_built = false;
+    VIM_CLEAR(s_bitmap_rtp);
+# endif
 #endif
 #ifdef FEAT_SIGN_ICONS
     sign_gui_started();
@@ -5237,6 +5257,59 @@ gfp_setname(char_u *fname, void *cookie)
 	STRCPY(gfp_buffer, fname);
 }
 
+# ifdef USE_BITMAP_RTP
+/*
+ * Build a copy of 'runtimepath' with only the entries that have a "bitmaps"
+ * directory.  The result does not depend on the bitmap extension.
+ */
+    static void
+gui_build_bitmap_rtp(void)
+{
+    garray_T	ga;
+    char_u	*rtp = p_rtp;
+    char_u	buf[MAXPATHL];
+    char_u	dirbuf[MAXPATHL];
+
+    ga_init2(&ga, 1, 256);
+    while (*rtp != NUL)
+    {
+	size_t	len = (size_t)copy_option_part(&rtp, buf, MAXPATHL, ",");
+
+	if (len == 0)
+	    continue;
+
+	// Keep entries that need expanding, they cannot be checked here.
+	if (!(buf[0] == '~' || vim_strpbrk(buf, (char_u *)"$%`") != NULL
+		    || mch_has_exp_wildcard(buf)))
+	{
+	    if (len + STRLEN_LITERAL("/bitmaps") >= MAXPATHL)
+		continue;
+	    vim_snprintf((char *)dirbuf, sizeof(dirbuf), "%s%sbitmaps",
+		    buf, after_pathsep(buf, buf + len) ? "" : PATHSEPSTR);
+	    if (!mch_isdir(dirbuf))
+		continue;
+	}
+
+	if (ga.ga_len > 0)
+	    ga_append(&ga, ',');
+	for (size_t i = 0; i < len; ++i)
+	{
+	    if (buf[i] == ',')
+		ga_append(&ga, '\\');
+	    ga_append(&ga, buf[i]);
+	}
+    }
+    if (ga.ga_len > 0)
+    {
+	ga_append(&ga, NUL);
+	s_bitmap_rtp = ga.ga_data;
+    }
+    else
+	ga_clear(&ga);
+    s_bitmap_rtp_built = true;
+}
+# endif
+
 /*
  * Find the path of bitmap "name" with extension "ext" in 'runtimepath'.
  * Return FAIL for failure and OK if buffer[MAXPATHL] contains the result.
@@ -5247,6 +5320,19 @@ gui_find_bitmap(char_u *name, char_u *buffer, char *ext)
     if (STRLEN(name) > MAXPATHL - 14)
 	return FAIL;
     vim_snprintf((char *)buffer, MAXPATHL, "bitmaps/%s.%s", name, ext);
+# ifdef USE_BITMAP_RTP
+    if (s_bitmap_rtp_active)
+    {
+	if (!s_bitmap_rtp_built)
+	    gui_build_bitmap_rtp();
+	if (s_bitmap_rtp == NULL
+		|| do_in_path(s_bitmap_rtp, "", buffer, 0, gfp_setname,
+							      buffer) == FAIL
+							    || *buffer == NUL)
+	    return FAIL;
+	return OK;
+    }
+# endif
     if (do_in_runtimepath(buffer, 0, gfp_setname, buffer) == FAIL
 							    || *buffer == NUL)
 	return FAIL;
