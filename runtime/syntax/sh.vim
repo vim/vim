@@ -259,7 +259,17 @@ call s:GenerateBracketExpressionItems({'itemGroup': 'shBracketExpr', 'bracketGro
 
 " Generate items for a command, its options and arguments {{{1
 " =======================================================
-let s:todo = [[]]
+let s:todo = [[], []]
+
+if exists("b:is_kornshell") || exists("b:is_bash")
+    fun! s:RedirectionHeadChars() abort
+        return '\%(\\\=\d\+\)\=\%([<>]\|&>\)'
+    endfun
+else
+    fun! s:RedirectionHeadChars() abort
+        return '\%(\\\=\d\+\)\=[<>]'
+    endfun
+endif
 
 " Note that the following function can be invoked as many times as necessary
 " provided that (1) all its invocations occur before the handwritten syntax
@@ -274,6 +284,8 @@ fun! s:GenerateCmdOptAndArgItems(dict) abort
     let groupsToContain = a:dict.groupsToContain
     let itemGroup = a:dict.itemGroup
     let itemPattern = a:dict.itemPattern
+    let cmdAnyRedir = itemGroup . 'CmdAnyRedir'
+    let cmdArgRedir = itemGroup . 'CmdArgRedir'
     let cmdArg = itemGroup . 'CmdArg'
     let cmdArgOnly = itemGroup . 'CmdArgOnly'
     let cmdArgsOnly = itemGroup . 'CmdArgsOnly'
@@ -285,28 +297,40 @@ fun! s:GenerateCmdOptAndArgItems(dict) abort
     " arguments after "--".)
 
     " Other arguments.
-    exec 'syn match ' . cmdArgOnly . ' "\S" contained contains=' . groupsToContain . ' skipwhite nextgroup=@' . cmdArgsOnly
-    exec 'syn match ' . cmdArg . ' "\S" contained contains=' . groupsToContain . ' skipwhite nextgroup=@' . cmdOptsArgs
+    exec 'syn match ' . cmdArgOnly . ' "\S" contained contains=' . cmdArgRedir . ',' . groupsToContain . ' skipwhite nextgroup=@' . cmdArgsOnly
+    exec 'syn match ' . cmdArg . ' "\S" contained contains=' . cmdAnyRedir . ',' . groupsToContain . ' skipwhite nextgroup=@' . cmdOptsArgs
     " Any options.
     exec 'syn match ' . cmdOpt . ' "-\S" contained transparent contains=shOption skipwhite nextgroup=@' . cmdOptsArgs
     " The sentinel argument to delimit optionless (trailing) arguments.
     exec 'syn match ' . cmdArg . ' "--\%(\s\|\\\=$\)\@=" contained skipwhite nextgroup=@' . cmdArgsOnly
 
+    " Redirection.
+    call add(s:todo[0], 'syn match ' . cmdArgRedir . ' "' . s:RedirectionHeadChars() . '" contained transparent contains=shRedir skipwhite nextgroup=@shRedirWordList,' . cmdArgRedir . 'Word')
+    call add(s:todo[0], 'syn match ' . cmdAnyRedir . ' "' . s:RedirectionHeadChars() . '" contained transparent contains=shRedir skipwhite nextgroup=@shRedirWordList,' . cmdAnyRedir . 'Word')
+    call add(s:todo[0], 'syn match ' . cmdArgRedir . ' "\%(\\\=\d\+\)\=[<>]&" contained transparent contains=shRedir skipwhite nextgroup=@' . cmdArgsOnly . ',' . cmdArgRedir . 'FileDescriptor')
+    call add(s:todo[0], 'syn match ' . cmdAnyRedir . ' "\%(\\\=\d\+\)\=[<>]&" contained transparent contains=shRedir skipwhite nextgroup=@' . cmdOptsArgs . ',' . cmdAnyRedir . 'FileDescriptor')
+    call add(s:todo[0], 'syn match ' . cmdArgRedir . 'FileDescriptor "\<\d\+" contained transparent contains=shFileDescriptor skipwhite nextgroup=shOperator,shQuickComment,@' . cmdArgsOnly)
+    call add(s:todo[0], 'syn match ' . cmdAnyRedir . 'FileDescriptor "\<\d\+" contained transparent contains=shFileDescriptor skipwhite nextgroup=shOperator,shQuickComment,@' . cmdOptsArgs)
+    call add(s:todo[0], 'syn match ' . cmdArgRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+" contained contains=shEscape skipwhite nextgroup=shOperator,shQuickComment,@' . cmdArgsOnly)
+    call add(s:todo[0], 'syn match ' . cmdAnyRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+" contained contains=shEscape skipwhite nextgroup=shOperator,shQuickComment,@' . cmdOptsArgs)
+    call add(s:todo[0], 'syn match ' . cmdArgRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+[&;|]" contained contains=shEscape,shOperator')
+    call add(s:todo[0], 'syn match ' . cmdAnyRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+[&;|]" contained contains=shEscape,shOperator')
+
     " Line continuation.
-    call add(s:todo[0], 'syn match ' . cmdArgOnly . 'WrapLineOperator "\\$" contained transparent contains=shWrapLineOperator skipnl skipwhite nextgroup=@' . cmdArgsOnly)
-    call add(s:todo[0], 'syn match ' . cmdArg . 'WrapLineOperator "\\$" contained transparent contains=shWrapLineOperator skipnl skipwhite nextgroup=@' . cmdOptsArgs)
+    call add(s:todo[1], 'syn match ' . cmdArgOnly . 'WrapLineOperator "\\$" contained transparent contains=shWrapLineOperator skipnl skipwhite nextgroup=@' . cmdArgsOnly)
+    call add(s:todo[1], 'syn match ' . cmdArg . 'WrapLineOperator "\\$" contained transparent contains=shWrapLineOperator skipnl skipwhite nextgroup=@' . cmdOptsArgs)
 
     " Comment-like arguments.
-    call add(s:todo[0], 'syn match ' . cmdArgOnly . ' "[^[:blank:];&|]\\\n#" contained contains=shWrapLineOperator skipwhite nextgroup=@' . cmdArgsOnly)
-    call add(s:todo[0], 'syn match ' . cmdArg . ' "[^[:blank:];&|]\\\n#" contained contains=shWrapLineOperator skipwhite nextgroup=@' . cmdOptsArgs)
-    call add(s:todo[0], 'syn match ' . cmdArgOnly . ' "\\[[:blank:];&|]\=#" contained contains=shEscape skipwhite nextgroup=@' . cmdArgsOnly)
-    call add(s:todo[0], 'syn match ' . cmdArg . ' "\\[[:blank:];&|]\=#" contained contains=shEscape skipwhite nextgroup=@' . cmdOptsArgs)
+    call add(s:todo[1], 'syn match ' . cmdArgOnly . ' "[^[:blank:];&|]\\\n#" contained contains=shWrapLineOperator skipwhite nextgroup=@' . cmdArgsOnly)
+    call add(s:todo[1], 'syn match ' . cmdArg . ' "[^[:blank:];&|]\\\n#" contained contains=shWrapLineOperator skipwhite nextgroup=@' . cmdOptsArgs)
+    call add(s:todo[1], 'syn match ' . cmdArgOnly . ' "\\[[:blank:];&|]\=#" contained contains=shEscape skipwhite nextgroup=@' . cmdArgsOnly)
+    call add(s:todo[1], 'syn match ' . cmdArg . ' "\\[[:blank:];&|]\=#" contained contains=shEscape skipwhite nextgroup=@' . cmdOptsArgs)
 
     " This command.
     exec 'syn match ' . itemGroup . ' "' . itemPattern . '" skipwhite nextgroup=@' . cmdOptsArgs
 
-    exec 'syn cluster ' . cmdArgsOnly . ' contains=' . cmdArgOnly . ',shOperator,shRedir,' . cmdArgOnly . 'WrapLineOperator,shQuickComment'
-    exec 'syn cluster ' . cmdOptsArgs . ' contains=' . cmdOpt . ',' . cmdArg . ',shOperator,shRedir,' . cmdArg . 'WrapLineOperator,shQuickComment'
+    exec 'syn cluster ' . cmdArgsOnly . ' contains=' . cmdArgOnly . ',shOperator,' . cmdArgRedir . ',' . cmdArgOnly . 'WrapLineOperator,shQuickComment'
+    exec 'syn cluster ' . cmdOptsArgs . ' contains=' . cmdOpt . ',' . cmdArg . ',shOperator,' . cmdAnyRedir . ',' . cmdArg . 'WrapLineOperator,shQuickComment'
 
     if has_key(a:dict, 'argGroup') && !exists("g:skip_sh_syntax_inits")
         exec 'hi def link ' . cmdArgOnly . ' ' . a:dict.argGroup
@@ -386,6 +410,7 @@ syn cluster shSubShList	contains=shBracketExpr,@shCommandSubList,shCommandSubBQ,
 syn cluster shTestList	contains=shArithmetic,shBracketExpr,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shCtrlSeq,shDeref,shDerefSimple,shDoubleQuote,shSpecialDQ,shExDoubleQuote,shExpr,shExSingleQuote,shNumber,shOperator,shSingleQuote,shTest,shTestOpr
 syn cluster shNoZSList	contains=shSpecialNoZS
 syn cluster shForList	contains=shTestOpr,shNumber,shDerefSimple,shDeref,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shArithmetic
+syn cluster shRedirWordList	contains=shArithmetic,shCommandSub,shCommandSubBQ,shDeref,shDerefSimple,shSingleQuote,shDoubleQuote
 
 " Echo & Print: {{{1
 " ============
@@ -637,12 +662,50 @@ if exists("b:is_kornshell") || exists("b:is_bash")
 endif
 syn match   shPattern	"\<\S\+\())\)\@="	contained contains=shExSingleQuote,shSingleQuote,shExDoubleQuote,shDoubleQuote,shDeref
 
-" File Redirection Highlighted As Operators: {{{1
-"===========================================
-syn match      shRedir	"\d\=>\(&[-0-9]\)\=" contains=shNumber
-syn match      shRedir	"\d\=>>-\=" contains=shNumber
-syn match      shRedir	"\d\=<\(&[-0-9]\)\=" contains=shNumber
-syn match      shRedir	"\d<<-\=" contains=shNumber
+" File Redirection: {{{1
+"==================
+for s:item in remove(s:todo, 0)
+    exec s:item
+endfor
+
+" > <
+syn match      shRedir	"\%(\\\=\d\+\)\=[><]"	contains=shNonFileDescriptor,shFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shRedirWord
+if exists("b:is_ksh93") || exists("b:is_bash")
+    " >&-, <&-, >& $x, <& $x
+    syn match      shRedir	"\%(\\\=\d\+\)\=[><]&"	contains=shNonFileDescriptor,shFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shFileDescriptor,shRedirWord
+    if exists("b:is_ksh93")
+        syn match      shRedir	"{\k\+}[><]&\="	contains=shVarFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shFileDescriptor,shRedirWord
+    else
+        syn match      shRedir	"{\h\w*}[><]&\="	contains=shVarFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shFileDescriptor,shRedirWord
+    endif
+else
+    syn match      shRedir	"\%(\\\=\d\+\)\=[><]&\%(-\|\d\+\)"	contains=shNonFileDescriptor,shFileDescriptor
+endif
+if exists("b:is_kornshell")
+    " >| >;
+    syn match      shRedir	"\%(\\\=\d\+\)\=>[|;]"	contains=shNonFileDescriptor,shFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shRedirWord
+    " <> <>;
+    syn match      shRedir	"\%(\\\=\d\+\)\=<>;\="	contains=shNonFileDescriptor,shFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shRedirWord
+else
+    " >|
+    syn match      shRedir	"\%(\\\=\d\+\)\=>|"	contains=shNonFileDescriptor,shFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shRedirWord
+    " <>
+    syn match      shRedir	"\%(\\\=\d\+\)\=<>"	contains=shNonFileDescriptor,shFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shRedirWord
+endif
+syn match      shRedir	"\%(\\\=\d\+\)\=>>"	contains=shNonFileDescriptor,shFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shRedirWord
+syn match      shRedir	"\%(\\\=\d\+\)<<-\="	contains=shNonFileDescriptor,shFileDescriptor	skipwhite	nextgroup=@shRedirWordList,shRedirWord
+if exists("b:is_kornshell") || exists("b:is_bash")
+    " &> &>> (also run-on operators and words, &>\>)
+    syn match  shRedir	"&>>\="	skipwhite	nextgroup=@shRedirWordList,shRedirWord
+endif
+if exists("b:is_ksh93") || exists("b:is_bash")
+    syn region      shVarFileDescriptor	matchgroup=Delimiter start="{" end="}"	contained
+endif
+syn match      shRedirWord	"\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+"	contained	contains=shEscape	skipwhite	nextgroup=shOperator,shQuickComment
+syn match      shRedirWord	"\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+[&;|]"	contained	contains=shEscape,shOperator
+" Guard against word tearing between "shCtrlSeq" & "shRedir", e.g. \1234>out.
+syn match      shNonFileDescriptor	"\\\=\d\+"	contained	contains=shCtrlSeq
+syn match      shFileDescriptor	"\<\d\+"	contained
 
 " Comments: {{{1
 "==========
@@ -1002,6 +1065,7 @@ if !exists("skip_sh_syntax_inits")
     hi def link shDoubleQuote	shString
     hi def link shEcho	shStatement
     hi def link shEchoQuote	shString
+    hi def link shFileDescriptor	shNumber
     hi def link shForPP	shLoop
     hi def link shEmbeddedEcho	shString
     hi def link shEscape	shCommandSub
@@ -1013,6 +1077,7 @@ if !exists("skip_sh_syntax_inits")
     hi def link shLoop	shStatement
     hi def link shSpecialNxt	shSpecial
     hi def link shNoQuote	shDoubleQuote
+    hi def link shNonFileDescriptor	shNumber
     hi def link shOption	shCommandSub
     hi def link shPattern	shString
     hi def link shParen	shArithmetic
@@ -1139,6 +1204,7 @@ delc ShDefSynErrRule
 delfun s:ScanAndCondExecSynErrCmd
 delfun s:GenerateBracketExpressionItems
 delfun s:GenerateCmdOptAndArgItems
+delfun s:RedirectionHeadChars
 delfun s:GenerateNestedBQCmdSubItems
 
 " Set Current Syntax: {{{1
