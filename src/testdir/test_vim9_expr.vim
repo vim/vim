@@ -2138,6 +2138,43 @@ def Test_expr6_list_add()
 enddef
 
 " test multiply, divide, modulo
+" v:numbermin divided by -1 does not fit in a Number
+def Test_expr7_numbermin()
+  var lines =<< trim END
+      VAR n = v:numbermin
+      VAR m = -1
+      call assert_equal(v:numbermax, n / m)
+      call assert_equal(0, n % m)
+      VAR k = n
+      LET k /= m
+      call assert_equal(v:numbermax, k)
+      LET k = n
+      LET k %= m
+      call assert_equal(0, k)
+      VAR l = [n]
+      LET l[0] %= m
+      call assert_equal([0], l)
+  END
+  v9.CheckLegacyAndVim9Success(lines)
+
+  lines =<< trim END
+      vim9script
+      def Div(a: any, b: any): any
+        return a / b
+      enddef
+      def Mod(a: any, b: any): any
+        return a % b
+      enddef
+      def Folded(): number
+        return (-9223372036854775807 - 1) % -1
+      enddef
+      assert_equal(v:numbermax, Div(v:numbermin, -1))
+      assert_equal(0, Mod(v:numbermin, -1))
+      assert_equal(0, Folded())
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
 def Test_expr7()
   var lines =<< trim END
       assert_equal(36, 6 * 6)

@@ -5693,12 +5693,12 @@ exec_instructions(ectx_T *ectx)
 			case EXPR_DIV:  if (arg2 == 0)
 					    div_zero = TRUE;
 					else
-					    res = arg1 / arg2;
+					    res = num_divide(arg1, arg2, NULL);
 					break;
 			case EXPR_REM:  if (arg2 == 0)
 					    div_zero = TRUE;
 					else
-					    res = arg1 % arg2;
+					    res = num_modulus(arg1, arg2, NULL);
 					break;
 			case EXPR_SUB: res = arg1 - arg2; break;
 			case EXPR_ADD: res = arg1 + arg2; break;
