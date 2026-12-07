@@ -1145,6 +1145,33 @@ apply_cursorline_highlight(
 }
 #endif
 
+#ifdef FEAT_PROP_POPUP
+/*
+ * Skip up to *cells columns of virtual text and update the counters.
+ */
+    static int
+skip_virt_text_cells(winlinevars_T *wlv, int *cells, int *skipped)
+{
+    while (*cells > 0 && wlv->n_extra > 0)
+    {
+	int len = mb_ptr2len(wlv->p_extra);
+	int width = ptr2cells(wlv->p_extra);
+
+	if (len > wlv->n_extra)
+	    len = wlv->n_extra;
+	wlv->p_extra += len;
+	wlv->n_extra -= len;
+	wlv->n_attr_skip -= width;
+	*cells -= width;
+	if (skipped != NULL)
+	    *skipped += width;
+    }
+    if (wlv->n_attr_skip < 0)
+	wlv->n_attr_skip = 0;
+    return wlv->n_extra == 0;
+}
+#endif
+
 /*
  * Display line "lnum" of window "wp" on the screen.
  * Start at row "startrow", stop when "endrow" is reached.
@@ -1192,6 +1219,11 @@ win_line(
 					// w_skipcol or concealing
     int		skipped_cells = 0;	// nr of skipped cells for virtual text
 					// to be added to wlv.vcol later
+#ifdef FEAT_PROP_POPUP
+    int		text_prop_skip_cells = 0; // nr of cells of virtual text after
+					// the line to skip when the line ends
+					// left of the window
+#endif
     int		fromcol_prev = -2;	// start of inverting after cursor
     int		noinvcur = FALSE;	// don't invert the cursor
     int		lnum_in_visual_area = FALSE;
@@ -1923,7 +1955,14 @@ win_line(
 #endif
 	     virtual_active() ||
 	     (VIsual_active && wp->w_buffer == curwin->w_buffer)))
+	{
+#ifdef FEAT_PROP_POPUP
+	    // Virtual text after the line starts at the end of the line, the
+	    // part left of the window must still be skipped.
+	    text_prop_skip_cells = v - wlv.vcol;
+#endif
 	    wlv.vcol = v;
+	}
 
 	// Handle a character that's not completely on the screen: Put ptr at
 	// that character but skip the first few screen characters.
@@ -2477,30 +2516,34 @@ win_line(
 			    skip_cells = 0;
 			}
 
+			// Virtual text after a line that ends left of the
+			// window, while "wlv.vcol" is already at the first
+			// window column.
+			if (text_prop_skip_cells > 0 && tp->tp_col == MAXCOL
+				&& (tp->tp_flags & (TP_FLAG_ALIGN_RIGHT
+						    | TP_FLAG_ALIGN_ABOVE
+						    | TP_FLAG_ALIGN_BELOW)) == 0)
+			{
+			    // "wlv.vcol" is already at the window start, so do
+			    // not count these cells in "skipped_cells".
+			    if (skip_virt_text_cells(&wlv, &text_prop_skip_cells,
+									NULL))
+				bail_out = TRUE;
+			    else
+				text_prop_skip_cells = 0;
+			}
+
 			// If the text didn't reach until the first window
 			// column we need to skip cells.
 			if (skip_cells > 0 && (wp->w_p_wrap || !above))
 			{
-			    if (wlv.n_extra > skip_cells)
-			    {
-				wlv.n_extra -= skip_cells;
-				wlv.p_extra += skip_cells;
-				wlv.n_attr_skip -= skip_cells;
-				if (wlv.n_attr_skip < 0)
-				    wlv.n_attr_skip = 0;
-				skipped_cells += skip_cells;
-				skip_cells = 0;
-			    }
-			    else
-			    {
+			    if (skip_virt_text_cells(&wlv, &skip_cells,
+							      &skipped_cells))
 				// the whole text is left of the window, drop
 				// it and advance to the next one
-				skip_cells -= wlv.n_extra;
-				skipped_cells += wlv.n_extra;
-				wlv.n_extra = 0;
-				wlv.n_attr_skip = 0;
 				bail_out = TRUE;
-			    }
+			    else
+				skip_cells = 0;
 			}
 
 			// If another text prop follows the condition below at
