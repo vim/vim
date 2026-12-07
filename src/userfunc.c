@@ -1538,8 +1538,9 @@ lambda_function_body(
 	    else
 		plen = STRLEN(p);
 	    pnl = vim_strnsave((char_u *)"\n", plen + 1);
-	    if (pnl != NULL)
-		mch_memmove(pnl + 1, p, plen + 1);
+	    if (pnl == NULL)
+		goto erret;
+	    mch_memmove(pnl + 1, p, plen + 1);
 	    ((char_u **)gap->ga_data)[gap->ga_len++] = pnl;
 	    ((char_u **)freegap->ga_data)[freegap->ga_len++] = pnl;
 	}
@@ -1558,8 +1559,9 @@ lambda_function_body(
 	    plen = 1;
 	}
 	pnl = vim_strnsave((char_u *)"\n", plen + 1);
-	if (pnl != NULL)
-	    mch_memmove(pnl + 1, last, plen + 1);
+	if (pnl == NULL)
+	    goto erret;
+	mch_memmove(pnl + 1, last, plen + 1);
 	((char_u **)gap->ga_data)[gap->ga_len++] = pnl;
 	((char_u **)freegap->ga_data)[freegap->ga_len++] = pnl;
     }
@@ -1569,14 +1571,16 @@ lambda_function_body(
 	garray_T *tfgap = &evalarg->eval_tofree_ga;
 
 	// Something comes after the "}".
-	*arg = eap.nextcmd;
-
 	// "arg" points into cmdline, need to keep the line and free it later.
-	if (ga_grow(tfgap, 1) == OK)
+	if (ga_grow(tfgap, 1) == FAIL)
 	{
-	    ((char_u **)(tfgap->ga_data))[tfgap->ga_len++] = cmdline;
-	    evalarg->eval_using_cmdline = TRUE;
+	    vim_free(cmdline);
+	    *arg = (char_u *)"";
+	    goto erret;
 	}
+	*arg = eap.nextcmd;
+	((char_u **)(tfgap->ga_data))[tfgap->ga_len++] = cmdline;
+	evalarg->eval_using_cmdline = TRUE;
     }
     else
 	*arg = (char_u *)"";
