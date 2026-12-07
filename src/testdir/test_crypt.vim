@@ -515,4 +515,31 @@ func Test_crypt_sodium_short_body()
   set key=
 endfunc
 
+" Reading a line longer than a decryption block, where a multibyte character
+" is split between two blocks, used to write past the end of the buffer.
+func Test_crypt_sodium_long_line()
+  CheckFeature sodium
+
+  let text = [repeat("\u65e5", 20000), 'last']
+  for cm in ['xchacha20', 'xchacha20v2']
+    exe 'set cryptmethod=' .. cm
+    call delete('Xcrypt_long_line')
+    new Xcrypt_long_line
+    call setline(1, text)
+    try
+      call feedkeys(":X\<CR>foobar\<CR>foobar\<CR>", 'xt')
+    catch /^Vim\%((\a\+)\)\=:E1230:/ " sodium_mlock() not possible, may happen at Github CI
+      throw 'Skipped: sodium_mlock() not possible'
+    endtry
+    w!
+    bwipe!
+    call feedkeys(":new Xcrypt_long_line\<CR>foobar\<CR>", 'xt')
+    call assert_equal(text, getline(1, '$'), cm)
+    set key=
+    bwipe!
+  endfor
+  call delete('Xcrypt_long_line')
+  set cryptmethod&
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
