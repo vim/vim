@@ -234,6 +234,8 @@ size_t vterm_input_write(VTerm *vt, const char *bytes, size_t len)
         long *arg = &vt->parser.v.csi.args[vt->parser.v.csi.argi];
         int digit = c - '0';
 
+        if(vt->parser.v.csi.argi >= CSI_ARGS_MAX-1)
+          break;
         if(*arg == CSI_ARG_MISSING)
           *arg = 0;
         if(*arg > (arg_max - digit) / 10)
@@ -243,12 +245,14 @@ size_t vterm_input_write(VTerm *vt, const char *bytes, size_t len)
         break;
       }
       if(c == ':') {
+        if(vt->parser.v.csi.argi >= CSI_ARGS_MAX-1)
+          break;
         vt->parser.v.csi.args[vt->parser.v.csi.argi] |= CSI_ARG_FLAG_MORE;
         c = ';';
       }
       if(c == ';') {
-        if(vt->parser.v.csi.argi >= CSI_ARGS_MAX - 1)
-          break; /* drop excess args */
+        if(vt->parser.v.csi.argi >= CSI_ARGS_MAX-1)
+          break;
         vt->parser.v.csi.argi++;
         vt->parser.v.csi.args[vt->parser.v.csi.argi] = CSI_ARG_MISSING;
         break;
