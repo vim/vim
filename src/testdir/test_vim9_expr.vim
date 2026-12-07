@@ -2037,6 +2037,18 @@ def Test_expr6_vim9script_channel()
   endif
 enddef
 
+" ".." of constant strings when one is null_string
+def Test_expr6_null_string_constant()
+  var lines =<< trim END
+    assert_equal('a', 'a' .. null_string)
+    assert_equal('a', null_string .. 'a')
+    assert_equal('', null_string .. null_string)
+    assert_equal('ab', 'a' .. null_string .. 'b')
+    assert_equal('x', ((): string => 'x' .. null_string)())
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+enddef
+
 def Test_expr6_float()
   var lines =<< trim END
       assert_equal(66.0, 60.0 + 6.0)
