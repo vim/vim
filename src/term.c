@@ -56,6 +56,7 @@
 static void parse_builtin_tcap(char_u *s);
 static void gather_termleader(void);
 #ifdef FEAT_TERMRESPONSE
+static int can_get_termresponse(void);
 static void req_codes_from_term(void);
 static void req_more_codes_from_term(void);
 static void got_code_from_term(char_u *code, int len);
@@ -104,6 +105,10 @@ typedef struct {
     time_t		    tr_start;	// when request was sent, -1 for never
 } termrequest_T;
 
+#ifdef FEAT_TERMRESPONSE
+static void termrequest_sent(termrequest_T *status);
+#endif
+
 // Holds state for current OSC response.
 typedef struct
 {
@@ -120,6 +125,13 @@ typedef struct
 } oscstate_T;
 
 #define TERMREQUEST_INIT {STATUS_GET, -1}
+
+#if defined(FEAT_TERMRESPONSE) && defined(FEAT_CLIPBOARD_OSC52)
+static termrequest_T osc52_status[2] = {
+    TERMREQUEST_INIT,
+    TERMREQUEST_INIT
+};
+#endif
 
 // Request Terminal Version status:
 static termrequest_T crv_status = TERMREQUEST_INIT;
@@ -178,6 +190,10 @@ static termrequest_T *all_termrequests[] = {
     &winpos_status,
     &decrqm_status,
     &rcu_status,
+# ifdef FEAT_CLIPBOARD_OSC52
+    &osc52_status[0],
+    &osc52_status[1],
+# endif
     NULL
 };
 
@@ -1610,6 +1626,175 @@ init_term_props(int all)
     // Derived from the color count, not reset.
     set_rgb_term_prop();
 }
+#ifdef FEAT_CLIPBOARD_OSC52
+static unsigned osc52_response_count[2] = {0, 0};
+
+    bool
+term_osc52_is_enabled(void)
+{
+    char_u *value = mch_getenv((char_u *)"VIMOSC52");
+
+    return value != NULL && STRCMP(value, "1") == 0;
+}
+
+    static char
+*osc52_msg(const char *target, const char *payload)
+{
+    size_t len = 8 + strlen(target) + strlen(payload);
+
+    char *buf = (char *)alloc(len);
+    if (buf == NULL)
+	return NULL;
+
+    snprintf(buf, len,
+	    "\033]52;%s;%s\007",
+	    target, payload);
+    return buf;
+}
+
+    void
+term_osc52_send(const char *selection, const char_u *payload, size_t len)
+{
+    char_u	*b64;
+    char	*msg;
+
+    if (!term_osc52_is_enabled())
+	return;
+
+    b64 = base64_encode_bytes(payload, len);
+    if (b64 == NULL)
+	return;
+
+    msg = osc52_msg(selection, (char *)b64);
+    vim_free(b64);
+
+    if (msg != NULL)
+    {
+        out_str((char_u *)msg);
+        out_flush();
+        vim_free(msg);
+    }
+}
+
+    void
+term_osc52_request(int regname)
+{
+    int		idx = regname == '*' ? 0 : 1;
+    unsigned	count;
+    long	timeout = 100L;
+    long	remaining;
+    char	*msg;
+#ifdef ELAPSED_FUNC
+    elapsed_T	start_tv;
+#else
+    long	elapsed = 0;
+#endif
+
+    if (!term_osc52_is_enabled() || !can_get_termresponse())
+	return;
+
+    count = osc52_response_count[idx];
+    msg = osc52_msg(regname == '*' ? "p" : "c", "?");
+    if (msg == NULL)
+	return;
+
+#ifdef FEAT_TERMRESPONSE
+    termrequest_sent(&osc52_status[idx]);
+#endif
+    out_str((char_u *)msg);
+    out_flush();
+    vim_free(msg);
+
+    if (p_ost < timeout)
+	timeout = p_ost;
+
+#ifdef ELAPSED_FUNC
+    ELAPSED_INIT(start_tv);
+#endif
+
+    while (!got_int && count == osc52_response_count[idx])
+    {
+#ifdef ELAPSED_FUNC
+	remaining = timeout - ELAPSED_FUNC(start_tv);
+#else
+	remaining = timeout - elapsed;
+#endif
+	if (remaining <= 0)
+	    break;
+
+	(void)vpeekc_nomap();
+	if (got_int || count != osc52_response_count[idx])
+	    break;
+
+#ifdef ELAPSED_FUNC
+	remaining = timeout - ELAPSED_FUNC(start_tv);
+	if (remaining <= 0)
+	    break;
+#endif
+
+	// ui_delay() may return early when input is available.
+	ui_delay(remaining < 10 ? remaining : 10, FALSE);
+#ifndef ELAPSED_FUNC
+	elapsed += 10;
+#endif
+    }
+}
+
+    static void
+handle_osc52_read(int regname, char_u *b64)
+{
+    char_u		*end;
+    char_u		*str;
+    garray_T	decoded;
+    long		len;
+    yankreg_T	*old_y_current;
+    yankreg_T	*old_y_previous;
+
+    // b64 points to "<base64> BEL" or "<base64> ESC \\".
+    end = vim_strchr(b64, '\007');
+    if (end == NULL)
+	end = (char_u *)strstr((char *)b64, "\033\\");
+    if (end == NULL)
+	return;
+
+#ifdef FEAT_TERMRESPONSE
+    osc52_status[regname == '*' ? 0 : 1].tr_progress = STATUS_GOT;
+#endif
+    if (end == b64)
+    {
+	str = (char_u *)"";
+	len = 0;
+    }
+    else
+    {
+	ga_init2(&decoded, 1, 100);
+	if (base64_decode_bytes(b64, (size_t)(end - b64),
+		    &decoded, FALSE) == FAIL)
+	{
+	    ga_clear(&decoded);
+	    return;
+	}
+
+	str = decoded.ga_data;
+	len = decoded.ga_len;
+    }
+
+    old_y_current = get_y_current();
+    old_y_previous = get_y_previous();
+
+    get_yank_register(regname, TRUE);
+    free_yank_all();
+    str_to_reg(get_y_current(), MAUTO, str, len, 0L, FALSE);
+
+    set_y_previous(old_y_previous);
+    set_y_current(old_y_current);
+
+    if (end != b64)
+	ga_clear(&decoded);
+
+    ++osc52_response_count[regname == '*' ? 0 : 1];
+}
+#endif
 
 #if defined(FEAT_EVAL)
     void
@@ -4195,7 +4380,7 @@ stoptermcap(void)
     if (!gui.in_use && !gui.starting)
 # endif
     {
-	// May need to discard T_CRV, T_U7 or T_RBG response.
+	// May need to drain a terminal response, including an OSC 52 reply.
 	if (termrequest_any_pending())
 	{
 # ifdef UNIX
@@ -6345,6 +6530,19 @@ handle_osc(char_u *tp, int len, char_u *key_name, int *slen)
 	    check_for_color_response(osc_state.buf.ga_data, osc_state.buf.ga_len - 1);
 
 	    char_u savebg = *p_bg;
+#ifdef FEAT_CLIPBOARD_OSC52
+	    if (term_osc52_is_enabled()
+		    && STRNCMP(osc_state.buf.ga_data, "\033]52;", 5) == 0)
+	    {
+		char_u *target = osc_state.buf.ga_data + 5;
+		char_u *payload = vim_strchr(target, ';');
+
+		if (payload != NULL && payload == target + 1
+			&& (*target == 'c' || *target == 'p'))
+		    handle_osc52_read(*target == 'p' ? '*' : '+',
+			    payload + 1);
+	    }
+#endif
 	    apply_autocmds(EVENT_TERMRESPONSEALL, (char_u *)"osc",
 		    NULL, FALSE, curbuf);
 	    if (*p_bg != savebg)

@@ -903,6 +903,7 @@
 
 /*
  * +clipboard		Clipboard support.  Always used for the GUI.
+ * +osc52		OSC 52 terminal clipboard support.
  * +xterm_clipboard	Unix only: Include code for handling the clipboard
  *			in an xterm like in the GUI.
  */
@@ -920,7 +921,8 @@
 #if defined(FEAT_NORMAL) \
 	&& (defined(UNIX) || defined(VMS)) \
 	&& defined(WANT_X11) && defined(HAVE_X11) \
-	&& !defined(USE_GTK4)
+	&& !defined(USE_GTK4) \
+	&& !defined(FEAT_CLIPBOARD_OSC52_ONLY)
 # define FEAT_XCLIPBOARD
 # ifndef FEAT_CLIPBOARD
 #  define FEAT_CLIPBOARD
@@ -928,7 +930,8 @@
 #endif
 
 #if defined(FEAT_NORMAL) && defined(UNIX) \
-    && defined(HAVE_WAYLAND) && defined(WANT_WAYLAND)
+    && defined(HAVE_WAYLAND) && defined(WANT_WAYLAND) \
+    && !defined(FEAT_CLIPBOARD_OSC52_ONLY)
 # define FEAT_WAYLAND_CLIPBOARD
 # ifndef FEAT_CLIPBOARD
 #  define FEAT_CLIPBOARD

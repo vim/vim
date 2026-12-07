@@ -2053,7 +2053,8 @@ typedef int sock_T;
 # define HAVE_CLIPMETHOD
 #endif
 
-#if defined(HAVE_CLIPMETHOD) && defined(FEAT_EVAL)
+#if defined(HAVE_CLIPMETHOD) && defined(FEAT_EVAL) \
+	&& !defined(FEAT_CLIPBOARD_OSC52_ONLY)
 # define FEAT_CLIPBOARD_PROVIDER
 #endif
 
@@ -2315,11 +2316,14 @@ typedef enum {
     CLIPMETHOD_NONE,
     CLIPMETHOD_WAYLAND,
     CLIPMETHOD_X11,
+#ifdef FEAT_CLIPBOARD_OSC52
+    CLIPMETHOD_OSC52,
+#endif
     CLIPMETHOD_PROVIDER
 } clipmethod_T;
 #endif
 
-#ifdef FEAT_CLIPBOARD
+#if defined(FEAT_CLIPBOARD) || defined(FEAT_CLIPBOARD_OSC52)
 
 // VIM_ATOM_NAME is the older Vim-specific selection type for X11.  Still
 // supported for when a mix of Vim versions is used. VIMENC_ATOM_NAME includes

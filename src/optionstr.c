@@ -1500,7 +1500,7 @@ expand_set_clipboard(optexpand_T *args, int *numMatches, char_u ***matches)
     char *
 did_set_clipmethod(optset_T *args UNUSED)
 {
-    return choose_clipmethod();
+    return choose_clipmethod(FALSE);
 }
 
     int
@@ -1527,6 +1527,10 @@ expand_set_clipmethod(optexpand_T *args, int *numMatches, char_u ***matches)
     count++;
     start++;
 # endif
+# ifdef FEAT_CLIPBOARD_OSC52
+    count++;
+    start++;
+# endif
     values = ALLOC_MULT(char *, count + 1); // Add NULL terminator too
 
     if (values == NULL)
@@ -1537,6 +1541,9 @@ expand_set_clipmethod(optexpand_T *args, int *numMatches, char_u ***matches)
 # endif
 # ifdef FEAT_XCLIPBOARD
     values[pos++] = "x11";
+# endif
+# ifdef FEAT_CLIPBOARD_OSC52
+    values[pos++] = "osc52";
 # endif
 
     if (ht != NULL)
