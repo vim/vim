@@ -1255,5 +1255,30 @@ def Test_compare_column_matchstr()
   set re=0
 enddef
 
+func Test_nfa_ignorecase_locale_fold()
+  let save_ctype = v:ctype
+  try
+    lang ctype tr_TR.ISO-8859-9
+  catch /E197:/
+    throw 'Skipped: Turkish locale not available'
+  endtry
+  new
+  set encoding=iso-8859-9 casemap=internal
+  try
+    if tolower('I') != "\xfd"
+      throw 'Skipped: Turkish locale does not lowercase I'
+    endif
+    call setline(1, 'abcI')
+    for e in [1, 2]
+      call assert_equal(1, search('\%#=' .. e .. "\\c[\xfd]", 'cw'))
+      call assert_equal(1, search('\%#=' .. e .. "\\c\xfd", 'cw'))
+      call assert_equal(1, search('\%#=' .. e .. "\\c\\%(a\\|\xfd\\)\\_$", 'cw'))
+    endfor
+  finally
+    bwipe!
+    set encoding=latin1 casemap&
+    exe 'lang ctype' save_ctype
+  endtry
+endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab
