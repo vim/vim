@@ -1,4 +1,4 @@
-*terminal.txt*	For Vim version 9.2.  Last change: 2026 Aug 30
+*terminal.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -7,10 +7,11 @@
 Terminal window support				*terminal* *terminal-window*
 
 
-The terminal feature is optional, use this to check if your Vim has it: >
+The terminal feature is optional, use this to check if your Vim has it:
+>vim
 	echo has('terminal')
-If the result is "1" you have it.
-
+	" echoes 1 if you have it
+<
 
 1. Basic use				|terminal-use|
       Typing					|terminal-typing|
@@ -23,7 +24,7 @@ If the result is "1" you have it.
       Special keys				|terminal-special-keys|
       Unix					|terminal-unix|
       MS-Windows				|terminal-ms-windows|
-2. Terminal functions			|terminal-function-details|
+2. Terminal functions			|terminal-functions-details|
 3. Terminal communication		|terminal-communication|
       Vim to job: term_sendkeys()		|terminal-to-job|
       Job to Vim: JSON API			|terminal-api|
@@ -128,8 +129,8 @@ use |:tlmenu| instead of |:tmenu|.
 
 							*options-in-terminal*
 After opening the terminal window and setting 'buftype' to "terminal" the
-|TerminalWinOpen| autocommand event is triggered.  This makes it possible to set
-options specifically for the terminal window and buffer.  Example: >
+|TerminalWinOpen| autocommand event is triggered.  This makes it possible to
+set options specifically for the terminal window and buffer.  Example: >
    au TerminalWinOpen * setlocal bufhidden=hide
 This only works properly if the terminal is not hidden.
 
@@ -176,7 +177,7 @@ example: >
 Instead of Terminal another group can be specified with the "term_highlight"
 option for `term_start()`.
 
-							*g:terminal_ansi_colors*
+						*g:terminal_ansi_colors*
 In GUI mode or with 'termguicolors', the 16 ANSI colors used by default in new
 terminal windows may be configured using the variable
 `g:terminal_ansi_colors`, which should be a list of 16 color names or
@@ -492,11 +493,12 @@ version, rename to winpty32.dll and winpty64.dll to match the way Vim was
 build.
 							*ConPTY* *E982*
 On more recent versions of MS-Windows 10 (beginning with the "October 2018
-Update"), winpty is no longer required.  On those versions, |:terminal| will use
-Windows' built-in support for hosting terminal applications, "ConPTY".  When
-ConPTY is in use, there may be rendering artifacts regarding ambiguous-width
-characters.  If you encounter any such issues, install "winpty".  ConPTY
-support is considered stable with the first release of Windows 11.
+Update"), winpty is no longer required.  On those versions, |:terminal| will
+use Windows' built-in support for hosting terminal applications, "ConPTY".
+When ConPTY is in use, there may be rendering artifacts regarding
+ambiguous-width characters.  If you encounter any such issues, install
+"winpty".  ConPTY support is considered stable with the first release of
+Windows 11.
 
 Environment variables are used to pass information to the running job:
     VIM_SERVERNAME	v:servername
@@ -508,7 +510,7 @@ Repository the file `src/testdir/commondumps.vim` on how to create and use
 this git extension.
 
 ==============================================================================
-2. Terminal functions				 *terminal-function-details*
+2. Terminal functions				 *terminal-functions-details*
 
 							*term_dumpdiff()*
 term_dumpdiff({filename}, {filename} [, {options}])
@@ -945,12 +947,12 @@ term_start({cmd} [, {options}])			*term_start()*
 		{options} are similar to what is used for |job_start()|, see
 		|job-options|.  However, not all options can be used.  These
 		are supported:
-		   all timeout options
-		   "stoponexit", "cwd", "env"
-		   "callback", "out_cb", "err_cb", "exit_cb", "close_cb"
-		   "in_io", "in_top", "in_bot", "in_name", "in_buf"
-		   "out_io", "out_name", "out_buf", "out_modifiable", "out_msg"
-		   "err_io", "err_name", "err_buf", "err_modifiable", "err_msg"
+		  all timeout options
+		  "stoponexit", "cwd", "env"
+		  "callback", "out_cb", "err_cb", "exit_cb", "close_cb"
+		  "in_io", "in_top", "in_bot", "in_name", "in_buf"
+		  "out_io", "out_name", "out_buf", "out_modifiable", "out_msg"
+		  "err_io", "err_name", "err_buf", "err_modifiable", "err_msg"
 		On Unix:
 		stdin, stdout, and stderr are connected to a pty by default,
 		since bidirectional communication with the terminal is
@@ -1027,7 +1029,8 @@ term_start({cmd} [, {options}])			*term_start()*
 				     "exit".  A CR is always added.
 		   "ansi_colors"     A list of 16 color names or hex codes
 				     defining the ANSI palette used in GUI
-				     color modes.  See |g:terminal_ansi_colors|.
+				     color modes.
+				     See |g:terminal_ansi_colors|.
 		   "tty_type"	     (MS-Windows only): Specify which pty to
 				     use.  See 'termwintype' for the values.
 		   "term_api"	     function name prefix for the
@@ -1143,8 +1146,8 @@ Currently supported commands:
 			["drop", "path/file.txt", {"ff": "dos"}]
 
 You can use |echoraw()| to make Vim send this escape sequence: >
-	call echoraw("\<ESC>]51;[\"call\", \"Tapi_TryThis\", [\"hello\", 123]]\x07")
-	call echoraw("\<Esc>]51;[\"drop\", \"README.md\"]\x07")
+  call echoraw("\<ESC>]51;[\"call\", \"Tapi_TryThis\", [\"hello\", 123]]\x07")
+  call echoraw("\<Esc>]51;[\"drop\", \"README.md\"]\x07")
 Note: JSON requires double quotes around string values, hence those have to be
 escaped.
 
@@ -1636,8 +1639,8 @@ The termdebug plugin enables a few default mappings.  All those mappings
 are reset to their original values once the termdebug session concludes.
 
 					*termdebug_map_K* *termdebug-mappings*
-The K key is normally mapped to |:Evaluate| unless a buffer local (|:map-local|)
-mapping to K already exists.  If you do not want this use: >
+The K key is normally mapped to |:Evaluate| unless a buffer local
+(|:map-local|) mapping to K already exists.  If you do not want this use: >
 	let g:termdebug_config['map_K'] = v:false
 If there is no g:termdebug_config you can use: >
 	let g:termdebug_map_K = v:false

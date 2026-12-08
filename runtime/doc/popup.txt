@@ -1,4 +1,4 @@
-*popup.txt*	For Vim version 9.2.  Last change: 2026 Sep 30
+*popup.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -13,7 +13,7 @@ Displaying text in a popup window.	*popup* *popup-window* *popupwin*
    Popup buffer and window	|popup-buffer|
    Terminal in popup window	|popup-terminal|
 2. Functions			|popup-functions|
-   Details			|popup-function-details|
+   Details			|popup-functions-details|
 3. Usage			|popup-usage|
    popup_create() arguments	|popup_create-arguments|
    Popup text properties	|popup-props|
@@ -90,11 +90,12 @@ if there is not enough space then the window is shifted left in order to
 display more text.  When right-aligned the window is shifted right to display
 more text.  The shifting can be disabled with the "fixed" property.
 
-Vim tries to show the popup in the location you specify.  In some cases, e.g.
-when the popup would go outside of the Vim window, it will show it somewhere
-nearby.  E.g. if you use `popup_atcursor()` the popup normally shows just above
-the current cursor position, but if the cursor is close to the top of the Vim
-window it will be placed below the cursor position.
+Vim tries to show the popup in the location you specify.  In some cases, such
+as when the popup would go outside of the Vim window, it will show it
+somewhere nearby.  For example, if you use `popup_atcursor()` the popup
+normally shows just above the current cursor position, but if the cursor is
+close to the top of the Vim window it will be placed below the cursor
+position.
 
 When the screen scrolls up for output of an Ex command, popups move too, so
 that they will not cover the output.
@@ -169,10 +170,16 @@ different:						*E863*
   text.  Set "maxheight" and "maxwidth" to restrict the size.
 
 To run a terminal in a popup window, first create the terminal hidden.  Then
-pass the buffer number to popup_create().  Example: >
-	hi link Terminal Search
-	let buf = term_start(['picker', 'Something'], #{hidden: 1, term_finish: 'close'})
-	let winid = popup_create(buf, #{minwidth: 50, minheight: 20})
+pass the buffer number to |popup_create()|.  Example:
+>vim9
+	vim9script
+	hi PopupTerm ctermfg=7 ctermbg=4 guifg=White guibg=DarkBlue
+	var bufnr: number = term_start(&shell, {hidden: true,
+	  term_finish: 'close'})
+	var winid: number = popup_create(bufnr, {minwidth: 50,
+	  border: [], highlight: 'PopupTerm', padding: [0, 1, 0, 1],
+	  callback: (_, _) => timer_start(0,
+	  (_) => execute($'bwipeout! {bufnr}'))})
 
 ==============================================================================
 2. Functions						*popup-functions*
@@ -210,7 +217,7 @@ Other:
 	|popup_list()|		get list of all popups
 
 
-DETAILS						*popup-function-details*
+DETAILS						*popup-functions-details*
 
 popup_atcursor({what}, {options})			*popup_atcursor()*
 		Show the {what} above the cursor, and close it when the cursor
@@ -234,11 +241,11 @@ popup_atcursor({what}, {options})			*popup_atcursor()*
 popup_beval({what}, {options})			*popup_beval()*
 		Show the {what} above the position from 'ballooneval' and
 		close it when the mouse moves.  This works like: >
-		  let pos = screenpos(v:beval_winnr, v:beval_lnum, v:beval_col)
+		  let sp = screenpos(v:beval_winnr, v:beval_lnum, v:beval_col)
 		  call popup_create({what}, #{
 			\ pos: 'botleft',
-			\ line: pos.row - 1,
-			\ col: pos.col,
+			\ line: sp.row - 1,
+			\ col: sp.col,
 			\ mousemoved: 'WORD',
 			\ })
 <		Use {options} to change the properties.
@@ -292,7 +299,7 @@ popup_create({what}, {options})				*popup_create()*
 		an existing swap file, it is silently opened read-only, as if
 		a |SwapExists| autocommand had set |v:swapchoice| to 'o'.
 		This is because we assume the buffer is only used for viewing.
-		The buffer number cannot refer to a closing buffer.	*E1551*
+		The buffer number cannot refer to a closing buffer.  *E1551*
 
 		{options} is a dictionary with many possible entries.
 		See |popup_create-arguments| for details.
@@ -556,7 +563,7 @@ popup_move({id}, {options})					*popup_move()*
 		Return type: void
 
 
-popup_notification({what}, {options})			 *popup_notification()*
+popup_notification({what}, {options})			*popup_notification()*
 		Show the {what} for 3 seconds at the top of the Vim window.
 		This works like: >
 			call popup_create({what}, #{
@@ -883,18 +890,19 @@ The second argument of |popup_create()| is a dictionary with options:
 			disabled.  Default value is TRUE.
 	filtermode	In which modes the filter is used (same flags as with
 			|hasmapto()| plus "a"):
-				n	Normal mode
-				v	Visual and Select mode
-				x	Visual mode
-				s	Select mode
-				o	Operator-pending mode
-				i	Insert mode
-				l	Language-Argument ("r", "f", "t", etc.)
-				c	Command-line mode
-				a	all modes
+			  n	Normal mode
+			  v	Visual and Select mode
+			  x	Visual mode
+			  s	Select mode
+			  o	Operator-pending mode
+			  i	Insert mode
+			  l	Language-Argument ("r", "f", "t", etc.)
+			  c	Command-line mode
+			  a	all modes
 			The default value is "a".
-	callback	A callback that is called when the popup closes, e.g.
-			when using |popup_filter_menu()|, see |popup-callback|.
+	callback	A callback that is called when the popup closes.
+			For example, when using |popup_filter_menu()|.
+			See |popup-callback|.
 
 Depending on the "zindex" the popup goes under or above other popups.  The
 completion menu (|popup-menu|) has zindex 100.  For messages that occur for a
@@ -1184,7 +1192,8 @@ The "id" field is prioritized first, see |image_add()|, |image_discard()|, and
 When an image is directly created by a popup window (e.g. "id" is not used),
 then it is considered internal and can not be referenced anywhere else.
 
-To unset a previously set image from a popup window pass an empty dictionary: >
+To unset a previously set image from a popup window pass an empty
+dictionary: >
 	call popup_setoptions(winid, #{image: {}})
 <
 							*image-backends*
@@ -1297,7 +1306,7 @@ Example for using a popup window for 'ballooneval': >
 	var last_text: string
 
 	def BalloonExpr(): string
-	    # here you would use "v:beval_text" to lookup something interesting
+	    # here you'd use "v:beval_text" to lookup something interesting
 	    var text = v:beval_text
 	    if winid > 0 && popup_getpos(winid) != null_dict
 		# previous popup window still shows

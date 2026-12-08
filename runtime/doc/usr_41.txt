@@ -1,4 +1,4 @@
-*usr_41.txt*	For Vim version 9.2.  Last change: 2026 Sep 30
+*usr_41.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
 
 
 		     VIM USER MANUAL	by Bram Moolenaar
@@ -694,8 +694,8 @@ A "&" character is prepended to "path", thus the argument to eval() is
 *41.6*	Using functions
 
 Vim defines many functions and provides a large amount of functionality that
-way.  A few examples will be given in this section.  You can find the whole
-list below: |function-list|.
+way.  A few examples will be given in this section.  You can find the builtin
+functions in the lists below: |functions-lists|.
 
 A function is called with the parameters in between parentheses, separated by
 commas.  Example: >
@@ -738,10 +738,10 @@ Using the functions becomes interesting when you do more work before and
 after the substitute() call.
 
 
-FUNCTIONS						*function-list*
+FUNCTIONS						*functions-lists*
 
 There are many functions.  We will mention them here, grouped by what they are
-used for.  You can find an alphabetical list here: |builtin-function-list|.
+used for.  You can find an alphabetical list here: |builtin-functions-list|.
 Use CTRL-] on the function name to jump to detailed help on it.
 
 String manipulation:					*string-functions*
@@ -792,6 +792,15 @@ String manipulation:					*string-functions*
 	slice()			take a slice of a string, using char index in
 				Vim9 script
 	strgetchar()		get character from a string using char index
+	filter()		remove specified characters from a string
+	map()			change each character of a string
+	mapnew()		make a new string with changed characters
+	foreach()		apply function to each character in a string
+	reduce()		reduce a string to a value
+	count()			count number of times a string appears in a
+				string
+	len()			number of bytes in a string
+	empty()			check if a string is empty
 	expand()		expand special keywords
 	expandcmd()		expand a command like done for `:edit`
 	iconv()			convert text from one encoding to another
@@ -1587,11 +1596,15 @@ And if you remember the conditional expression, you need only one line: >
 	enddef
 
 A user defined function is called in exactly the same way as a built-in
-function.  Only the name is different.  The Min function can be used like
-this: >
-
-	echo Min(5, 8)
-
+function.  Only the name is different.  The complete Min() function can be
+used like this:
+>vim9
+	vim9script
+	def Min(num1: number, num2: number): number
+	  return num1 < num2 ? num1 : num2
+	enddef
+	Min(9, 8)->string()->popup_notification({time: 4000})	# pops up 8
+<
 Only now will the function be executed and the lines be parsed by Vim.
 If there are mistakes, like using an undefined variable or function, you will
 now get an error message.  When defining the function these errors are not
@@ -1604,18 +1617,30 @@ Compiling functions takes a little time, but does report errors early.  You
 could use `:defcompile` at the end of your script while working on it, and
 comment it out when everything is fine.
 
-For a function that does not return anything simply leave out the return type: >
-
-	def SayIt(text: string)
-	  echo text
+For a function that does not return anything either use ": void" to make that
+clear or otherwise omit the return type:
+>vim
+	def UsingVoid(text: string): void
+	  echo $"{text} :void"
 	enddef
+	call UsingVoid('With')
+	" With :void
+<or >vim
+	def NoVoid(text: string)
+	  echo $"{text} :void"
+	enddef
+	call NoVoid('Without')
+	" Without :void
 
-If you want to return any kind of value, you can use the "any" return type: >
+If you want to return any kind of value, you can use the "any" return type:
+>
 	def GetValue(): any
-This disables type checking for the return value, use only when needed.
+<
+This disables type checking for the return value, so it is best only to use
+"any" when needed.
 
-It is also possible to define a legacy function with `function` and
-`endfunction`.  These do not have types and are not compiled.  Therefore they
+It is also possible to define a legacy function with `:function` and
+`:endfunction`.  These do not have types and are not compiled.  Therefore they
 execute much slower.
 
 
