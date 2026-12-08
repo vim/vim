@@ -8,7 +8,7 @@
 " Contributor:  Karsten Hopp <karsten@redhat.com>
 " Contributor:  Fionn Fitzmaurice (github.com/fionn)
 " Originally:	2009-07-09
-" Last Change:	2026 Dec 6
+" Last Change:	2026 Dec 8
 " 2026 Sep 27 by Vim project: update secure keywords #21376
 " 2026 Sep 27 by Vim project: fix typo #21390
 " 2026 Sep 28 by Vim project: update syntax file #21387
@@ -49,7 +49,7 @@ syn match   sshdconfigPubkeyAuthOptions "\<max-pk-ok:\d\{1,3}\>"
 
 syn keyword sshdconfigCiphers 3des-cbc aes128-cbc aes192-cbc aes256-cbc
 syn keyword sshdconfigCiphers aes128-ctr aes192-ctr aes256-ctr
-syn match   sshdconfigCiphers "\<\%(aes128-gcm\|aes256-gcm\|chacha20-poly1305\)@openssh\.com\>"
+syn match   sshdconfigCiphers "\<\%(\%(aes128\|aes256\)-gcm\|chacha20-poly1305\)@openssh\.com\>"
 syn keyword sshdconfigCiphersDeprecated blowfish-cbc cast128-cbc arcfour arcfour128 arcfour256
 syn match   sshdconfigCiphersDeprecated "\<rijndael-cbc@lysator\.liu\.se\>"
 
