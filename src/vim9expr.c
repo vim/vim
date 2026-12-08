@@ -4082,8 +4082,8 @@ type_has_object_any(type_T *type)
  *      EVAL expr1
  * end:
  */
-    int
-compile_expr1(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
+    static int
+compile_expr1_inner(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 {
     char_u	*p;
     int		ppconst_used = ppconst->pp_used;
@@ -4259,6 +4259,35 @@ compile_expr1(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 	cctx->ctx_skip = save_skip;
     }
     return OK;
+}
+
+/*
+ * Compile an "expr1", see compile_expr1_inner().  Every nested expression
+ * passes here, limit the recursion like compile_parenthesis() does.
+ */
+    int
+compile_expr1(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
+{
+    static int	recurse = 0;
+    int		ret;
+
+    // At least at 10000 we run out of stack and crash.  On MS-Windows the
+    // stack is smaller (1 Mbyte with MSVC, 2 Mbyte with MinGW).
+    if (recurse ==
+#ifdef MSWIN
+		    300
+#else
+		    1000
+#endif
+		    )
+    {
+	semsg(_(e_expression_too_recursive_str), *arg);
+	return FAIL;
+    }
+    ++recurse;
+    ret = compile_expr1_inner(arg, cctx, ppconst);
+    --recurse;
+    return ret;
 }
 
 /*

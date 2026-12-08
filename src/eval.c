@@ -5594,9 +5594,10 @@ eval9(
     }
 
     // Limit recursion to 1000 levels.  At least at 10000 we run out of stack
-    // and crash.  With MSVC the stack is smaller.
+    // and crash.  On MS-Windows the stack is smaller (1 Mbyte with MSVC,
+    // 2 Mbyte with MinGW).
     if (recurse ==
-#ifdef _MSC_VER
+#ifdef MSWIN
 		    300
 #else
 		    1000
