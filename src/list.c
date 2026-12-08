@@ -2019,7 +2019,14 @@ f_tuple2list(typval_T *argvars, typval_T *rettv)
 
     l = rettv->vval.v_list;
     for (int i = 0; i < tuple_len(tuple); i++)
-	list_append_tv(l, TUPLE_ITEM(tuple, i));
+	if (list_append_tv(l, TUPLE_ITEM(tuple, i)) == FAIL)
+	{
+	    // out of memory
+	    clear_tv(rettv);
+	    rettv->v_type = VAR_NUMBER;
+	    rettv->vval.v_number = 0;
+	    return;
+	}
 }
 
 /*
@@ -3196,7 +3203,9 @@ list_extend_func(
 	if (type != NULL && check_typval_arg_type(
 		    type, &argvars[1], func_name, 2) == FAIL)
 	    goto cleanup;
-	list_extend(l1, l2, item);
+	// Only fails when out of memory, the type was checked above.
+	if (list_extend(l1, l2, item) == FAIL)
+	    goto cleanup;
 
 theend:
 	if (is_new)
@@ -3306,11 +3315,8 @@ list_insert_func(typval_T *argvars, typval_T *rettv)
 	    l = NULL;
 	}
     }
-    if (l != NULL)
-    {
-	(void)list_insert_tv(l, &argvars[1], item);
+    if (l != NULL && list_insert_tv(l, &argvars[1], item) == OK)
 	copy_tv(&argvars[0], rettv);
-    }
 }
 
 /*
