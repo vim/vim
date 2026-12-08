@@ -49,7 +49,7 @@ syn match   sshdconfigPubkeyAuthOptions "\<max-pk-ok:\d\{1,3}\>"
 
 syn keyword sshdconfigCiphers 3des-cbc aes128-cbc aes192-cbc aes256-cbc
 syn keyword sshdconfigCiphers aes128-ctr aes192-ctr aes256-ctr
-syn match   sshdconfigCiphers "\<\%(\%(aes128\|aes256\)-gcm\|chacha20-poly1305\)@openssh\.com\>"
+syn match   sshdconfigCiphers "\<\%(aes\%(128\|256\)-gcm\|chacha20-poly1305\)@openssh\.com\>"
 syn keyword sshdconfigCiphersDeprecated blowfish-cbc cast128-cbc arcfour arcfour128 arcfour256
 syn match   sshdconfigCiphersDeprecated "\<rijndael-cbc@lysator\.liu\.se\>"
 
