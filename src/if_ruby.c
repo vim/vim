@@ -103,6 +103,11 @@
 #  define rb_unexpected_type		rb_unexpected_type_stub
 # endif
 
+# if RUBY_VERSION >= 41
+#  define rb_unexpected_object_type	rb_unexpected_object_type_stub
+#  define rb_unexpected_typeddata		rb_unexpected_typeddata_stub
+# endif
+
 #endif  // ifdef DYNAMIC_RUBY
 
 // On macOS pre-installed Ruby defines "SIZEOF_TIME_T" as "SIZEOF_LONG" so it
@@ -460,6 +465,10 @@ static void (*dll_rb_unexpected_type) (VALUE, int);
 NORETURN(static void (*dll_rb_unexpected_type) (VALUE, int));
 #  endif
 # endif
+# if RUBY_VERSION >= 41
+static void (*dll_rb_unexpected_object_type) (VALUE, const char*);
+static void (*dll_rb_unexpected_typeddata) (const rb_data_type_t *, const rb_data_type_t *);
+# endif
 static char * (*dll_rb_string_value_ptr) (volatile VALUE*);
 static VALUE (*dll_rb_float_new) (double);
 static VALUE (*dll_rb_ary_new) (void);
@@ -612,6 +621,18 @@ void *rb_check_typeddata_stub(VALUE obj, const rb_data_type_t *data_type)
     return dll_rb_check_typeddata(obj, data_type);
 }
 #  endif
+#  if RUBY_VERSION >= 41
+    void
+rb_unexpected_object_type_stub(VALUE obj, const char *expected)
+{
+    dll_rb_unexpected_object_type(obj, expected);
+}
+    void
+rb_unexpected_typeddata_stub(const rb_data_type_t *actual, const rb_data_type_t *expected)
+{
+    dll_rb_unexpected_typeddata(actual, expected);
+}
+#  endif
 # endif // ifndef PROTO
 
 static HINSTANCE hinstRuby = NULL; // Instance of ruby.dll
@@ -719,6 +740,10 @@ static struct
 # endif
 # if RUBY_VERSION >= 31
     {"rb_unexpected_type", (RUBY_PROC*)&dll_rb_unexpected_type},
+# endif
+# if RUBY_VERSION >= 41
+    {"rb_unexpected_object_type", (RUBY_PROC*)&dll_rb_unexpected_object_type},
+    {"rb_unexpected_typeddata", (RUBY_PROC*)&dll_rb_unexpected_typeddata},
 # endif
     {"rb_string_value_ptr", (RUBY_PROC*)&dll_rb_string_value_ptr},
 # if RUBY_VERSION >= 20
