@@ -6,7 +6,7 @@
 " Contributor:	Leonard Ehrenfried <leonard.ehrenfried@web.de>
 "		Karsten Hopp <karsten@redhat.com>
 "		Dean, Adam Kenneth <adam.ken.dean@hpe.com>
-" Last Change:	2026 Dec 7
+" Last Change:	2026 Dec 8
 " SSH Version:	10.6p2
 " 2026 Sep 19 by Vim project: Add UseKeychain keyword #21339
 " 2026 Sep 27 by Vim project: update secure keywords  #21376
@@ -42,7 +42,7 @@ syn keyword sshconfigCipher 3des blowfish
 
 syn keyword sshconfigCiphers 3des-cbc aes128-cbc aes192-cbc aes256-cbc
 syn keyword sshconfigCiphers aes128-ctr aes192-ctr aes256-ctr
-syn match   sshconfigCiphers "\<\%(aes128-gcm\|aes256-gcm\|chacha20-poly1305\)@openssh\.com\>"
+syn match   sshconfigCiphers "\<\%(\%(aes128\|aes256\)-gcm\|chacha20-poly1305\)@openssh\.com\>"
 syn keyword sshconfigCiphersDeprecated blowfish-cbc cast128-cbc arcfour arcfour128 arcfour256
 syn match   sshconfigCiphersDeprecated "\<rijndael-cbc@lysator\.liu\.se\>"
 
