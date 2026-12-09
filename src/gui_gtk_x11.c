@@ -6919,12 +6919,6 @@ gui_mch_wait_for_chars(long wtime)
 	{
 	    clip_state = clip_star.state;
 	    g_main_context_iteration(NULL, TRUE);
-	    // Mouse handlers may draw to create, update or remove area of
-	    // modeless selection and to hide cursor.  But they do not flush to
-	    // the GUI right away.  That must be done here at the latest.  The
-	    // need is most visible with cursor blinking turned off.
-	    // Do it both for GTK and Wayland.  It's only relevant after
-	    // selection change.  Or finish - for the cursor.
 	    if (clip_star.state == SELECT_IN_PROGRESS || clip_star.state != clip_state)
 		gui_may_flush();
 	}
