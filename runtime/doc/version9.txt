@@ -52664,6 +52664,8 @@ Other ~
 - 'tagfunc' is now also used for :tag completion.
 - 'completeopt' takes the new value "pathopt" to make the file name completion
   consult the 'path' option |i_CTRL-X_CTRL-F|.
+- Completion for |:find| and |:cd| now handles the "**N" depth limiter in
+  'path' and 'cdpath'.
 
 Platform specific ~
 -----------------
