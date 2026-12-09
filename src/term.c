@@ -143,6 +143,8 @@ static int fg_b = 0;
 static int bg_r = 255;
 static int bg_g = 255;
 static int bg_b = 255;
+// Dark/light result derived from the OSC 11 response in check_for_color_response().
+static bool bg_is_dark = false;
 
 // Request background color report:
 static termrequest_T rbg_status = TERMREQUEST_INIT;
@@ -3365,16 +3367,10 @@ term_bg_default(void)
     char_u	*p;
 
 # ifdef FEAT_TERMRESPONSE
-    {
-	char_u r, g, b;
-
-	// If the terminal responded to an OSC 11 background-color query, use
-	// that value - it is more reliable than the heuristics below.
-	if (term_get_bg_color(&r, &g, &b) == OK)
-	    // Threshold matches check_for_color_response(): first hex digit '6'
-	    // (0x6?) is dark, '7' (0x70+) is light, so the boundary is 0x70.
-	    return (3 * 0x70 <= r + g + b) ? (char_u *)"light" : (char_u *)"dark";
-    }
+    // If the terminal responded to an OSC 11 background-color query, use
+    // that value - it is more reliable than the heuristics below.
+    if (rbg_status.tr_progress == STATUS_GOT)
+	return bg_is_dark ? (char_u *)"dark" : (char_u *)"light";
 # endif
 
     if (STRCMP(T_NAME, "linux") == 0
@@ -6148,6 +6144,7 @@ check_for_color_response(char_u *resp, int len)
 			bg_r = rval;
 			bg_g = gval;
 			bg_b = bval;
+			bg_is_dark = *new_bg_val == 'd';
 #endif
 			if (!option_was_set((char_u *)"bg")
 				      && STRCMP(p_bg, new_bg_val) != 0)

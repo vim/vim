@@ -3182,21 +3182,19 @@ func Test_zz_term_bg_default_uses_osc11()
   CheckFeature termresponse
   set t_RB=y
 
-  " Feed a dark OSC 11 response: 0x29 + 0x4a + 0x6b = 222, which is < 336.
+  " Feed a dark OSC 11 response: first hex digits are '2', '4', '6' (all <= '6').
   set background=light
   call test_option_not_set('background')
   call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x29, 0x4a, 0x6b), 'Lx!')
   call assert_equal('dark', &background)
 
-  " Boundary: 0x6f * 3 = 333 < 336 = 3*0x70, so dark.
-  " Threshold matches check_for_color_response() which compares the first hex
-  " digit against '6': 0x6? maps to '6' (dark), 0x70+ maps to '7' (light).
+  " First hex digit '6' (0x6?) is dark per check_for_color_response().
   set background=light
   call test_option_not_set('background')
-  call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x6f, 0x6f, 0x6f), 'Lx!')
+  call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x60, 0x60, 0x60), 'Lx!')
   call assert_equal('dark', &background)
 
-  " Boundary: 0x70 * 3 = 336 = 3*0x70, so light.
+  " First hex digit '7' (0x70+) is light per check_for_color_response().
   set background=dark
   call test_option_not_set('background')
   call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x70, 0x70, 0x70), 'Lx!')
@@ -3208,7 +3206,7 @@ func Test_zz_term_bg_default_uses_osc11()
   set background&
   call assert_equal('dark', &background)
 
-  " Feed a light OSC 11 response: 0x90 + 0x90 + 0x90 = 432, which is > 336.
+  " Feed a light OSC 11 response: first hex digit '9' (0x9?) is > '6', so light.
   set background=dark
   call test_option_not_set('background')
   call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x90, 0x90, 0x90), 'Lx!')
