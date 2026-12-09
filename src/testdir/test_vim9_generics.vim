@@ -4332,6 +4332,37 @@ def Test_generic_func_very_long_type_args()
   delfunc g:LongLegacyFn
 enddef
 
+" A generic function that calls itself with a deeper type argument gives an
+" error instead of running out of stack space.
+def Test_generic_func_recursive_type_arg()
+  var lines =<< trim END
+    vim9script
+    def Grow<T>(n: number, x: T): number
+      if n <= 0
+        return 0
+      endif
+      return 1 + Grow<list<T>>(n - 1, [x])
+    enddef
+    Grow<number>(3, 1)
+  END
+  v9.CheckSourceFailure(lines, "E132: Function call depth is higher than 'maxfuncdepth'", 4)
+
+  lines =<< trim END
+    vim9script
+    def A<T>(n: number, x: T): number
+      if n <= 0
+        return 0
+      endif
+      return 1 + B<list<T>>(n - 1, [x])
+    enddef
+    def B<U>(n: number, x: U): number
+      return A<U>(n, x)
+    enddef
+    A<number>(3, 1)
+  END
+  v9.CheckSourceFailure(lines, "E132: Function call depth is higher than 'maxfuncdepth'", 1)
+enddef
+
 " Test for an invalid type argument after valid ones in a def function, the
 " parsed type arguments must be freed
 def Test_generic_type_args_error_in_def()
