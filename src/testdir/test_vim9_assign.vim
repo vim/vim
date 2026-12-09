@@ -1293,6 +1293,73 @@ def Test_assignment_partial()
   v9.CheckSourceSuccess(['def Xfunc()'] + lines + ['enddef', 'defcompile'])
 enddef
 
+" The length of a List from "cond ? a : b" or "a ?? b" must be checked at run
+" time, also when the last branch is a List literal.
+def Test_list_declaration_cond_length()
+  var lines =<< trim END
+      var c = true
+      var [v1, v2] = c ? [7] : [1, 2]
+  END
+  v9.CheckDefExecAndScriptFailure(lines, ['E1093: Expected 2 items but got 1', 'E688:'], 2)
+
+  lines =<< trim END
+      var c = true
+      var [v1, v2] = c ? [7, 8, 9] : [1, 2]
+  END
+  v9.CheckDefExecAndScriptFailure(lines, ['E1093: Expected 2 items but got 3', 'E687:'], 2)
+
+  lines =<< trim END
+      var c = true
+      var [v1, v2; rest] = c ? [7] : [1, 2]
+  END
+  v9.CheckDefExecAndScriptFailure(lines, ['E1093: Expected 2 items but got 1', 'E688:'], 2)
+
+  lines =<< trim END
+      var c = true
+      var v1 = 0
+      var v2 = 0
+      [v1, v2] = c ? [7] : [1, 2]
+  END
+  v9.CheckDefExecAndScriptFailure(lines, ['E1093: Expected 2 items but got 1', 'E688:'], 4)
+
+  lines =<< trim END
+      var x = [7]
+      var [v1, v2] = x ?? [1, 2]
+  END
+  v9.CheckDefExecAndScriptFailure(lines, ['E1093: Expected 2 items but got 1', 'E688:'], 2)
+
+  lines =<< trim END
+      var x = [7, 8, 9]
+      var [v1, v2] = x ?? [1, 2]
+  END
+  v9.CheckDefExecAndScriptFailure(lines, ['E1093: Expected 2 items but got 3', 'E687:'], 2)
+
+  # a tuple with fewer items than its type, the length was not checked
+  lines =<< trim END
+      var c = true
+      var n: tuple<number> = null_tuple
+      var [v1] = c ? n : (3,)
+  END
+  v9.CheckDefExecAndScriptFailure(lines, ['E1093: Expected 1 items but got 0', 'E1536:'], 3)
+
+  lines =<< trim END
+      var c = true
+      var e: tuple<number> = ()
+      var [v1] = c ? e : (3,)
+  END
+  v9.CheckDefExecAndScriptFailure(lines, ['E1093: Expected 1 items but got 0', 'E1538:'], 3)
+
+  lines =<< trim END
+      var c = false
+      var [v1, v2] = c ? [7] : [1, 2]
+      assert_equal([1, 2], [v1, v2])
+      var x: list<number> = []
+      var [v3, v4; rest] = x ?? [3, 4, 5]
+      assert_equal([3, 4, [5]], [v3, v4, rest])
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+enddef
+
 def Test_assignment_list_any_index()
    var l: list<number> = [1, 2]
   for  [x, y, _]
