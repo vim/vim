@@ -1,4 +1,4 @@
-*version9.txt*	For Vim version 9.2.  Last change: 2026 Nov 21
+*version9.txt*	For Vim version 9.2.  Last change: 2026 Dec 09
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -52725,6 +52725,7 @@ Changed ~
   'comments'.
 - |:delete| accepts |ex-flags| after the register and count also without
   white space.
+- Amiga: Removed arp support as of 9.2.1505.
 
 							*added-9.3*
 Added ~
