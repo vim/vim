@@ -1,4 +1,4 @@
-*remote.txt*	For Vim version 9.2.  Last change: 2026 Nov 18
+*remote.txt*	For Vim version 9.2.  Last change: 2026 Dec 09
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -209,6 +209,10 @@ An empty --servername argument will cause the command server to be disabled.
 
 To send commands to a Vim server from another application, read the source
 file src/if_xcmdsrv.c, it contains some hints about the protocol used.
+
+							*x11-clientserver-gtk4*
+When using the GTK4 GUI, the X11 clientserver is not supported, and instead
+the clientserver backend will default to the socketserver.
 
 ==============================================================================
 3. Win32 specific items					*w32-clientserver*
