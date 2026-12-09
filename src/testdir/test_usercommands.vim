@@ -1317,7 +1317,9 @@ endfunc
 " context (current_sctx.sc_sid == 0), e.g. Ex commands read from stdin, must
 " not access script_items[] with index -1.
 func Test_block_command_without_script_context()
-  CheckNotMSWindows
+  if has('win32')
+    return
+  endif
   let commands =<< trim END
     com Foo {
     }
