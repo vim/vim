@@ -231,6 +231,21 @@ static int	entry_is_closer_to_target(qfline_T *entry, qfline_T *other_entry, int
 static char_u   *qf_last_bufname = NULL;
 static bufref_T  qf_last_bufref = {NULL, 0, 0};
 
+/*
+ * Getting the full name of a file can be slow, remember it for the next entry.
+ * Cleared when adding entries starts, since a relative name depends on the
+ * current directory.
+ */
+static char_u   *qf_last_fname = NULL;
+static char_u   *qf_last_fullname = NULL;
+
+    static void
+qf_clear_fullname_cache(void)
+{
+    VIM_CLEAR(qf_last_fname);
+    VIM_CLEAR(qf_last_fullname);
+}
+
 static garray_T qfga;
 
 /*
@@ -1802,6 +1817,7 @@ qf_init_ext(
 
     // Do not used the cached buffer, it may have been wiped out.
     VIM_CLEAR(qf_last_bufname);
+    qf_clear_fullname_cache();
 
     CLEAR_FIELD(state);
     CLEAR_FIELD(fields);
@@ -2271,7 +2287,15 @@ qf_add_entry(
 	buf = buflist_findnr(qfp->qf_fnum);
     }
     if (fname != NULL)
-	fullname = fix_fname(fname);
+    {
+	if (qf_last_fname == NULL || STRCMP(fname, qf_last_fname) != 0)
+	{
+	    qf_clear_fullname_cache();
+	    qf_last_fname = vim_strsave(fname);
+	    qf_last_fullname = fix_fname(fname);
+	}
+	fullname = qf_last_fullname;
+    }
     qfp->qf_fname = NULL;
     if (buf != NULL &&
 	buf->b_ffname != NULL && fullname != NULL)
@@ -2283,7 +2307,6 @@ qf_add_entry(
 		qfp->qf_fname = vim_strsave(p);
 	}
     }
-    vim_free(fullname);
     if ((qfp->qf_text = vim_strsave(mesg)) == NULL)
     {
 	vim_free(qfp);
@@ -6946,6 +6969,7 @@ ex_vimgrep(exarg_T *eap)
 	qf_new_list(qi, args.qf_title);
 
     incr_quickfix_busy();
+    qf_clear_fullname_cache();
 
     status = vgr_process_files(wp, qi, &args, &redraw_for_dummy,
 						&first_match_buf, &target_dir);
@@ -7926,6 +7950,8 @@ qf_add_entries(
     qfline_T	*old_last = NULL;
     int		retval = OK;
     int		valid_entry = FALSE;
+
+    qf_clear_fullname_cache();
 
     // If there's an entry selected in the quickfix list, remember its location
     // (file, line, column), so we can select the nearest entry in the updated
@@ -9003,6 +9029,7 @@ ex_helpgrep(exarg_T *eap)
     p_cpo = empty_option;
 
     incr_quickfix_busy();
+    qf_clear_fullname_cache();
 
 # ifdef FEAT_MULTI_LANG
     // Check for a specified language
