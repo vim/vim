@@ -329,6 +329,14 @@ func Test_abbr_after_line_join()
   set backspace&
 endfunc
 
+func Test_abbr_after_undo_break_and_delete()
+  new
+  iabbr <buffer> rt !=
+  call feedkeys("ixx\<C-G>u\<C-W>part rt \<Esc>", 'xt')
+  call assert_equal('part != ', getline(1))
+  bwipe!
+endfunc
+
 func Test_map_timeout()
   CheckFeature timers
   nnoremap aaaa :let got_aaaa = 1<CR>
