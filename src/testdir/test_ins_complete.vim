@@ -7081,3 +7081,35 @@ func Test_complete_func_startcol_redo()
 endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab nofoldenable
+
+func Test_ins_complete_keeps_unchanged_text_properties()
+  CheckFeature textprop
+  new
+  setlocal complete&
+  call prop_type_add('completion_prefix', #{bufnr: bufnr()})
+  try
+    call setline(1, 'alphabet')
+    call prop_add(1, 1, #{type: 'completion_prefix', length: 3})
+    let marker = prop_list(1)
+    call assert_equal(1, len(marker))
+    call feedkeys("A\<Esc>", 'tx')
+    call assert_equal(marker, prop_list(1), 'ordinary append and Escape')
+    call feedkeys("A\<C-N>\<Esc>", 'tx')
+    call assert_equal('alphabet', getline(1))
+    call assert_equal(marker, prop_list(1), 'no-match completion')
+    call feedkeys("A\<C-N>\<C-N>\<Esc>", 'tx')
+    call assert_equal('alphabet', getline(1))
+    call assert_equal(marker, prop_list(1), 'repeated no-match completion')
+
+    call setline(1, ['alp', 'alphabet'])
+    call prop_clear(1)
+    call prop_add(1, 1, #{type: 'completion_prefix', length: 3})
+    let marker = prop_list(1)
+    setlocal completeopt=menu,noinsert
+    call feedkeys("ggA\<C-N>\<C-E>\<Esc>", 'tx')
+    call assert_equal('alp', getline(1))
+    call assert_equal(marker, prop_list(1), 'cancel completion with noinsert')
+  finally
+    bwipe!
+  endtry
+endfunc
