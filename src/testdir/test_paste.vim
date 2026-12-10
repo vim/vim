@@ -66,6 +66,14 @@ func Test_paste_insert_mode()
   bwipe!
 endfunc
 
+func Test_paste_insert_mode_abbreviation()
+  new
+  iabbrev <buffer> png PNG
+  call feedkeys("i\<Esc>[200~png png png\<Esc>[201~ \<Esc>", 'xt')
+  call assert_equal('png png png ', getline(1))
+  bwipe!
+endfunc
+
 func Test_paste_clipboard()
   CheckFeature clipboard_working
 
