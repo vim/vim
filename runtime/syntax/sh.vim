@@ -513,17 +513,17 @@ if exists("b:is_kornshell") || exists("b:is_bash") || exists("b:is_posix")
     if exists("b:is_kornshell")
         if !exists("b:is_ksh88")
             if exists("b:is_mksh")
-	syn region shSubshare matchgroup=shCmdSubRegion start="\${\ze[ \t\n]"  skip='\\\\\|\\.' end="\zs[ \t\n;]}"  contains=@shCommandSubList
+	syn region shSubshare matchgroup=shCmdSubRegion start="\${[ \t\n]\@="  skip='\\\\\|\\.' end="[ \t\n;&]\@1<=}"  contains=@shCommandSubList
             else
-	syn region shSubshare matchgroup=shCmdSubRegion start="\${\ze[ \t\n<]"  skip='\\\\\|\\.' end="\zs[ \t\n;]}"  contains=@shCommandSubList
+	syn region shSubshare matchgroup=shCmdSubRegion start="\${[ \t\n<]\@="  skip='\\\\\|\\.' end="[ \t\n;&]\@1<=}"  contains=@shCommandSubList
             endif
         endif
         if exists("b:is_mksh") || exists("b:generic_korn")
             syn region shValsub matchgroup=shCmdSubRegion start="\${|"  skip='\\\\\|\\.' end="}"  contains=@shCommandSubList
         endif
     elseif exists("b:is_bash")
-        syn region shSubshare matchgroup=shCmdSubRegion start="\${\ze[ \t\n]"  skip='\\\\\|\\.' end="\zs[;\n][ \t\n]*}"  contains=@shCommandSubList
-        syn region shValsub matchgroup=shCmdSubRegion start="\${|"  skip='\\\\\|\\.' end="[;\n][ \t\n]*}"  contains=@shCommandSubList
+        syn region shSubshare matchgroup=shCmdSubRegion start="\${[ \t\n]\@="  skip='\\\\\|\\.' end="\%([\n;&]\s\{-}\)\@80<=}"  contains=@shCommandSubList
+        syn region shValsub matchgroup=shCmdSubRegion start="\${|"  skip='\\\\\|\\.' end="\%([\n;&]\s\{-}\)\@80<=}"  contains=@shCommandSubList
     endif
     syn region shArithmetic matchgroup=shArithRegion  start="\$((" skip='\\\\\|\\.' end="))" contains=@shArithList
     syn region shArithmetic matchgroup=shArithRegion  start="\$\[" skip='\\\\\|\\.' end="\]" contains=@shArithList
