@@ -3421,7 +3421,23 @@ ins_compl_fixRedoBufForLeader(char_u *ptr_arg)
 	    AppendCharToRedobuff(K_BS);
     }
     if (ptr != NULL)
-	AppendToRedobuffLit(ptr + len, -1);
+    {
+	char_u *q = ptr + len;
+	char_u *nl;
+
+	// A line break must be replayed as the NL key, which opens a new
+	// line.  AppendToRedobuffLit() would escape it with CTRL-V and
+	// insert a NUL byte in the line when the redo buffer is replayed.
+	while ((nl = vim_strchr(q, '\n')) != NULL)
+	{
+	    if (nl > q)
+		AppendToRedobuffLit(q, (int)(nl - q));
+	    AppendToRedobuff(NL_STR);
+	    q = nl + 1;
+	}
+	if (*q != NUL)
+	    AppendToRedobuffLit(q, -1);
+    }
 }
 
 /*
