@@ -98,7 +98,7 @@ function function {
     set -- ${*/\
 #./}
     set -- `printf %\
-#.f\  $* 2>/dev/null`;: # FIXME: Not a comment (%\)
+#.f\  $* 2>/dev/null`;:
     set -- ${*%.}
     local IFS=+
     echo $((("${*\

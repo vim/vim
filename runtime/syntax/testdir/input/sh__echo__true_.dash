@@ -1,0 +1,124 @@
+#!/bin/dash
+# VIM_TEST_SETUP highlight link shEchoCmdArg Todo
+# VIM_TEST_SETUP highlight link shColonCmdArg Todo
+
+
+print() { echo "$@"; }
+
+echo d c b a # a b c d
+:
+
+echo a $(echo b c) d # a b c d
+:
+print a $(print $(print b c)) d # a b c d
+:
+echo a $(echo $(echo b) c) d # a b c d
+:
+echo a $(print $(print $(echo b)) c) d # a b c d
+:
+echo a $(echo $(echo $(echo $(echo b))) c) d # a b c d
+:
+echo a $(echo $(echo $(echo $(echo $(echo b)))) c) d # a b c d
+:
+echo a $(echo $(echo $(echo $(echo $(echo $(echo b))))) c) d # a b c d
+:
+
+echo a `echo b c` d # a b c d
+:
+print a `print \`print b c\`` d # a b c d
+:
+echo a `echo \`echo b\` c` d # a b c d
+:
+echo a `print \`print \\\`echo b\\\`\` c` d # a b c d
+:
+echo a `echo \`echo \\\`echo \\\\\\\`echo b\\\\\\\`\\\`\` c` d # a b c d
+:
+echo a `\
+    echo \`\
+    echo \\\`\
+    echo \\\\\\\`\
+    echo \\\\\\\\\\\\\\\`\
+    echo b 2>&1\\\\\\\\\\\\\\\`\
+    \\\\\\\`\
+    \\\`\
+    \`\
+    c`\
+    d\
+    # a b c d
+:
+echo a\
+    `echo\
+    \`echo\
+    \\\`echo\
+    \\\\\\\`echo\
+    \\\\\\\\\\\\\\\`echo\
+    \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\`echo b 2>&1\
+    \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\`\
+    \\\\\\\\\\\\\\\`\
+    \\\\\\\`\
+    \\\`\
+    \` c\
+    ` d\
+    # a b c d
+:
+
+: a b c d # : a b c d
+:
+
+: a $(: b c) d # : a b c d
+:
+: a $(: $(: b c)) d # : a b c d
+:
+: a $(: $(: b) c) d # : a b c d
+:
+: a $(: $(: $(: b)) c) d # : a b c d
+:
+: a $(: $(: $(: $(: b))) c) d # : a b c d
+:
+: a $(: $(: $(: $(: $(: b)))) c) d # : a b c d
+:
+: a $(: $(: $(: $(: $(: $(: b))))) c) d # : a b c d
+:
+
+: a `: b c` d # : a b c d
+:
+: a `: \`: b c\`` d # : a b c d
+:
+: a `: \`: b\` c` d # : a b c d
+:
+: a `: \`: \\\`: b\\\`\` c` d # : a b c d
+:
+: a `: \`: \\\`: \\\\\\\`: b\\\\\\\`\\\`\` c` d # : a b c d
+:
+: a\
+    `:\
+    \`:\
+    \\\`:\
+    \\\\\\\`:\
+    \\\\\\\\\\\\\\\`: b\
+    \\\\\\\\\\\\\\\`\
+    \\\\\\\`\
+    \\\`\
+    \` c\
+    ` d\
+    # : a b c d
+:
+: a `\
+    : \`\
+    : \\\`\
+    : \\\\\\\`\
+    : \\\\\\\\\\\\\\\`\
+    : \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\`\
+    : b\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\`\
+    \\\\\\\\\\\\\\\`\
+    \\\\\\\`\
+    \\\`\
+    \`c`\
+    d\
+    # : a b c d
+:
+
+case `echo a \`echo \\\`echo b\\\` c\` d` in
+	a\ b\ c\ d) echo `echo d c b a` ;;
+esac
+:
