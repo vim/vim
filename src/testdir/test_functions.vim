@@ -2819,6 +2819,11 @@ func Test_getinfo()
   let info = getinfo('option', 'shortmess')
   call assert_equal(['string', 'global', &shortmess],
         \ [info.type, info.scope, info.default])
+  " The default is the value that ":set {option}&" gives.
+  let save_fencs = &fileencodings
+  set fileencodings&
+  call assert_equal(&fileencodings, getinfo('option', 'fencs').default)
+  let &fileencodings = save_fencs
   call assert_equal('', getinfo('option', 'debug').shortname)
   call assert_equal(getinfo('option', 'tw'),
         \ getinfo('option', 'l:textwidth'))
