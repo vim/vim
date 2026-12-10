@@ -345,6 +345,8 @@ func Test_python3_vim_eval()
   call assert_equal("\nNone",          execute('py3 print(vim.eval("v:null"))'))
   call assert_equal("\nNone",          execute('py3 print(vim.eval("v:none"))'))
   call assert_equal("\nb'\\xab\\x12'", execute('py3 print(vim.eval("0zab12"))'))
+  call assert_equal("\nb''", execute('py3 print(vim.eval("test_null_blob()"))'))
+  call assert_equal("\n[b'', b'']", execute('py3 print(vim.eval("[test_null_blob(), 0z]"))'))
 
   call assert_fails('py3 vim.eval("1+")', 'E15: Invalid expression')
 endfunc
@@ -1357,6 +1359,9 @@ func Test_python3_vim_bindeval()
   let b = 0z12
   py3 b = vim.bindeval('b')
   call assert_equal("\x12", py3eval('b'))
+  let g:nb = test_null_blob()
+  call assert_equal('', py3eval("vim.bindeval('g:nb')"))
+  unlet g:nb
 
   " Bool
   call assert_equal(1, py3eval("vim.bindeval('v:true')"))

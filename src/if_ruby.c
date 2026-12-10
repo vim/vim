@@ -1184,8 +1184,10 @@ vim_to_ruby(typval_T *tv)
     }
     else if (tv->v_type == VAR_BLOB)
     {
-	result = rb_str_new(tv->vval.v_blob->bv_ga.ga_data,
-		tv->vval.v_blob->bv_ga.ga_len);
+	// A null Blob is converted like an empty Blob.
+	result = rb_str_new(tv->vval.v_blob == NULL ? ""
+		: tv->vval.v_blob->bv_ga.ga_data,
+		blob_len(tv->vval.v_blob));
     }
     // else return Qnil;
 

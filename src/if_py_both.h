@@ -1180,9 +1180,10 @@ VimToPython(typval_T *our_tv, int depth, PyObject *lookup_dict)
 	return ret;
     }
     else if (our_tv->v_type == VAR_BLOB)
-	ret = PyBytes_FromStringAndSize(
-		(char*) our_tv->vval.v_blob->bv_ga.ga_data,
-		(Py_ssize_t) our_tv->vval.v_blob->bv_ga.ga_len);
+	// A null Blob is converted like an empty Blob.
+	ret = PyBytes_FromStringAndSize(our_tv->vval.v_blob == NULL ? ""
+		: (char*) our_tv->vval.v_blob->bv_ga.ga_data,
+		(Py_ssize_t) blob_len(our_tv->vval.v_blob));
     else
     {
 	Py_INCREF(Py_None);
@@ -7222,9 +7223,10 @@ ConvertToPyObject(typval_T *tv)
 				tv->vval.v_partial->pt_dict,
 				tv->vval.v_partial->pt_auto);
 	case VAR_BLOB:
-	    return PyBytes_FromStringAndSize(
-		(char*) tv->vval.v_blob->bv_ga.ga_data,
-		(Py_ssize_t) tv->vval.v_blob->bv_ga.ga_len);
+	    // A null Blob is converted like an empty Blob.
+	    return PyBytes_FromStringAndSize(tv->vval.v_blob == NULL ? ""
+		: (char*) tv->vval.v_blob->bv_ga.ga_data,
+		(Py_ssize_t) blob_len(tv->vval.v_blob));
 	case VAR_UNKNOWN:
 	case VAR_ANY:
 	case VAR_VOID:
