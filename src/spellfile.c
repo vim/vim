@@ -604,6 +604,11 @@ endOK:
     static void
 tree_count_words(char_u *byts, long byts_len, idx_T *idxs)
 {
+    // A tree with zero length is skipped while reading, see
+    // spell_read_tree(), in which case "byts" and "idxs" are NULL.
+    if (byts == NULL || byts_len <= 0)
+	return;
+
     int		depth;
     idx_T	arridx[MAXWLEN];
     int		curi[MAXWLEN];
