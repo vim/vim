@@ -47,7 +47,7 @@ void scrollup_clamp(void);
 void scroll_cursor_top(int min_scroll, int always);
 void set_empty_rows(win_T *wp, int used);
 void scroll_cursor_bot(int min_scroll, int set_topbot);
-void scroll_cursor_halfway(int atend, int prefer_above);
+void scroll_cursor_halfway(int atend, int prefer_above, bool limit_below);
 void cursor_correct(void);
 int pagescroll(int dir, long count, int half);
 void do_check_cursorbind(void);

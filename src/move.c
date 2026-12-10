@@ -487,10 +487,8 @@ update_topline(void)
 	    // cursor in the middle of the window.  Otherwise put the cursor
 	    // near the top of the window.
 	    int min_scroll = scrolljump_value();
-	    if (eof_pressure)
-		scroll_cursor_halfway(TRUE, TRUE);
-	    else if (n >= halfheight && min_scroll < halfheight)
-		scroll_cursor_halfway(FALSE, FALSE);
+	    if (n >= halfheight && min_scroll < halfheight)
+		scroll_cursor_halfway(eof_pressure, eof_pressure, eof_pressure);
 	    else
 	    {
 		scroll_cursor_top(min_scroll, FALSE);
@@ -537,7 +535,7 @@ update_topline(void)
 		    // Cursor is (a few lines) above botline, check if there
 		    // are 'scrolloff' window lines below the cursor.
 		    // If not, need to scroll.
-		    n = eof_pressure ? 0 : curwin->w_empty_rows;
+		    n = curwin->w_empty_rows;
 		    loff.lnum = curwin->w_cursor.lnum;
 #ifdef FEAT_FOLDING
 		    // In a fold go to its last line.
@@ -560,7 +558,7 @@ update_topline(void)
 			    break;
 			botline_forw(&loff);
 		    }
-		    if (n >= *so_ptr && !eof_pressure)
+		    if (n >= *so_ptr)
 			// sufficient context, no need to scroll
 			check_botline = FALSE;
 		}
@@ -594,12 +592,13 @@ update_topline(void)
 		if (line_count <= curwin->w_height + 1)
 		{
 		    if (eof_pressure)
-			scroll_cursor_halfway(TRUE, TRUE);
+			scroll_cursor_halfway(TRUE, TRUE, true);
 		    else
 			scroll_cursor_bot(scrolljump_value(), FALSE);
 		}
 		else
-		    scroll_cursor_halfway(eof_pressure, eof_pressure);
+		    scroll_cursor_halfway(eof_pressure, eof_pressure,
+					  eof_pressure);
 	    }
 	}
     }
@@ -2578,7 +2577,7 @@ scroll_cursor_top(int min_scroll, int always)
      * in a small window.
      */
     if (used > curwin->w_height)
-	scroll_cursor_halfway(FALSE, FALSE);
+	scroll_cursor_halfway(FALSE, FALSE, false);
     else
     {
 	/*
@@ -2940,7 +2939,7 @@ scroll_cursor_bot(int min_scroll, int set_topbot)
      */
     bool eof_pressure = scrolloffpad_eof_pressure(cln, so);
     if (line_count >= curwin->w_height && line_count > min_scroll)
-	scroll_cursor_halfway(eof_pressure, TRUE);
+	scroll_cursor_halfway(eof_pressure, TRUE, eof_pressure);
     else if (line_count > 0)
     {
 	if (do_sms)
@@ -2972,9 +2971,10 @@ scroll_cursor_bot(int min_scroll, int set_topbot)
 /*
  * Recompute topline to put the cursor halfway the window
  * If "atend" is TRUE, also put it halfway at the end of the file.
+ * If "limit_below" is true, cap rows below the cursor to 'scrolloff'.
  */
     void
-scroll_cursor_halfway(int atend, int prefer_above)
+scroll_cursor_halfway(int atend, int prefer_above, bool limit_below)
 {
     int		above = 0;
     linenr_T	topline;
@@ -2986,6 +2986,7 @@ scroll_cursor_halfway(int atend, int prefer_above)
     int		used;
     lineoff_T	loff;
     lineoff_T	boff;
+    long	max_below = limit_below ? get_scrolloff_value() : MAXCOL;
 #ifdef FEAT_DIFF
     linenr_T	old_topline = curwin->w_topline;
 #endif
@@ -3015,6 +3016,10 @@ scroll_cursor_halfway(int atend, int prefer_above)
 	if (atend)
 	{
 	    want_height = (curwin->w_height - used) / 2;
+	    // Compare first, "max_below" can be huge.
+	    if (limit_below
+		    && max_below < curwin->w_height - used - want_height)
+		want_height = curwin->w_height - used - (int)max_below;
 	    used = 0;
 	}
 	else
@@ -3065,8 +3070,11 @@ scroll_cursor_halfway(int atend, int prefer_above)
 	int done = FALSE;
 	for (int round = 1; round <= 2; ++round)
 	{
-	    if (prefer_above ? (round == 2 && below < above)
-			     : (round == 1 && below <= above))
+	    bool enough_below = below >= max_below;
+
+	    if (!enough_below
+		    && (prefer_above ? (round == 2 && below < above)
+				     : (round == 1 && below <= above)))
 	    {
 		// add a line below the cursor
 		if (boff.lnum < curbuf->b_ml.ml_line_count)
@@ -3088,8 +3096,9 @@ scroll_cursor_halfway(int atend, int prefer_above)
 		}
 	    }
 
-	    if (prefer_above ? (round == 1 && below >= above)
-			     : (round == 1 && below > above))
+	    if (enough_below ? round == 1
+		    : prefer_above ? (round == 1 && below >= above)
+				   : (round == 1 && below > above))
 	    {
 		// add a line above the cursor
 		topline_back(&loff);
