@@ -1,4 +1,4 @@
-*eval.txt*	For Vim version 9.2.  Last change: 2026 Nov 22
+*eval.txt*	For Vim version 9.2.  Last change: 2026 Dec 07
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -5366,8 +5366,9 @@ The |:Open| user command uses file completion for its argument.
 The |:URLOpen| user command works the same but does not perform file
 completion and therefore does not expand special characters |cmdline-special|.
 
-This function is by default called using the gx mapping.  In visual mode
-tries to open the visually selected text.
+This function is called by the default |gx| mapping.  In Normal mode, `gx`
+recognizes URLs in HTML attributes, including in Markdown files.  In Visual
+mode, it tries to open the selected text.
 
 Associated setting variables:
 `g:gx_word`: control how gx picks up the text under the cursor.  Uses
