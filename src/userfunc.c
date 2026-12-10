@@ -3809,6 +3809,10 @@ call_callback(
     funcexe_T	funcexe;
     int		ret;
 
+    // Initialize rettv so that it is safe for caller to invoke clear_tv(rettv)
+    // even when call_callback() returns FAIL.
+    rettv->v_type = VAR_UNKNOWN;
+
     if (callback->cb_name == NULL || *callback->cb_name == NUL)
 	return FAIL;
 
