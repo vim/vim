@@ -1,7 +1,7 @@
 " Vim syntax file generator
 " Language:		 Vim script
 " Maintainer:	 Hirohito Higashi (h_east)
-" Last Change: 2026 Oct 08
+" Last Change: 2026 Nov 30
 
 scriptversion 4
 
@@ -146,12 +146,12 @@ function s:parse_vim_command(cmd)
 						let matched = 0
 						for pre in range(my - 1, 0, -1)
 							" Avoiding conflicts shortened command and special commands
-							" - weird abbreviations for delete. (See :help :d)
+							" - delete{flags} (See :help :d)
 							" - k{char} is used as mark. (See :help :k)
-							" - :s commsnds repeat. (See :help :substitute-repeat)
+							" - :s commands repeat. (See :help :substitute-repeat)
 							if lcmd[key][my].name[:idx] ==# lcmd[key][pre].name[:idx] ||
 							\	(key ==# 'd' &&
-							\		lcmd[key][my].name[:idx] =~# '^d\%[elete][lp]$')
+							\		lcmd[key][my].name[:idx] =~# '^d\%[elete][lp]\+$')
 							\	|| (key ==# 'k' &&
 							\		lcmd[key][my].name[:idx] =~# '^k[a-zA-Z]$')
 							\	|| (key ==# 's' &&
