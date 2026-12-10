@@ -228,6 +228,7 @@ static int	  compl_direction = FORWARD;
 static int	  compl_shows_dir = FORWARD;
 static int	  compl_pending = 0;	    // > 1 for postponed CTRL-N
 static pos_T	  compl_startpos;
+static int	  compl_keep_original;
 // Length in bytes of the text being completed (this is deleted to be replaced
 // by the match.)
 static int	  compl_length = 0;
@@ -3105,6 +3106,18 @@ trigger_complete_done_event(int mode UNUSED, string_T *word UNUSED)
 }
 
 /*
+ * Return whether the requested leader is already present at the cursor.
+ */
+    static int
+ins_compl_has_text(char_u *str, size_t len)
+{
+    return str != NULL && curwin->w_cursor.lnum == compl_lnum
+	&& curwin->w_cursor.col >= compl_col
+	&& (size_t)(curwin->w_cursor.col - compl_col) == len
+	&& STRNCMP(ml_get_curline() + compl_col, str, len) == 0;
+}
+
+/*
  * Stop insert completion mode
  */
     static int
@@ -3187,7 +3200,6 @@ ins_compl_stop(int c, int prev_mode, int retval)
 	char_u *p = NULL;
 	size_t	plen = 0;
 
-	ins_compl_delete();
 	if (compl_leader.string != NULL)
 	{
 	    p = compl_leader.string;
@@ -3198,13 +3210,21 @@ ins_compl_stop(int c, int prev_mode, int retval)
 	    p = compl_orig_text.string;
 	    plen = compl_orig_text.length;
 	}
-	if (p != NULL)
+	if (!ins_compl_has_text(p, plen))
 	{
-	    int	    compl_len = get_compl_len();
+	    ins_compl_delete();
+	    if (p != NULL)
+	    {
+		int compl_len = get_compl_len();
 
-	    if ((int)plen > compl_len)
-		ins_compl_insert_bytes(p + compl_len, (int)plen - compl_len);
+		if ((int)plen > compl_len)
+		    ins_compl_insert_bytes(p + compl_len, (int)plen - compl_len);
+	    }
 	}
+#ifdef FEAT_EVAL
+	else
+	    set_vim_var_dict(VV_COMPLETED_ITEM, dict_alloc_lock(VAR_FIXED));
+#endif
 	retval = TRUE;
     }
 
@@ -5291,6 +5311,12 @@ get_next_default_completion(ins_compl_next_state_T *st, pos_T *start_pos)
 	if (found_new_match == FAIL)
 	    break;
 
+	// The original text is already represented by the original match.
+	if (compl_keep_original && in_curbuf
+		&& compl_lnum == st->cur_match_pos->lnum
+		&& compl_col == st->cur_match_pos->col)
+	    continue;
+
 	// when ADDING, the text before the cursor matches, skip it
 	if (compl_status_adding() && in_curbuf
 		&& start_pos->lnum == st->cur_match_pos->lnum
@@ -6385,6 +6411,34 @@ find_next_completion_match(
 }
 
 /*
+ * Limit deferred replacement to built-in sources that don't invoke user
+ * completion functions.
+ */
+    static int
+ins_compl_can_keep_original(void)
+{
+#ifdef FEAT_PROP_POPUP
+    if (!curbuf->b_has_textprop || cpt_sources_count == 0)
+	return FALSE;
+# ifdef FEAT_EVAL
+    if (*curbuf->b_p_tfu != NUL)
+	return FALSE;
+#  ifdef FEAT_FIND_ID
+    if (*curbuf->b_p_inex != NUL)
+	return FALSE;
+#  endif
+# endif
+    for (int i = 0; i < cpt_sources_count; ++i)
+	if (vim_strchr((char_u *)".wbuUt]id", cpt_sources_array[i].cs_flag)
+	    == NULL)
+	    return FALSE;
+    return TRUE;
+#else
+    return FALSE;
+#endif
+}
+
+/*
  * Fill in the next completion in the current direction.
  * If "allow_get_expansion" is TRUE, then we may call ins_compl_get_exp() to
  * get more completions.  If it is FALSE, then we just do nothing when there
@@ -6428,7 +6482,15 @@ ins_compl_next(
 	// Update "compl_shown_match" to the actually shown match
 	ins_compl_update_shown_match();
 
-    if (allow_get_expansion && insert_match
+    // An initial built-in keyword scan can leave the typed text in place.
+    int keep_original = (!started || !compl_used_match)
+	&& allow_get_expansion && insert_match
+	&& ctrl_x_mode_normal() && State == MODE_INSERT && !compl_autocomplete
+	&& !compl_get_longest && !compl_preinsert && !cot_fuzzy()
+	&& !compl_status_adding() && ins_compl_can_keep_original()
+	&& ins_compl_has_text(compl_orig_text.string, compl_orig_text.length);
+
+    if (allow_get_expansion && insert_match && !keep_original
 	    && (!compl_get_longest || compl_used_match))
 	// Delete old text to be replaced
 	ins_compl_delete();
@@ -6446,8 +6508,12 @@ ins_compl_next(
 
     // Repeat this for when <PageUp> or <PageDown> is typed.  But don't wrap
     // around.
-    if (find_next_completion_match(allow_get_expansion, todo, advance,
-							&num_matches) == -1)
+    int saved_keep_original = compl_keep_original;
+    compl_keep_original = keep_original;
+    int find_result = find_next_completion_match(allow_get_expansion, todo,
+	    advance, &num_matches);
+    compl_keep_original = saved_keep_original;
+    if (find_result == -1)
 	return -1;
 
     if (curbuf != orig_curbuf)
@@ -6458,7 +6524,21 @@ ins_compl_next(
     }
 
     // Insert the text of the new completion, or the compl_leader.
-    if (!started && ins_compl_preinsert_longest())
+    if (keep_original && ins_compl_has_text(compl_orig_text.string,
+		compl_orig_text.length)
+	    && ((!started && compl_no_insert)
+		|| match_at_original_text(compl_shown_match)))
+    {
+	compl_used_match = FALSE;
+#ifdef FEAT_EVAL
+	if (!started && compl_no_insert)
+	    set_vim_var_dict(VV_COMPLETED_ITEM, dict_alloc_lock(VAR_FIXED));
+	else
+	    set_vim_var_dict(VV_COMPLETED_ITEM,
+		    ins_compl_dict_alloc(compl_shown_match));
+#endif
+    }
+    else if (!started && ins_compl_preinsert_longest())
 	ins_compl_insert(TRUE, TRUE);
     else if (compl_no_insert && !started && !compl_preinsert)
     {
@@ -6471,6 +6551,8 @@ ins_compl_next(
 	{
 	    int preinsert_longest = ins_compl_preinsert_longest()
 		&& match_at_original_text(compl_shown_match); // none selected
+	    if (keep_original)
+		ins_compl_delete();
 	    ins_compl_insert(compl_preinsert || preinsert_longest,
 		    preinsert_longest);
 	}
