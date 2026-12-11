@@ -2816,6 +2816,11 @@ func Test_getinfo()
         \ [info.type, info.scope, info.default])
   call assert_equal('global-buffer', getinfo('option', 'autoread').scope)
   call assert_equal('global-window', getinfo('option', 'scrolloff').scope)
+  call assert_equal(winheight(0) / 2, getinfo('option', 'scroll').default)
+  let save_fencs = &fileencodings
+  set fileencodings&
+  call assert_equal(&fileencodings, getinfo('option', 'fencs').default)
+  let &fileencodings = save_fencs
   let info = getinfo('option', 'shortmess')
   call assert_equal(['string', 'global', &shortmess],
         \ [info.type, info.scope, info.default])
