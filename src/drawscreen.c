@@ -463,6 +463,20 @@ update_screen(int type_arg)
     if (hid_cursor)
 	cursor_on();
 
+    static screen_T *scr;
+
+    if (scr == NULL)
+    {
+	scr = screen_new(Columns, Rows);
+
+    }
+
+    sgrid_T *grid = screen_get_toplevel(scr);
+    screen_resize(scr, Columns, Rows);
+    sgrid_puts_len(grid, 10, 20, (char_u *)"hello", 5, 0);
+    sgrid_puts_len(grid, 20, 10, (char_u *)"hello", 5, 0);
+    screen_redraw(scr);
+
     return OK;
 }
 
