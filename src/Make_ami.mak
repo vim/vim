@@ -14,6 +14,9 @@ CFLAGS += \
 	-DUSE_TMPNAM \
 	-DHAVE_TGETENT \
 	-DHAVE_TERMCAP \
+	-DHAVE_MATH_H \
+	-DHAVE_ISNAN \
+	-DHAVE_ISINF \
 	-DNEW_SHELLSIZE \
 	-I proto \
 	-Wno-attributes \
