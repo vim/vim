@@ -5661,12 +5661,27 @@ exec_instructions(ectx_T *ectx)
 		{
 		    typval_T	*tv1 = STACK_TV_BOT(-2);
 		    typval_T	*tv2 = STACK_TV_BOT(-1);
+		    exprtype_T	exprtype = iptr->isn_arg.op.op_type;
 		    int		res;
+
+		    if (exprtype != EXPR_EQUAL && exprtype != EXPR_NEQUAL
+			    && exprtype != EXPR_IS && exprtype != EXPR_ISNOT)
+		    {
+			// "<", ">", etc. with null: compare as at script level
+			SOURCING_LNUM = iptr->isn_lnum;
+			res = typval_compare(tv1, tv2, exprtype,
+						      iptr->isn_arg.op.op_ic);
+			clear_tv(tv2);
+			--ectx->ec_stack.ga_len;
+			if (res == FAIL)
+			    goto on_error;
+			break;
+		    }
 
 		    res = typval_compare_null(tv1, tv2);
 		    if (res == MAYBE)
 			goto on_error;
-		    if (iptr->isn_arg.op.op_type == EXPR_NEQUAL)
+		    if (exprtype == EXPR_NEQUAL || exprtype == EXPR_ISNOT)
 			res = !res;
 		    clear_tv(tv1);
 		    clear_tv(tv2);
