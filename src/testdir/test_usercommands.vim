@@ -1313,4 +1313,23 @@ func Test_command_block_skipped()
   unlet g:skipped
 endfunc
 
+" Calling a user command defined with a {} block when there is no script
+" context (current_sctx.sc_sid == 0), e.g. Ex commands read from stdin, must
+" not access script_items[] with index -1.
+func Test_block_command_without_script_context()
+  if has('win32')
+    return
+  endif
+  let commands =<< trim END
+    com Foo {
+    }
+    Foo
+    call writefile(['ok'], 'Xblockout')
+    qall!
+  END
+  call system(GetVimCommandClean() .. ' -es', join(commands, "\n"))
+  call assert_equal(['ok'], readfile('Xblockout'))
+  call delete('Xblockout')
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab

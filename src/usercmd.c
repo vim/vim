@@ -2274,7 +2274,8 @@ do_ucmd(exarg_T *eap)
 	current_sctx.sc_version = cmd->uc_script_ctx.sc_version;
 #ifdef FEAT_EVAL
 	current_sctx.sc_sid = cmd->uc_script_ctx.sc_sid;
-	if (cmd->uc_flags & UC_VIM9)
+	if ((cmd->uc_flags & UC_VIM9)
+				  && SCRIPT_ID_VALID(current_sctx.sc_sid))
 	{
 	    // In a {} block variables use Vim9 script rules, even in a legacy
 	    // script.
