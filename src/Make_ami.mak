@@ -47,7 +47,6 @@ endif
 endif
 endif
 endif
-endif
 
 # OS specific compiler flags
 ifeq ($(UNM),AmigaOS)
@@ -66,7 +65,6 @@ else
 # Build: make -f Make_ami.mak UNM=AmigaOS3 CC=m68k-amigaos-gcc BUILD=normal
 CFLAGS += -noixemul -std=gnu99 -DWORDS_BIGENDIAN -DHAVE_ERRNO_H
 LDFLAGS = -noixemul -lm
-endif
 endif
 endif
 endif
