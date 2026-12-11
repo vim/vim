@@ -1987,12 +1987,7 @@ enter_buffer(buf_T *buf)
     buf_copy_options(buf, BCO_ENTER | BCO_NOHELP);
     get_winopts(buf);
 #ifdef FEAT_FOLDING
-    if (buf->b_help)
-    {
-	// Remove all folds in the window.
-	clearFolding(curwin);
-	foldUpdateAll(curwin);	// update folds (later).
-    }
+    foldUpdateAll(curwin);	// update folds (later).
 #endif
 
 #ifdef FEAT_DIFF
