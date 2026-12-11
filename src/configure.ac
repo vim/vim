@@ -4091,9 +4091,8 @@ if test "$enable_libsodium" = "yes"; then
   CFLAGS="$CFLAGS $libsodium_cflags"
   LIBS="$LIBS $libsodium_lib"
   AC_LINK_IFELSE([AC_LANG_PROGRAM([
-  # include <sodium.h>
-      ], [
-     printf("%d", sodium_init()); ])],
+	# include <sodium.h>],[
+	return sodium_init() == -1 ? 1 : 0;])],
        AC_MSG_RESULT(yes); AC_DEFINE(HAVE_SODIUM),
        AC_MSG_RESULT(no; try installing libsodium-dev); CFLAGS="$ac_save_CFLAGS"; LIBS="$ac_save_LIBS"; CPPFLAGS="$ac_save_CPPFLAGS")
 fi
