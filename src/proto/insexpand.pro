@@ -40,6 +40,7 @@ void ins_compl_show_pum(void);
 char_u *find_word_start(char_u *ptr);
 char_u *find_word_end(char_u *ptr);
 char_u *find_line_end(char_u *ptr);
+void ins_compl_clear_saved_props(void);
 void ins_compl_clear(void);
 int ins_compl_active(void);
 int ins_compl_win_active(win_T *wp);
