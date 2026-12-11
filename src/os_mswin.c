@@ -511,6 +511,38 @@ mswin_stat_impl(const WCHAR *name, stat_T *stp, const int resolve)
 }
 
 /*
+ * Convert "str" to UTF-16, writing into "buf[buflen]" without heap allocation
+ * when possible.  Otherwise allocate with enc_to_utf16() and store the
+ * allocated pointer in "*allocated" for vim_free().
+ */
+    WCHAR *
+enc_to_utf16_buf(
+    const char_u	*str,
+    WCHAR		*buf,
+    size_t		buflen,
+    WCHAR		**allocated)
+{
+    *allocated = NULL;
+    if (enc_utf8 && buflen > 0)
+    {
+	size_t	i = 0;
+
+	while (str[i] != NUL && str[i] < 0x80 && i + 1 < buflen)
+	{
+	    buf[i] = (WCHAR)str[i];
+	    ++i;
+	}
+	if (str[i] == NUL)
+	{
+	    buf[i] = L'\0';
+	    return buf;
+	}
+    }
+    *allocated = enc_to_utf16((char_u *)str, NULL);
+    return *allocated;
+}
+
+/*
  * stat() can't handle a trailing '/' or '\', remove it first.
  * When 'resolve' is true behave as lstat() wrt symlinks.
  */
@@ -523,6 +555,8 @@ stat_impl(const char *name, stat_T *stp, const int resolve)
     char_u	buf[_MAX_PATH * 3 + 1];
     size_t	buflen;
     char_u	*p;
+    WCHAR	wbuf[_MAX_PATH + 1];
+    WCHAR	*walloc = NULL;
     WCHAR	*wp;
     int		n;
 
@@ -551,13 +585,97 @@ stat_impl(const char *name, stat_T *stp, const int resolve)
 	}
     }
 
-    wp = enc_to_utf16(buf, NULL);
+    wp = enc_to_utf16_buf(buf, wbuf, ARRAY_LENGTH(wbuf), &walloc);
     if (wp == NULL)
 	return -1;
 
     n = mswin_stat_impl(wp, stp, resolve);
-    vim_free(wp);
+    vim_free(walloc);
     return n;
+}
+
+/*
+ * Fast check for whether "name" exists and whether it is a directory,
+ * avoiding _wstat64() for ordinary non-reparse-point entries.  Falls back to
+ * mch_getperm() for reparse points, UNC paths, very long paths, or unexpected
+ * errors so symlink semantics stay identical.
+ * Return OK if "name" exists (setting "*isdir"), FAIL otherwise.
+ */
+    int
+win32_file_exists_isdir(char_u *name, int *isdir)
+{
+    char_u	buf[_MAX_PATH * 3 + 1];
+    size_t	buflen;
+    char_u	*p;
+    WCHAR	wbuf[_MAX_PATH + 1];
+    WCHAR	*walloc = NULL;
+    WCHAR	*wp;
+    DWORD	attr;
+
+    if (*name == NUL)
+	return FAIL;
+
+    buflen = STRLEN(name);
+    if (buflen >= sizeof(buf))
+    {
+	long perm = mch_getperm(name);
+
+	if (perm < 0)
+	    return FAIL;
+	*isdir = (perm & S_IFMT) == S_IFDIR;
+	return OK;
+    }
+
+    mch_memmove(buf, name, buflen + 1);
+    p = buf + buflen;
+    if (p > buf)
+	MB_PTR_BACK(buf, p);
+
+    // Remove trailing '\\' or '/' except root path, matching stat_impl().
+    if (p > buf && (*p == '\\' || *p == '/') && p[-1] != ':')
+    {
+	*p = NUL;
+	buflen = (size_t)(p - buf);
+    }
+
+    if ((buf[0] == '\\' && buf[1] == '\\') || (buf[0] == '/' && buf[1] == '/'))
+    {
+	long perm = mch_getperm(name);
+
+	if (perm < 0)
+	    return FAIL;
+	*isdir = (perm & S_IFMT) == S_IFDIR;
+	return OK;
+    }
+
+    wp = enc_to_utf16_buf(buf, wbuf, ARRAY_LENGTH(wbuf), &walloc);
+    if (wp == NULL)
+	return FAIL;
+
+    attr = GetFileAttributesW(wp);
+    vim_free(walloc);
+
+    if (attr == INVALID_FILE_ATTRIBUTES)
+    {
+	DWORD error = GetLastError();
+
+	if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
+	    return FAIL;
+    }
+    else if (!(attr & FILE_ATTRIBUTE_REPARSE_POINT))
+    {
+	*isdir = (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+	return OK;
+    }
+
+    {
+	long perm = mch_getperm(name);
+
+	if (perm < 0)
+	    return FAIL;
+	*isdir = (perm & S_IFMT) == S_IFDIR;
+	return OK;
+    }
 }
 
     int

@@ -3554,6 +3554,8 @@ pstrcmp(const void *a, const void *b)
  * Return the number of matches found.
  * NOTE: much of this is identical to unix_expandpath(), keep in sync!
  */
+static void addfile_known(garray_T *gap, char_u *f, int flags, int isdir);
+
     int
 dos_expandpath(
     garray_T	*gap,
@@ -3576,6 +3578,8 @@ dos_expandpath(
     static int	stardepth = 0;	    // depth for "**" expansion
     HANDLE		hFind = INVALID_HANDLE_VALUE;
     WIN32_FIND_DATAW    wfb;
+    WCHAR		wbuf[_MAX_PATH + 1];
+    WCHAR		*walloc = NULL;
     WCHAR		*wn = NULL;	// UCS-2 name, NULL when not used.
     char_u		*matchname;
     int			ok;
@@ -3650,11 +3654,64 @@ dos_expandpath(
 	    starstar = TRUE;
 
     starts_with_dot = *s == '.';
-    pat = file_pat_to_reg_pat(s, e, NULL, FALSE);
+
+    // remember the pattern or file name being looked for
+    matchname = vim_strsave(s);
+
+    // Only match against the alternate (8.3) file name when the pattern looks
+    // like a short name, it contains a '~'.
+    use_short_name = vim_strchr(s, '~') != NULL;
+
+    len = (size_t)(s - buf);
+
+    // Scan all files in the directory with "dir/*.*" before recursing for
+    // "**/" or compiling the regexp, so non-existent directories return
+    // quickly without scanning twice.
+    vim_snprintf((char *)s, buflen - len, "*.*");
+    wn = enc_to_utf16_buf(buf, wbuf, ARRAY_LENGTH(wbuf), &walloc);
+    if (wn != NULL)
+    {
+# if defined(_WIN32_WINNT) && _WIN32_WINNT >= 0x0601
+	if (!use_short_name)
+	{
+	    hFind = FindFirstFileExW(wn, FindExInfoBasic, &wfb,
+		    FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
+	    if (hFind == INVALID_HANDLE_VALUE
+		    && GetLastError() == ERROR_INVALID_PARAMETER)
+		hFind = FindFirstFileW(wn, &wfb);
+	}
+	else
+# endif
+	    hFind = FindFirstFileW(wn, &wfb);
+    }
+    ok = (hFind != INVALID_HANDLE_VALUE);
+    if (!ok)
+    {
+	vim_free(walloc);
+	vim_free(buf);
+	vim_free(matchname);
+	return gap->ga_len - start_len;
+    }
+
+    // If "**" is by itself, this is the first time we encounter it and more
+    // is following then find matches without any directory.
+    if (!didstar && stardepth < 100 && starstar && e - s == 2
+							  && *path_end == '/')
+    {
+	vim_snprintf((char *)s, buflen - len, "%s", path_end + 1);
+	++stardepth;
+	(void)dos_expandpath(gap, buf, len, flags, TRUE);
+	--stardepth;
+    }
+
+    pat = file_pat_to_reg_pat(matchname, NULL, NULL, FALSE);
     if (pat == NULL)
     {
+	FindClose(hFind);
+	vim_free(walloc);
 	vim_free(buf);
-	return 0;
+	vim_free(matchname);
+	return gap->ga_len - start_len;
     }
 
     // compile the regexp into a program
@@ -3668,38 +3725,49 @@ dos_expandpath(
 
     if (regmatch.regprog == NULL && (flags & EW_NOTWILD) == 0)
     {
+	FindClose(hFind);
+	vim_free(walloc);
 	vim_free(buf);
-	return 0;
+	vim_free(matchname);
+	return gap->ga_len - start_len;
     }
-
-    // remember the pattern or file name being looked for
-    matchname = vim_strsave(s);
-
-    // Only match against the alternate (8.3) file name when the pattern looks
-    // like a short name, it contains a '~'.
-    use_short_name = vim_strchr(s, '~') != NULL;
-
-    len = (size_t)(s - buf);
-    // If "**" is by itself, this is the first time we encounter it and more
-    // is following then find matches without any directory.
-    if (!didstar && stardepth < 100 && starstar && e - s == 2
-							  && *path_end == '/')
-    {
-	vim_snprintf((char *)s, buflen - len, "%s", path_end + 1);
-	++stardepth;
-	(void)dos_expandpath(gap, buf, len, flags, TRUE);
-	--stardepth;
-    }
-
-    // Scan all files in the directory with "dir/ *.*"
-    vim_snprintf((char *)s, buflen - len, "*.*");
-    wn = enc_to_utf16(buf, NULL);
-    if (wn != NULL)
-	hFind = FindFirstFileW(wn, &wfb);
-    ok = (hFind != INVALID_HANDLE_VALUE);
 
     while (ok)
     {
+	int entry_isdir = (wfb.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+	int entry_is_reparse =
+		      (wfb.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+
+	// Skip "." and ".." (and other dotfiles when not requested) before
+	// converting the filename from UTF-16.
+	if (wfb.cFileName[0] == L'.' && !starts_with_dot
+		&& (!(flags & EW_DODOT)
+		    || wfb.cFileName[1] == L'\0'
+		    || (wfb.cFileName[1] == L'.' && wfb.cFileName[2] == L'\0')))
+	{
+	    ok = FindNextFileW(hFind, &wfb);
+	    continue;
+	}
+
+	// If more path components follow a path separator, a non-directory
+	// entry cannot match.
+	if ((*path_end == '/' || *path_end == '\\')
+		&& !entry_isdir && !entry_is_reparse)
+	{
+	    ok = FindNextFileW(hFind, &wfb);
+	    continue;
+	}
+
+	// Skip entries whose type cannot match when this is the final
+	// component and we are not recursing for "**".
+	if (*path_end == NUL && !starstar && !entry_is_reparse
+		&& ((entry_isdir && !(flags & EW_DIR))
+		    || (!entry_isdir && !(flags & EW_FILE))))
+	{
+	    ok = FindNextFileW(hFind, &wfb);
+	    continue;
+	}
+
 	p = utf16_to_enc(wfb.cFileName, NULL);   // p is allocated here
 
 	if (p == NULL)
@@ -3731,8 +3799,7 @@ dos_expandpath(
 	    len += vim_snprintf((char *)s, buflen - len, "%s", p);
 	    if (len + 1 < buflen)
 	    {
-		if (starstar && stardepth < 100
-			  && (wfb.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+		if (starstar && stardepth < 100 && entry_isdir)
 		{
 		    // For "**" in the pattern first go deeper in the tree to
 		    // find matches.
@@ -3761,9 +3828,17 @@ dos_expandpath(
 		    // remove backslashes for the remaining components only
 		    if (*path_end != 0)
 			backslash_halve(buf + len + 1);
-		    // addfile() checks existence; do not stat the same path twice.
-		    // Even with EW_NOTFOUND, a literal suffix must exist.
-		    addfile(gap, buf, flags & ~EW_NOTFOUND);
+		    // When this entry is the final path component and not a
+		    // reparse point, FindFirstFileW/FindNextFileW already gave
+		    // us its existence and directory attribute.
+		    if (*path_end == NUL && !entry_is_reparse)
+			addfile_known(gap, buf, flags & ~EW_NOTFOUND,
+								  entry_isdir);
+		    else
+			// addfile() checks existence; do not stat the same
+			// path twice.  Even with EW_NOTFOUND, a literal suffix
+			// must exist.
+			addfile(gap, buf, flags & ~EW_NOTFOUND);
 		}
 	    }
 	}
@@ -3774,7 +3849,7 @@ dos_expandpath(
     }
 
     FindClose(hFind);
-    vim_free(wn);
+    vim_free(walloc);
     vim_free(buf);
     vim_regfree(regmatch.regprog);
     vim_free(matchname);
@@ -4262,35 +4337,14 @@ gen_expand_wildcards(
  * EW_ADDSLASH	add slash after directory name
  * EW_ALLLINKS	add symlink also when the referred file does not exist
  */
-    void
-addfile(
+    static void
+addfile_known(
     garray_T	*gap,
     char_u	*f,	// filename
-    int		flags)
+    int		flags,
+    int		isdir)
 {
     char_u	*p;
-    int		isdir;
-    stat_T	sb;
-
-#ifdef MSWIN
-    if (!(flags & (EW_NOTFOUND | EW_ALLLINKS)))
-    {
-	long perm = mch_getperm(f);
-
-	if (perm < 0)
-	    return;
-	// The stat result already tells us whether this is a directory.
-	isdir = (perm & S_IFMT) == S_IFDIR;
-    }
-    else
-#endif
-    {
-	// if the file/dir/link doesn't exist, may not add it
-	if (!(flags & EW_NOTFOUND) && ((flags & EW_ALLLINKS)
-		    ? mch_lstat((char *)f, &sb) < 0 : mch_getperm(f) < 0))
-	    return;
-	isdir = mch_isdir(f);
-    }
 
 #ifdef FNAME_ILLEGAL
     // if the file/dir contains illegal characters, don't add it
@@ -4325,6 +4379,34 @@ addfile(
     if (isdir && (flags & EW_ADDSLASH))
 	add_pathsep(p);
     ((char_u **)gap->ga_data)[gap->ga_len++] = p;
+}
+
+    void
+addfile(
+    garray_T	*gap,
+    char_u	*f,	// filename
+    int		flags)
+{
+    int		isdir;
+    stat_T	sb;
+
+#ifdef MSWIN
+    if (!(flags & (EW_NOTFOUND | EW_ALLLINKS)))
+    {
+	if (win32_file_exists_isdir(f, &isdir) == FAIL)
+	    return;
+    }
+    else
+#endif
+    {
+	// if the file/dir/link doesn't exist, may not add it
+	if (!(flags & EW_NOTFOUND) && ((flags & EW_ALLLINKS)
+		    ? mch_lstat((char *)f, &sb) < 0 : mch_getperm(f) < 0))
+	    return;
+	isdir = mch_isdir(f);
+    }
+
+    addfile_known(gap, f, flags, isdir);
 }
 
 /*
