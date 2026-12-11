@@ -1881,8 +1881,11 @@ handle_viminfo_register(garray_T *values, int force)
 	}
 	else if (vp[i + 6].bv_type != BVAL_STRING)
 	{
-	    free(y_ptr->y_array);
-	    y_ptr->y_array = NULL;
+	    while (--i >= 0)
+		vim_free(y_ptr->y_array[i].string);
+	    VIM_CLEAR(y_ptr->y_array);
+	    y_ptr->y_size = 0;
+	    break;
 	}
 	else
 	{
