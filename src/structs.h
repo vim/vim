@@ -5510,3 +5510,16 @@ typedef enum
     TERM_SYNC_OUTPUT_OFF = 1 << 2,
     TERM_SYNC_OUTPUT_FLUSH = 1 << 3,
 } term_sync_output_T;
+
+
+/*
+ * New rendering system stuff
+ */
+
+typedef struct
+{
+    int x, y, w, h;
+} srect_T;
+
+typedef struct sgrid_S sgrid_T;
+typedef struct screen_S screen_T;
