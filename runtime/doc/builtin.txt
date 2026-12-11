@@ -4913,7 +4913,8 @@ getinfo({kind}, {name} [, {opts}])			*getinfo()*
 			scope	"global", "window", "buffer", "global-window"
 				or "global-buffer", see |global-local|
 			default	the Vim default value as a Boolean, Number
-				or String to match "type"
+				or String to match "type".  It may depend
+				on the environment, e.g. for 'background'.
 
 			Example: >
 				echo getinfo('option', 'tw')
