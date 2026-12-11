@@ -1557,6 +1557,7 @@ buf_write(
 	    char_u	*dirp;
 	    char_u	*p;
 	    char_u	*rootname;
+	    char_u	dirbuf[MAXPATHL];
 
 	    // Make a backup by renaming the original file.
 
@@ -1576,16 +1577,19 @@ buf_write(
 	    dirp = p_bdir;
 	    while (*dirp)
 	    {
-		int IObufflen UNUSED;
+		int dirbuf_len UNUSED;
 
 		// Isolate one directory name and make the backup file name.
-		IObufflen = copy_option_part(&dirp, IObuff, IOSIZE, ",");
+		// Use dirbuf, not IObuff: IObuff is shared and gets overwritten
+		// by verbose messages (e.g. from mch_chdir() called by
+		// make_percent_swname()).
+		dirbuf_len = copy_option_part(&dirp, dirbuf, MAXPATHL, ",");
 
 #if defined(UNIX) || defined(MSWIN)
-		p = IObuff + IObufflen;
-		if (after_pathsep(IObuff, p) && p[-1] == p[-2])
+		p = dirbuf + dirbuf_len;
+		if (after_pathsep(dirbuf, p) && p[-1] == p[-2])
 		    // path ends with '//', use full path
-		    if ((p = make_percent_swname(IObuff, p, fname)) != NULL)
+		    if ((p = make_percent_swname(dirbuf, p, fname)) != NULL)
 		    {
 			backup = modname(p, backup_ext, FALSE);
 			vim_free(p);
@@ -1593,7 +1597,7 @@ buf_write(
 #endif
 		if (backup == NULL)
 		{
-		    rootname = get_file_in_dir(fname, IObuff);
+		    rootname = get_file_in_dir(fname, dirbuf);
 		    if (rootname == NULL)
 			backup = NULL;
 		    else
