@@ -41,6 +41,19 @@ has_any_sound_callback(void)
     return first_callback != NULL;
 }
 
+/*
+ * Mark the callbacks of the sounds that are playing with "copyID".
+ */
+int
+set_ref_in_sound_callbacks(int copyID)
+{
+    int abort = FALSE;
+
+    for (soundcb_T *p = first_callback; !abort && p != NULL; p = p->snd_next)
+        abort = set_ref_in_callback(&p->snd_callback, copyID);
+    return abort;
+}
+
 static soundcb_T *
 get_sound_callback(typval_T *arg)
 {

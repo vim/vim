@@ -1,5 +1,6 @@
 // sound.c
 int has_any_sound_callback(void);
+int set_ref_in_sound_callbacks(int copyID);
 void call_sound_callback(soundcb_T *soundcb, long snd_id, int result);
 void delete_sound_callback(soundcb_T *soundcb);
 int has_sound_callback_in_queue(void);
