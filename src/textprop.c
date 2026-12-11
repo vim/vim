@@ -921,6 +921,8 @@ prop_add_one(
 	buf->b_ml.ml_flags |= ML_LINE_DIRTY;
     }
 
+    if (buf == curbuf)
+	ins_compl_clear_saved_props();
     changed_line_display_buf(buf);
     if (text_arg != NULL)
 	// Virtual text may change the height of the lines.
@@ -1580,6 +1582,94 @@ set_text_props(linenr_T lnum, textprop_T *tps, int count)
 }
 
 /*
+ * Save the raw text properties of line "lnum" in "saved".
+ * Returns the combined flags of the properties.
+ */
+    static int
+save_line_props(linenr_T lnum, string_T *saved)
+{
+    char_u  *props;
+    int	    count;
+    int	    flags = 0;
+
+    if (!curbuf->b_has_textprop || lnum < 1 || lnum > curbuf->b_ml.ml_line_count
+	    || (count = get_text_props(curbuf, lnum, &props, FALSE)) == 0)
+	return 0;
+    saved->length = curbuf->b_ml.ml_line_len - (ml_get_len(lnum) + 1);
+    saved->string = vim_memsave(props - PROP_COUNT_SIZE, saved->length);
+    if (saved->string == NULL)
+    {
+	saved->length = 0;
+	return 0;
+    }
+    for (int i = 0; i < count; ++i)
+    {
+	textprop_T prop;
+
+	mch_memmove(&prop, props + i * sizeof(textprop_T), sizeof(textprop_T));
+	flags |= prop.tp_flags;
+    }
+    return flags;
+}
+
+/*
+ * Replace the text properties of line "lnum" with those in "saved".
+ */
+    static bool
+restore_line_props(linenr_T lnum, string_T *saved)
+{
+    char_u  *text;
+    size_t  textlen;
+    char_u  *newtext;
+
+    if (saved->string == NULL || lnum < 1 || lnum > curbuf->b_ml.ml_line_count)
+	return false;
+    text = ml_get_buf(curbuf, lnum, TRUE);
+    textlen = ml_get_len(lnum) + 1;
+    newtext = alloc(textlen + saved->length);
+    if (newtext == NULL)
+	return false;
+    mch_memmove(newtext, text, textlen);
+    mch_memmove(newtext + textlen, saved->string, saved->length);
+    if (curbuf->b_ml.ml_flags & (ML_LINE_DIRTY | ML_ALLOCATED))
+	vim_free(curbuf->b_ml.ml_line_ptr);
+    curbuf->b_ml.ml_line_ptr = newtext;
+    curbuf->b_ml.ml_line_len = (colnr_T)(textlen + saved->length);
+    curbuf->b_ml.ml_line_textlen = (colnr_T)textlen;
+    curbuf->b_ml.ml_flags |= ML_LINE_DIRTY;
+    return true;
+}
+
+/*
+ * Save the text properties of line "lnum" in saved[1].  When a property
+ * continues in a neighbor line also save that line in saved[0] / saved[2],
+ * deleting text may remove the continuation flags there.
+ */
+    void
+save_text_props(linenr_T lnum, string_T saved[3])
+{
+    int	flags = save_line_props(lnum, &saved[1]);
+
+    if (flags & TP_FLAG_CONT_PREV)
+	save_line_props(lnum - 1, &saved[0]);
+    if (flags & TP_FLAG_CONT_NEXT)
+	save_line_props(lnum + 1, &saved[2]);
+}
+
+/*
+ * Put back the text properties saved by save_text_props().
+ */
+    bool
+restore_text_props(linenr_T lnum, string_T saved[3])
+{
+    if (!restore_line_props(lnum, &saved[1]))
+	return false;
+    restore_line_props(lnum - 1, &saved[0]);
+    restore_line_props(lnum + 1, &saved[2]);
+    return true;
+}
+
+/*
  * Convert a line buffer with text properties in the old format
  * [text][NUL][textprop_T...] to the new format
  * [text][NUL][prop_count][textprop_T...][vtext...].
@@ -1901,6 +1991,8 @@ f_prop_clear(typval_T *argvars, typval_T *rettv UNUSED)
 	}
 	um_close(&um);
     }
+    if (buf == curbuf)
+	ins_compl_clear_saved_props();
     if (first_changed > 0)
     {
 	// Like prop_remove(): the cursor position may change.
@@ -2551,6 +2643,8 @@ f_prop_remove(typval_T *argvars, typval_T *rettv)
 	um_close(&um);
     }
 
+    if (buf == curbuf)
+	ins_compl_clear_saved_props();
     if (first_changed > 0)
     {
 	changed_line_display_buf(buf);
