@@ -512,6 +512,16 @@ gui_init_check(void)
 /*
  * This is the call which starts the GUI.
  */
+#if defined(FEAT_MENU) && (defined(FEAT_GUI_X11) || defined(FEAT_GUI_GTK) \
+	    || defined(FEAT_GUI_MSWIN) || defined(FEAT_GUI_PHOTON) \
+	    || defined(FEAT_GUI_HAIKU)) \
+	    && defined(FEAT_TOOLBAR)
+static bool	s_bitmap_rtp_active = false;
+static bool	s_bitmap_rtp_built = false;
+static char_u	*s_bitmap_rtp = NULL;
+static char	s_bitmap_rtp_ext[16];
+#endif
+
     void
 gui_init(void)
 {
@@ -735,7 +745,24 @@ gui_init(void)
     gui_create_scrollbar(&gui.bottom_sbar, SBAR_BOTTOM, NULL);
 
 #ifdef FEAT_MENU
+# if (defined(FEAT_GUI_X11) || defined(FEAT_GUI_GTK) \
+	    || defined(FEAT_GUI_MSWIN) || defined(FEAT_GUI_PHOTON) \
+	    || defined(FEAT_GUI_HAIKU)) \
+	    && defined(FEAT_TOOLBAR)
+    s_bitmap_rtp_active = true;
+    s_bitmap_rtp_built = false;
+    VIM_CLEAR(s_bitmap_rtp);
+    s_bitmap_rtp_ext[0] = NUL;
+# endif
     gui_create_initial_menus(root_menu);
+# if (defined(FEAT_GUI_X11) || defined(FEAT_GUI_GTK) \
+	    || defined(FEAT_GUI_MSWIN) || defined(FEAT_GUI_PHOTON) \
+	    || defined(FEAT_GUI_HAIKU)) \
+	    && defined(FEAT_TOOLBAR)
+    VIM_CLEAR(s_bitmap_rtp);
+    s_bitmap_rtp_active = false;
+    s_bitmap_rtp_built = false;
+# endif
 #endif
 #ifdef FEAT_SIGN_ICONS
     sign_gui_started();
@@ -5237,6 +5264,100 @@ gfp_setname(char_u *fname, void *cookie)
 	STRCPY(gfp_buffer, fname);
 }
 
+# ifdef FEAT_MENU
+/*
+ * Build a filtered copy of 'runtimepath' containing only entries that can
+ * contain "bitmaps/<name>.<ext>" files, scoped to gui_create_initial_menus().
+ */
+    static void
+gui_build_bitmap_rtp(const char *ext)
+{
+    garray_T	ga;
+    char_u	*rtp = p_rtp;
+    char_u	buf[MAXPATHL];
+
+    ga_init2(&ga, 1, 256);
+    while (*rtp != NUL)
+    {
+	size_t	len = (size_t)copy_option_part(&rtp, buf, MAXPATHL, ",");
+	bool	keep = false;
+
+	if (len == 0)
+	    continue;
+
+	// Preserve entries with wildcards, env vars, backticks, or leading '~'.
+	if (buf[0] == '~' || vim_strpbrk(buf, (char_u *)"$%`") != NULL
+		|| mch_has_exp_wildcard(buf))
+	    keep = true;
+	else if (len + STRLEN_LITERAL("/bitmaps/*.") + STRLEN(ext) + 2
+								    < MAXPATHL)
+	{
+	    char_u	dirbuf[MAXPATHL];
+
+	    vim_snprintf((char *)dirbuf, sizeof(dirbuf), "%s%sbitmaps",
+		    buf, after_pathsep(buf, buf + len) ? "" : PATHSEPSTR);
+	    if (mch_isdir(dirbuf))
+	    {
+#  ifdef MSWIN
+		char_u		patbuf[MAXPATHL];
+		WCHAR		*wn;
+		WIN32_FIND_DATAW wfb;
+		HANDLE		hFind = INVALID_HANDLE_VALUE;
+
+		vim_snprintf((char *)patbuf, sizeof(patbuf), "%s\\*.%s",
+								 dirbuf, ext);
+		wn = enc_to_utf16(patbuf, NULL);
+		if (wn != NULL)
+		{
+#   if defined(_WIN32_WINNT) && _WIN32_WINNT >= 0x0601
+		    hFind = FindFirstFileExW(wn, FindExInfoBasic, &wfb,
+			    FindExSearchNameMatch, NULL,
+			    FIND_FIRST_EX_LARGE_FETCH);
+		    if (hFind == INVALID_HANDLE_VALUE
+			    && GetLastError() == ERROR_INVALID_PARAMETER)
+			hFind = FindFirstFileW(wn, &wfb);
+#   else
+		    hFind = FindFirstFileW(wn, &wfb);
+#   endif
+		    vim_free(wn);
+		}
+		if (hFind != INVALID_HANDLE_VALUE)
+		{
+		    FindClose(hFind);
+		    keep = true;
+		}
+#  else
+		keep = true;
+#  endif
+	    }
+	}
+
+	if (keep)
+	{
+	    if (ga.ga_len > 0)
+		ga_append(&ga, ',');
+	    for (size_t i = 0; i < len; ++i)
+	    {
+		if (buf[i] == ',')
+		    ga_append(&ga, '\\');
+		ga_append(&ga, buf[i]);
+	    }
+	}
+    }
+    if (ga.ga_len > 0)
+    {
+	ga_append(&ga, NUL);
+	s_bitmap_rtp = ga.ga_data;
+    }
+    else
+	ga_clear(&ga);
+
+    vim_strncpy((char_u *)s_bitmap_rtp_ext, (char_u *)ext,
+						sizeof(s_bitmap_rtp_ext) - 1);
+    s_bitmap_rtp_built = true;
+}
+# endif
+
 /*
  * Find the path of bitmap "name" with extension "ext" in 'runtimepath'.
  * Return FAIL for failure and OK if buffer[MAXPATHL] contains the result.
@@ -5247,6 +5368,23 @@ gui_find_bitmap(char_u *name, char_u *buffer, char *ext)
     if (STRLEN(name) > MAXPATHL - 14)
 	return FAIL;
     vim_snprintf((char *)buffer, MAXPATHL, "bitmaps/%s.%s", name, ext);
+# ifdef FEAT_MENU
+    if (s_bitmap_rtp_active && STRLEN(ext) < sizeof(s_bitmap_rtp_ext))
+    {
+	if (!s_bitmap_rtp_built)
+	    gui_build_bitmap_rtp(ext);
+	if (STRCMP(s_bitmap_rtp_ext, ext) == 0)
+	{
+	    if (s_bitmap_rtp == NULL)
+		return FAIL;
+	    if (do_in_path(s_bitmap_rtp, "", buffer, 0,
+					      gfp_setname, buffer) == FAIL
+							    || *buffer == NUL)
+		return FAIL;
+	    return OK;
+	}
+    }
+# endif
     if (do_in_runtimepath(buffer, 0, gfp_setname, buffer) == FAIL
 							    || *buffer == NUL)
 	return FAIL;
