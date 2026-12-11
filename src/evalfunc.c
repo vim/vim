@@ -364,6 +364,18 @@ arg_list_string(type_T *type, type_T *decl_type UNUSED, argcontext_T *context)
 }
 
 /*
+ * Check "type" is a list of lists.
+ */
+    static int
+arg_list_list_any(
+	type_T *type,
+	type_T *decl_type UNUSED,
+	argcontext_T *context)
+{
+    return check_arg_type(&t_list_list_any, type, context);
+}
+
+/*
  * Check "type" is a tuple of 'any'.
  */
     static int
@@ -1252,6 +1264,7 @@ static argcheck_T arg1_list_number[] = {arg_list_number};
 static argcheck_T arg1_reverse[] = {arg_reverse};
 static argcheck_T arg1_list_or_tuple_or_dict[] = {arg_list_or_tuple_or_dict};
 static argcheck_T arg1_list_string[] = {arg_list_string};
+static argcheck_T arg1_list_list_any[] = {arg_list_list_any};
 static argcheck_T arg1_list_tuple_dict_blob_or_string[] = {arg_list_tuple_dict_blob_or_string};
 static argcheck_T arg1_lnum[] = {arg_lnum};
 static argcheck_T arg1_number[] = {arg_number};
@@ -2383,7 +2396,7 @@ static const funcentry_T global_functions[] =
     {"digraph_set",	2, 2, FEARG_1,	    arg2_string,
 			"chars, digraph",
 			ret_bool,	f_digraph_set},
-    {"digraph_setlist",	1, 1, FEARG_1,	    arg1_list_string,
+    {"digraph_setlist",	1, 1, FEARG_1,	    arg1_list_list_any,
 			"digraphlist",
 			ret_bool,	    f_digraph_setlist},
     {"echoraw",		1, 1, FEARG_1,	    arg1_string,
