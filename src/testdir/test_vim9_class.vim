@@ -12240,4 +12240,15 @@ def Test_object_variable_slice_assign()
   v9.CheckSourceFailure(lines, 'E1012: Type mismatch; expected list<number> but got list<string>', 1)
 enddef
 
+" Test that a class with many object variables does not overflow the stack
+" in its default constructor.  Only detected with ASan or valgrind.
+def Test_class_many_object_vars()
+  var lines = ['vim9script', 'class C', '  var v0 = 0']
+  for i in range(1, 499)
+    lines->add('  var v' .. i .. ' = ' .. i)
+  endfor
+  lines += ['endclass', 'assert_equal(499, C.new().v499)']
+  v9.CheckScriptSuccess(lines)
+enddef
+
 " vim: ts=8 sw=2 sts=2 expandtab tw=80 fdm=marker

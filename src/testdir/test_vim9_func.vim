@@ -5169,4 +5169,15 @@ def Test_cmdmod_silent_nested_load_error()
   v9.CheckScriptSuccess(lines)
 enddef
 
+" Test that calling a :def function with many local variables does not
+" overflow the stack.  Only detected with ASan or valgrind.
+def Test_call_many_locals()
+  var lines = ['vim9script', 'def F(): number', '  var v0 = 0']
+  for i in range(1, 599)
+    lines->add('  var v' .. i .. ' = ' .. i)
+  endfor
+  lines += ['  return v599', 'enddef', 'assert_equal(599, F())']
+  v9.CheckScriptSuccess(lines)
+enddef
+
 " vim: ts=8 sw=2 sts=2 expandtab tw=80 fdm=marker
