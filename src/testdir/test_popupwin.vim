@@ -4661,6 +4661,23 @@ func Test_popupwin_filter_close_wrong_name()
   call StopVimInTerminal(buf)
 endfunc
 
+" A filter of zero or an empty string cannot be called, the popup is closed on
+" the next key.
+func Test_popupwin_filter_empty_name()
+  for filter in [0, '']
+    let winid = popup_create('hello', #{filter: filter})
+    call feedkeys('x', 'xt')
+    call assert_equal({}, popup_getpos(winid))
+  endfor
+
+  let winid = popup_create('hello', #{filter: {... -> 0}})
+  call popup_setoptions(winid, #{filter: ''})
+  call feedkeys('x', 'xt')
+  call assert_equal({}, popup_getpos(winid))
+
+  call popup_clear()
+endfunc
+
 func Test_popupwin_filter_close_three_errors()
   CheckScreendump
 
