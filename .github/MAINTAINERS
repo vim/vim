@@ -216,6 +216,7 @@ runtime/ftplugin/gleam.vim				@kirillmorozov
 runtime/ftplugin/go.vim					@dbarnett
 runtime/ftplugin/goaccess.vim				@meonkeys
 runtime/ftplugin/gomod.vim				@yu-yk
+runtime/ftplugin/gowork.vim				@fionn
 runtime/ftplugin/gprof.vim				@dpelle
 runtime/ftplugin/graphql.vim				@jparise
 runtime/ftplugin/groff.vim				@e-kwsm
