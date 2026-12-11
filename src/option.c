@@ -7525,8 +7525,16 @@ option_info(char_u *name, dict_T *d)
     else if (p->flags & P_NUM)
 	dict_add_number(d, "default", (long)(long_i)p->def_val[dvi]);
     else
-	dict_add_string(d, "default", p->def_val[dvi] == NULL
-					? (char_u *)"" : p->def_val[dvi]);
+    {
+	// Use the same value as ":set {option}&", it may differ from
+	// "def_val", e.g. for 'background' and 'fileencodings'.
+	char_u	*val = stropt_get_default_val(opt_idx, p->var, p->flags,
+									FALSE);
+
+	dict_add_string(d, "default", val);
+	if (val != empty_option)
+	    vim_free(val);
+    }
     return OK;
 }
 #endif
