@@ -1,5 +1,17 @@
 " Test for pyx* commands and functions with Python 3.
 
+" This test also works without the python3 feature.
+func Test_skip_pyx()
+  if 0
+    pyx << trim EOF
+      endif
+    EOF
+    pythonx << trim EOF
+      endif
+    EOF
+  endif
+endfunc
+
 set pyx=3
 CheckFeature python3
 
