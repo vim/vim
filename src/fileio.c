@@ -5969,8 +5969,9 @@ match_file_list(char_u *list, char_u *sfname, char_u *ffname)
     char_u	*tail;
     char_u	*regpat;
     char	allow_dirs;
-    int		match;
+    int		match = FALSE;
     char_u	*p;
+    char_u	*ffname_alloc = NULL;
 
     tail = gettail(sfname);
 
@@ -5982,13 +5983,27 @@ match_file_list(char_u *list, char_u *sfname, char_u *ffname)
 	regpat = file_pat_to_reg_pat(buf, NULL, &allow_dirs, FALSE);
 	if (regpat == NULL)
 	    break;
+	if (allow_dirs && ffname == NULL)
+	{
+	    ffname_alloc = FullName_save(sfname, FALSE);
+	    if (ffname_alloc == NULL)
+	    {
+		vim_free(regpat);
+		break;
+	    }
+#ifdef VMS
+	    vms_remove_version(ffname_alloc);
+#endif
+	    ffname = ffname_alloc;
+	}
 	match = match_file_pat(regpat, NULL, ffname, sfname,
 						       tail, (int)allow_dirs);
 	vim_free(regpat);
 	if (match)
-	    return TRUE;
+	    break;
     }
-    return FALSE;
+    vim_free(ffname_alloc);
+    return match;
 }
 
 /*

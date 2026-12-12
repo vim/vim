@@ -3367,18 +3367,11 @@ expand_wildcards(
      */
     if (*p_wig)
     {
-	char_u	*ffname;
-
-	// check all files in (*files)[]
+	// check all files in (*files)[]; match_file_list() expands the full
+	// path lazily only when a 'wildignore' pattern contains a directory.
 	for (i = 0; i < *num_files; ++i)
 	{
-	    ffname = FullName_save((*files)[i], FALSE);
-	    if (ffname == NULL)		// out of memory
-		break;
-#ifdef VMS
-	    vms_remove_version(ffname);
-#endif
-	    if (match_file_list(p_wig, (*files)[i], ffname))
+	    if (match_file_list(p_wig, (*files)[i], NULL))
 	    {
 		// remove this matching file from the list
 		vim_free((*files)[i]);
@@ -3387,7 +3380,6 @@ expand_wildcards(
 		--*num_files;
 		--i;
 	    }
-	    vim_free(ffname);
 	}
 
 	// If the number of matches is now zero, we fail.
