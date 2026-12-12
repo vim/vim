@@ -253,7 +253,6 @@ sgrid_resize(sgrid_T *grid, int w, int h)
     sgrid_clear(grid);
 
     new = vim_realloc(grid->cells, (size_t)w * (size_t)h * sizeof(scell_T));
-    fprintf(stderr, "%d %d", w, h );
     if (new == NULL)
     {
 	if (w == 0 || h == 0)
@@ -625,9 +624,9 @@ sgrid_redraw(sgrid_T *grid)
 {
     screen_T	*scr = grid->scr;
     sgrid_T	*parent = grid->parent;
-    sgrid_T 	*child = grid->children;
-    int	    	x_off = 0, y_off = 0;
-    int	    	ax, ay;
+    sgrid_T	*child = grid->children;
+    int		x_off = 0, y_off = 0;
+    int		ax, ay;
 
     sgrid_absolute_pos(grid, &ax, &ay);
 

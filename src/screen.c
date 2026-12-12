@@ -3585,10 +3585,10 @@ give_up:
     if (RedrawingDisabled > 0)
 	--RedrawingDisabled;
 
-    if (screen_grid == NULL)
-	screen_grid = screen_new(Columns, Rows);
+    if (global_screen == NULL)
+	global_screen = screen_new(Columns, Rows);
     else
-	screen_resize(screen_grid, Columns, Rows);
+	screen_resize(global_screen, Columns, Rows);
 
     /*
      * Do not apply autocommands more than 3 times to avoid an endless loop
@@ -3621,10 +3621,10 @@ free_screenlines(void)
     VIM_CLEAR(LineOffset);
     VIM_CLEAR(LineWraps);
     VIM_CLEAR(TabPageIdxs);
-    if (screen_grid != NULL)
+    if (global_screen != NULL)
     {
-	screen_free(screen_grid);
-	screen_grid = NULL;
+	screen_free(global_screen);
+	global_screen = NULL;
     }
 #ifdef FEAT_PROP_POPUP
     VIM_CLEAR(popup_mask);
