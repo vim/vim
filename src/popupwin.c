@@ -3381,6 +3381,13 @@ popup_create(typval_T *argvars, typval_T *rettv, create_type_T type)
 	}
     }
 
+    wp->w_popup_grid = sgrid_new(screen_grid, NULL, 0, 0, 0, 0, false);
+    if (wp->w_popup_grid == NULL)
+    {
+	(void)popup_close(wp->w_id, FALSE);
+	return NULL;
+    }
+
 #ifdef FEAT_TIMERS
     if (popup_is_notification(type) && wp->w_popup_timer == NULL)
 	popup_add_timeout(wp, 3000, type == TYPE_NOTIFICATION);
@@ -6506,7 +6513,12 @@ update_popups(void (*win_update)(win_T *wp))
 	    // logical geometry via popup_getoptions/popup_getpos.
 	    popup_apply_winupdate_clip(wp, &cl);
 
+	    cur_grid = wp->w_popup_grid;
+	    sgrid_resize(cur_grid, wp->w_width, wp->w_height);
+	    sgrid_set_position(cur_grid, wp->w_wincol, wp->w_winrow);
+	    sgrid_set_visible(cur_grid, true);
 	    win_update(wp);
+	    cur_grid = NULL;
 
 	    popup_geom_restore(wp, &saved);
 

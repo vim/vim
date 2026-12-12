@@ -449,6 +449,8 @@ update_screen(int type_arg)
     }
 #endif
 
+    screen_redraw(screen_grid);
+
 #ifdef FEAT_IMAGE
     // Make sure to do this last!
     draw_image_placements();
@@ -462,21 +464,6 @@ update_screen(int type_arg)
     term_set_sync_output(TERM_SYNC_OUTPUT_DISABLE);
     if (hid_cursor)
 	cursor_on();
-
-    static screen_T *scr;
-
-    if (scr == NULL)
-    {
-	scr = screen_new(Columns, Rows);
-
-    }
-
-    sgrid_T *grid = screen_get_toplevel(scr);
-    screen_resize(scr, Columns, Rows);
-    sgrid_set_visible(grid, true);
-    sgrid_puts(grid, 10, 20, (char_u *)"heヹllo", 0);
-    sgrid_puts(grid, 20, 10, (char_u *)"hello", 0);
-    screen_redraw(scr);
 
     return OK;
 }
