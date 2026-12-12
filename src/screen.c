@@ -1958,7 +1958,7 @@ screen_puts_len(
 					    screen_pum_blend, FALSE);
 	}
 
-	need_redraw = ScreenLines[off] != c
+	need_redraw = drawing_grid || ScreenLines[off] != c
 		|| (mbyte_cells == 2
 		    && ScreenLines[off + 1] != (enc_dbcs ? ptr[1] : 0))
 		|| (enc_dbcs == DBCS_JPNU
@@ -1978,7 +1978,7 @@ screen_puts_len(
 #endif
 		;
 
-	if ((need_redraw || force_redraw_this) && !skip_for_popup(row, col))
+	if ((need_redraw || force_redraw_this))
 	{
 #if defined(FEAT_GUI) || defined(UNIX)
 	    // The bold trick makes a single row of pixels appear in the next
@@ -2516,6 +2516,42 @@ screen_char(unsigned off, int row, int col)
 #ifdef FEAT_IMAGE
     mark_dirty_region_for_images(row, col, 1, 1);
 #endif
+
+    if (cur_grid != NULL)
+    {
+	u8char_T    str[1 + MAX_MCO];
+	int	    len; // In bytes
+	int	    x, y;
+
+	if (enc_utf8 && ScreenLinesUC[off] != 0)
+	{
+	    str[0] = ScreenLinesUC[off];
+	    len = sizeof(u8char_T);
+
+	    for (int i = 0; i < Screen_mco; ++i)
+	    {
+		if (ScreenLinesC[i][off] == 0)
+		    break;
+		str[i + 1] = ScreenLinesC[i][off];
+		len += sizeof(u8char_T);
+	    }
+	}
+	else
+	{
+	    str[0] = ScreenLines[off];
+	    len = 1;
+	}
+
+	if (screen_char_attr != 0)
+	    attr = screen_char_attr;
+	else
+	    attr = ScreenAttrs[off];
+
+	sgrid_get_position(cur_grid, &x, &y);
+
+	sgrid_puts_len(cur_grid, col - x, row - y, (char_u *)str, len, attr);
+	return;
+    }
 
 #ifdef FEAT_PROP_POPUP
     // If this cell is under a higher-zindex opacity popup, suppress
@@ -3549,6 +3585,11 @@ give_up:
     if (RedrawingDisabled > 0)
 	--RedrawingDisabled;
 
+    if (screen_grid == NULL)
+	screen_grid = screen_new(Columns, Rows);
+    else
+	screen_resize(screen_grid, Columns, Rows);
+
     /*
      * Do not apply autocommands more than 3 times to avoid an endless loop
      * in case applying autocommands always changes Rows or Columns.
@@ -3580,6 +3621,11 @@ free_screenlines(void)
     VIM_CLEAR(LineOffset);
     VIM_CLEAR(LineWraps);
     VIM_CLEAR(TabPageIdxs);
+    if (screen_grid != NULL)
+    {
+	screen_free(screen_grid);
+	screen_grid = NULL;
+    }
 #ifdef FEAT_PROP_POPUP
     VIM_CLEAR(popup_mask);
     VIM_CLEAR(popup_mask_next);

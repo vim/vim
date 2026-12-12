@@ -11,9 +11,14 @@
 
 typedef struct
 {
+    int x, y, w, h;
+} srect_T;
+
+typedef struct
+{
     // Must hold at least an int, because this buffer is also used to store
     // interned string index. NUL terminated if it is bytes.
-    char_u bytes[MAX(MAX_MCO + 1, sizeof(int))];
+    char_u bytes[MAX(4, sizeof(int))];
     sattr_T attr;
     unsigned len : 3; // Length of "bytes". Zero if cleared
     unsigned interned : 1; // Use interned string in pool, used for chars with
@@ -160,7 +165,7 @@ screen_new(int w, int h)
     // Must do this before because "pool" will be used.
     str_pool_init(&scr->pool);
 
-    scr->toplevel = sgrid_new(scr, NULL, 0, 0, w, h);
+    scr->toplevel = sgrid_new(scr, NULL, 0, 0, w, h, true);
     if (scr->toplevel == NULL)
     {
 	vim_free(scr);
@@ -232,11 +237,14 @@ sgrid_clear(sgrid_T *grid)
  * Resize the grid to the new size and clear it. Returns OK on success and FAIL on failure.
  * Note that on failure, screen will be in an undefined state.
  */
-    static int
+    int
 sgrid_resize(sgrid_T *grid, int w, int h)
 {
     sgrid_T *child = grid->children;
     scell_T *new;
+
+    if (grid->scr->toplevel == grid)
+	goto children;
 
     if (w == grid->pos.w && h == grid->pos.h)
 	return OK;
@@ -245,14 +253,25 @@ sgrid_resize(sgrid_T *grid, int w, int h)
     sgrid_clear(grid);
 
     new = vim_realloc(grid->cells, (size_t)w * (size_t)h * sizeof(scell_T));
+    fprintf(stderr, "%d %d", w, h );
     if (new == NULL)
+    {
+	if (w == 0 || h == 0)
+	{
+	    grid->cells = NULL;
+	    grid->pos.w = w;
+	    grid->pos.h = h;
+	    grid->dirty_ext.x = grid->dirty_ext.y = 0;
+	    grid->dirty_ext.w = grid->dirty_ext.h = 0;
+	    goto children;
+	}
 	return FAIL;
+    }
 
     grid->cells = new;
     grid->pos.w = w;
     grid->pos.h = h;
     vim_memset(new, 0, (size_t)w * h * sizeof(scell_T));
-    sgrid_clear(grid);
 
     // Clip the dirty region if needed
     if (grid->dirty_ext.x >= w || grid->dirty_ext.y >= h)
@@ -268,6 +287,7 @@ sgrid_resize(sgrid_T *grid, int w, int h)
 	    grid->dirty_ext.h = h - grid->dirty_ext.y;
     }
 
+children:
     // Resize children that would be clipped
     while (child != NULL)
     {
@@ -295,15 +315,6 @@ sgrid_resize(sgrid_T *grid, int w, int h)
 screen_resize(screen_T *scr, int w, int h)
 {
     return sgrid_resize(scr->toplevel, w, h);
-}
-
-/*
- * Return toplevel grid of screen
- */
-    sgrid_T *
-screen_get_toplevel(screen_T *scr)
-{
-    return scr->toplevel;
 }
 
 /*
@@ -349,12 +360,17 @@ sgrid_unlink(sgrid_T *grid)
 }
 
 /*
- * Allocate a new grid with the given parent (which may be NULL). It will have a
- * zindex of zero by default. Note that it is not visible by default. Returns
- * NULL on failure.
+ * Allocate a new grid with the given parent (which may be NULL to use
+ * toplevel). It will have a zindex of zero by default. Note that it is not
+ * visible by default. Returns NULL on failure. If "empty" is true, the grid
+ * won't contain any cells.
  */
     sgrid_T *
-sgrid_new(screen_T *scr, sgrid_T *parent, int x, int y, int w, int h)
+sgrid_new(
+	screen_T *scr,
+	sgrid_T *parent,
+	int x, int y, int w, int h,
+	bool empty)
 {
     sgrid_T *grid = ALLOC_CLEAR_ONE(sgrid_T);
 
@@ -363,7 +379,7 @@ sgrid_new(screen_T *scr, sgrid_T *parent, int x, int y, int w, int h)
 
     grid->scr = scr;
 
-    if (sgrid_resize(grid, w, h) == FAIL)
+    if (!empty && w > 0 && h > 0 && sgrid_resize(grid, w, h) == FAIL)
     {
 	vim_free(grid);
 	return NULL;
@@ -371,6 +387,8 @@ sgrid_new(screen_T *scr, sgrid_T *parent, int x, int y, int w, int h)
 
     grid->pos.x = x;
     grid->pos.y = y;
+
+    parent = scr->toplevel;
 
     if (parent != NULL)
     {
@@ -556,6 +574,21 @@ sgrid_puts(sgrid_T *grid, int x, int y, char_u *s, int attr)
     return sgrid_puts_len(grid, x, y, s, STRLEN(s), attr);
 }
 
+    void
+sgrid_set_position(sgrid_T *grid, int x, int y)
+{
+    grid->pos.x = x;
+    grid->pos.y = y;
+    grid->scr->dirty = true;
+}
+
+    void
+sgrid_get_position(sgrid_T *grid, int *x, int *y)
+{
+    *x = grid->pos.x;
+    *y = grid->pos.y;
+}
+
 /*
  * Hide the cell of "parent" at (x,  y). If "recurse" is true, then also hide
  * the cell of the parent of the parent.
@@ -585,16 +618,6 @@ sgrid_absolute_pos(sgrid_T *grid, int *x, int *y)
 }
 
 /*
- *
- */
-    static void
-screen_set_cursor(screen_T *scr, int x, int y)
-{
-    scr->cursor_x = x;
-    scr->cursor_y = y;
-}
-
-/*
  * Draw "grid", which should be toplevel, to the screen. Returns OK on success and FAIL on failure.
  */
     static int
@@ -616,8 +639,7 @@ sgrid_redraw(sgrid_T *grid)
 	child = child->next;
     }
 
-    // TODO
-    if (!grid->visible)
+    if (!grid->visible || grid->cells == NULL)
 	return OK;
 
     if (parent != NULL)
@@ -631,6 +653,8 @@ sgrid_redraw(sgrid_T *grid)
 	for (int x = grid->dirty_ext.x; x < grid->dirty_ext.x + grid->dirty_ext.w; x++)
 	    sgrid_cell(grid, x, y)->hidden = 0;
 
+    drawing_grid = true;
+
     // TODO: handle 'rightleft'
     for (int y = grid->dirty_ext.y; y < grid->dirty_ext.y + grid->dirty_ext.h; y++)
 	for (int x = grid->dirty_ext.x; x < grid->dirty_ext.x + grid->dirty_ext.w; x++)
@@ -642,7 +666,7 @@ sgrid_redraw(sgrid_T *grid)
 	    if (cell->hidden || (cell->len == 0 && !cell->interned))
 		continue;
 
-	    if (parent != NULL)
+	    if (parent != NULL && parent->cells != NULL)
 	    {
 		// If parent cell is also hidden, then it applies to this cell as
 		// well. If cell is out of the parent bounds, then do nothing.
@@ -672,10 +696,12 @@ sgrid_redraw(sgrid_T *grid)
 
 	    if (str != NULL)
 	    {
-		screen_puts(str, y, x, cell->attr);
+		screen_puts(str, ay + y, ax + x, cell->attr);
 		cell->valid = 1;
 	    }
 	}
+
+    drawing_grid = false;
 
     grid->dirty_ext.x = grid->dirty_ext.y = 0;
     grid->dirty_ext.w = grid->dirty_ext.h = 0;

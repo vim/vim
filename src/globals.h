@@ -76,6 +76,10 @@ EXTERN schar_T	*current_ScreenLine INIT(= NULL);
 EXTERN int	screen_cur_row INIT(= 0);
 EXTERN int	screen_cur_col INIT(= 0);
 
+EXTERN screen_T *screen_grid INIT(= NULL);
+EXTERN sgrid_T	*cur_grid INIT( = NULL);
+EXTERN bool	drawing_grid INIT(= false);
+
 #ifdef FEAT_SEARCH_EXTRA
 // used for 'hlsearch' highlight matching
 EXTERN match_T	screen_search_hl;
