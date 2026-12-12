@@ -1,7 +1,7 @@
 " The default vimrc file.
 "
-" Maintainer:	The Vim Project <https://github.com/vim/vim>
-" Last Change:	2025 Nov 28
+" Maintainer:		The Vim Project <https://github.com/vim/vim>
+" Last Change:		2026 Dec 10
 " Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 "
 " This is loaded if no vimrc file was found.
@@ -81,6 +81,8 @@ endif
 
 " Only do this part when Vim was compiled with the +eval feature.
 if 1
+  let s:cpo_save = &cpo
+  set cpo&vim
 
   " Enable file type detection.
   " Use the default filetype settings, so that mail gets 'tw' set to 72,
@@ -127,6 +129,17 @@ if 1
 	  \ echohl None
   augroup END
 
+  " Convenient command to see the difference between the current buffer and the
+  " file it was loaded from, thus the changes you made.
+  " Only define it when not defined already.
+  " Revert with: ":delcommand DiffOrig".
+  if !exists(":DiffOrig")
+    command DiffOrig vert new | set bt=nofile | r ++edit # | 0d_ | diffthis
+		    \ | wincmd p | diffthis
+  endif
+
+  let &cpo = s:cpo_save
+  unlet s:cpo_save
 endif
 
 " Switch syntax highlighting on when the terminal has colors or when using the
@@ -138,15 +151,6 @@ if &t_Co > 2 || has("gui_running")
   " I like highlighting strings inside C comments.
   " Revert with ":unlet g:c_comment_strings".
   let c_comment_strings=1
-endif
-
-" Convenient command to see the difference between the current buffer and the
-" file it was loaded from, thus the changes you made.
-" Only define it when not defined already.
-" Revert with: ":delcommand DiffOrig".
-if !exists(":DiffOrig")
-  command DiffOrig vert new | set bt=nofile | r ++edit # | 0d_ | diffthis
-		  \ | wincmd p | diffthis
 endif
 
 if has('langmap') && exists('+langremap')
