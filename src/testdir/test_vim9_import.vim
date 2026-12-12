@@ -1356,6 +1356,36 @@ def Test_autoload_import_deleted()
   v9.CheckScriptFailure(lines, 'E484:')
 enddef
 
+" Test for an autoload script that sources the importing script again while it
+" is loaded for the first use of the import: the import is gone then.  The use
+" of freed memory was only detected with ASan or valgrind.
+def Test_autoload_import_sources_importer()
+  var lines =<< trim END
+    vim9script
+    source XimportReent.vim
+    export var x = 5
+  END
+  writefile(lines, 'XautoReent.vim', 'D')
+  lines =<< trim END
+    vim9script
+    if !exists('g:import_reent_done')
+      g:import_reent_done = 1
+      import autoload './XautoReent.vim'
+      g:import_reent_x = XautoReent.x
+    endif
+  END
+  writefile(lines, 'XimportReent.vim', 'D')
+  try
+    source XimportReent.vim
+  catch
+    g:import_reent_err = v:exception
+  endtry
+  assert_false(exists('g:import_reent_x'))
+  assert_match('E121: Undefined variable: XautoReent',
+        get(g:, 'import_reent_err', ''))
+  unlet! g:import_reent_done g:import_reent_x g:import_reent_err
+enddef
+
 def Test_autoload_import_using_const()
   mkdir('Xdir/autoload', 'pR')
   var lines =<< trim END
