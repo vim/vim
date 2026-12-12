@@ -473,8 +473,9 @@ update_screen(int type_arg)
 
     sgrid_T *grid = screen_get_toplevel(scr);
     screen_resize(scr, Columns, Rows);
-    sgrid_puts_len(grid, 10, 20, (char_u *)"hello", 5, 0);
-    sgrid_puts_len(grid, 20, 10, (char_u *)"hello", 5, 0);
+    sgrid_set_visible(grid, true);
+    sgrid_puts(grid, 10, 20, (char_u *)"heヹllo", 0);
+    sgrid_puts(grid, 20, 10, (char_u *)"hello", 0);
     screen_redraw(scr);
 
     return OK;

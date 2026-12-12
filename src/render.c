@@ -57,8 +57,15 @@ typedef struct
 
 struct screen_S
 {
+    // Last known cursor position
+    int cursor_row, cursor_col;
+
+    // 
+    int cursor_x, cursor_y;
+
     sgrid_T *toplevel;
     str_pool_T pool;
+    bool dirty; // If any grids need to be redrawn
 };
 
     static void
@@ -105,8 +112,8 @@ str_pool_insert(str_pool_T *pool, char_u *str)
     }
 
     {
-        str_slot_T *slots = pool->strings.ga_data;
-        slots[idx].str = str;
+	str_slot_T *slots = pool->strings.ga_data;
+	slots[idx].str = str;
     }
     return idx;
 }
@@ -120,7 +127,7 @@ str_pool_remove(str_pool_T *pool, int idx)
     str_slot_T *slots = pool->strings.ga_data;
 
     if (slots == NULL || slots[idx].str == NULL)
-	// Already unused or out of bounds.
+	// Already unused.
 	return;
 
     VIM_CLEAR(slots[idx].str);
@@ -159,6 +166,8 @@ screen_new(int w, int h)
 	vim_free(scr);
 	return NULL;
     }
+    scr->dirty = true;
+    sgrid_set_visible(scr->toplevel, true);
 
     return scr;
 }
@@ -215,7 +224,7 @@ sgrid_clear(sgrid_T *grid)
 {
     for (int y = 0; y < grid->pos.h; y++)
 	for (int x = 0; x < grid->pos.w; x++)
-		scell_clear(sgrid_cell(grid, x, y), grid->scr);
+	    scell_clear(sgrid_cell(grid, x, y), grid->scr);
 }
 
 
@@ -235,7 +244,7 @@ sgrid_resize(sgrid_T *grid, int w, int h)
     // Clear all cells, unless grid has a zero size, do it after.
     sgrid_clear(grid);
 
-    new = vim_realloc(grid->cells, w * h * sizeof(scell_T));
+    new = vim_realloc(grid->cells, (size_t)w * (size_t)h * sizeof(scell_T));
     if (new == NULL)
 	return FAIL;
 
@@ -394,33 +403,47 @@ sgrid_free(sgrid_T *grid)
 sgrid_pos_is_valid(sgrid_T *grid, int x, int y)
 {
     if (x < 0 || x >= grid->pos.w)
-        return false;
+	return false;
     if (y < 0 || y >= grid->pos.h)
-        return false;
+	return false;
     return true;
 }
 
+    void
+sgrid_set_visible(sgrid_T *grid, bool visible)
+{
+    grid->visible = visible;
+    grid->scr->dirty = true;
+}
+
 /*
- *
+ * Put a single character/glyph at (x, y) with the given attributes. Returns OK
+ * on success and FAIL on failure. If MAYBE is returned, it is out of bounds.
  */
     static int
 sgrid_putc_int(sgrid_T *grid, int x, int y, char_u *s, int len, int attr)
 {
     scell_T *cell;
 
-    if (unlikely(!sgrid_pos_is_valid(grid, x, y) || len == 0))
-	return FAIL;
+    if (len == 0)
+	return OK;
+
+    if (!sgrid_pos_is_valid(grid, x, y))
+	return MAYBE;
 
     cell = sgrid_cell(grid, x, y);
 
     // Check if pos is actually inside a double width character. If so, then
-    // shift to the left.
+    // shift to the right.
     if (cell->db)
     {
 	x++;
-	if (unlikely(!sgrid_pos_is_valid(grid, x, y)))
-	    return FAIL;
+	if (!sgrid_pos_is_valid(grid, x, y))
+	    return MAYBE;
+	cell = sgrid_cell(grid, x, y);
     }
+
+    scell_clear(cell, grid->scr);
 
     cell->hidden = 0;
     cell->valid = 0;
@@ -455,6 +478,7 @@ sgrid_putc_int(sgrid_T *grid, int x, int y, char_u *s, int len, int attr)
     cell->bytes[len] = NUL;
 
 exit:
+    grid->scr->dirty = true;
     {
 	// If more than one cell is covered, mark the other cells as cleared
 	int cw = mb_ptr2cells_len(s, len);
@@ -499,7 +523,8 @@ exit:
 }
 
 /*
- *
+ * Print a string at the given position. If it goes off the screen, it is
+ * clipped. Returns OK on success and FAIL on failure.
  */
     int
 sgrid_puts_len(sgrid_T *grid, int x, int y, char_u *s, int len, int attr)
@@ -509,15 +534,26 @@ sgrid_puts_len(sgrid_T *grid, int x, int y, char_u *s, int len, int attr)
 
     while ((p - s) < (size_t)len)
     {
-	int clen = mb_ptr2len_len(p, len);
+	int clen = mb_ptr2len_len(p, len - (p - s));
+	int res;
 
-	if (sgrid_putc_int(grid, x + idx, y, p, clen, attr) == FAIL)
+	res = sgrid_putc_int(grid, x + idx, y, p, clen, attr);
+
+	if (res == FAIL)
 	    return FAIL;
+	if (res == MAYBE)
+	    break;
 
 	idx += mb_ptr2cells_len(p, len);
 	p += clen;
     }
     return OK;
+}
+
+    int
+sgrid_puts(sgrid_T *grid, int x, int y, char_u *s, int attr)
+{
+    return sgrid_puts_len(grid, x, y, s, STRLEN(s), attr);
 }
 
 /*
@@ -549,6 +585,16 @@ sgrid_absolute_pos(sgrid_T *grid, int *x, int *y)
 }
 
 /*
+ *
+ */
+    static void
+screen_set_cursor(screen_T *scr, int x, int y)
+{
+    scr->cursor_x = x;
+    scr->cursor_y = y;
+}
+
+/*
  * Draw "grid", which should be toplevel, to the screen. Returns OK on success and FAIL on failure.
  */
     static int
@@ -571,14 +617,19 @@ sgrid_redraw(sgrid_T *grid)
     }
 
     // TODO
-    /* if (!grid->visible) */
-	/* return OK; */
+    if (!grid->visible)
+	return OK;
 
     if (parent != NULL)
     {
 	x_off = grid->pos.x;
 	y_off = grid->pos.y;
     }
+
+    // Must reset all "hidden" flags for every cell
+    for (int y = grid->dirty_ext.y; y < grid->dirty_ext.y + grid->dirty_ext.h; y++)
+	for (int x = grid->dirty_ext.x; x < grid->dirty_ext.x + grid->dirty_ext.w; x++)
+	    sgrid_cell(grid, x, y)->hidden = 0;
 
     // TODO: handle 'rightleft'
     for (int y = grid->dirty_ext.y; y < grid->dirty_ext.y + grid->dirty_ext.h; y++)
@@ -593,16 +644,6 @@ sgrid_redraw(sgrid_T *grid)
 
 	    if (parent != NULL)
 	    {
-		if (!sgrid_pos_is_valid(parent, px, py) || sgrid_cell(parent, px, py)->hidden)
-		    continue;
-		sgrid_hide_cell(parent, px, py, true);
-	    }
-
-	    if (cell->valid)
-		continue;
-
-	    if (parent != NULL)
-	    {
 		// If parent cell is also hidden, then it applies to this cell as
 		// well. If cell is out of the parent bounds, then do nothing.
 		if (!sgrid_pos_is_valid(parent, px, py) || sgrid_cell(parent, px, py)->hidden)
@@ -610,6 +651,9 @@ sgrid_redraw(sgrid_T *grid)
 
 		sgrid_hide_cell(parent, px, py, true);
 	    }
+
+	    if (cell->valid)
+		continue;
 
 	    // If first byte is 0xFF (invalid unicode), then use the string pool to
 	    // find the string to output.
@@ -628,9 +672,7 @@ sgrid_redraw(sgrid_T *grid)
 
 	    if (str != NULL)
 	    {
-		screen_start();
-		windgoto(ay + y, ax + x);
-		out_str(str);
+		screen_puts(str, y, x, cell->attr);
 		cell->valid = 1;
 	    }
 	}
@@ -645,5 +687,8 @@ sgrid_redraw(sgrid_T *grid)
     int
 screen_redraw(screen_T *scr)
 {
+    if (!scr->dirty)
+	return OK;
+    scr->dirty = false;
     return sgrid_redraw(scr->toplevel);
 }
