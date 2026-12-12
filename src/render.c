@@ -39,7 +39,7 @@ struct sgrid_S
     bool visible;
     bool rl; // If grid should be rendered right to left
 
-    // Full extent of all cells that are dirty.
+    // Full extent of all cells that are dirty. Should never be out of bounds!
     srect_T dirty_ext;
 
     sgrid_T *parent; // May be NULL
@@ -68,6 +68,7 @@ struct screen_S
     // 
     int cursor_x, cursor_y;
 
+    // Note that toplevel is a container, it does not contain any cells.
     sgrid_T *toplevel;
     str_pool_T pool;
     bool dirty; // If any grids need to be redrawn
@@ -154,6 +155,87 @@ str_pool_lookup(str_pool_T *pool, int idx)
     return slots[idx].str;
 }
 
+static sgrid_T *sgrid_new_int(screen_T *scr, sgrid_T *parent,
+	int x, int y, int w, int h, bool empty);
+
+    static bool
+sgrid_pos_is_valid(sgrid_T *grid, int x, int y)
+{
+    if (x < 0 || x >= grid->pos.w)
+	return false;
+    if (y < 0 || y >= grid->pos.h)
+	return false;
+    return true;
+}
+
+/*
+ * Union the given rectangle to the dirty extents.
+ */
+    static void
+sgrid_union_dirty_ext(sgrid_T *grid, int x, int y, int w, int h)
+{
+    // Make sure rectangle does not extend beyond the grid bounds.
+    if (x < 0)
+    {
+	w += x; // Subtracts because "x" is negative
+	x = 0;
+    }
+    if (y < 0)
+    {
+	h += y;
+	y = 0;
+    }
+    if (w < 0)
+	w = 0;
+    if (h < 0)
+	h = 0;
+    if (x + w > grid->pos.w)
+	w = grid->pos.w - x;
+    if (y + h > grid->pos.h)
+	h = grid->pos.h - y;
+
+    if (grid->dirty_ext.w == 0 && grid->dirty_ext.h == 0)
+    {
+	grid->dirty_ext.x = x;
+	grid->dirty_ext.y = y;
+	grid->dirty_ext.w = w;
+	grid->dirty_ext.h = h;
+    }
+    else
+    {
+	int x2 = grid->dirty_ext.x + grid->dirty_ext.w;
+	int y2 = grid->dirty_ext.y + grid->dirty_ext.h;
+
+	if (x < grid->dirty_ext.x)
+	    grid->dirty_ext.x = x;
+	if (y < grid->dirty_ext.y)
+	    grid->dirty_ext.y = y;
+	if (x + w > x2)
+	    x2 = x + w;
+	if (y + h > y2)
+	    y2 = y + h;
+
+	grid->dirty_ext.w = x2 - grid->dirty_ext.x;
+	grid->dirty_ext.h = y2 - grid->dirty_ext.y;
+    }
+}
+
+/*
+ * Update the dirty extents of the grid and redraw screen later. If "w" and "h"
+ * are both zero, then the grid dimensions are used.
+ */
+    static void
+sgrid_set_dirty(sgrid_T *grid, int x, int y, int w, int h)
+{
+    if (w == 0 && h == 0)
+    {
+	w = grid->pos.w;
+	h = grid->pos.h;
+    }
+    sgrid_union_dirty_ext(grid, x, y, w, h);
+    grid->scr->dirty = true;
+}
+
     screen_T *
 screen_new(int w, int h)
 {
@@ -165,13 +247,13 @@ screen_new(int w, int h)
     // Must do this before because "pool" will be used.
     str_pool_init(&scr->pool);
 
-    scr->toplevel = sgrid_new(scr, NULL, 0, 0, w, h, true);
+    scr->toplevel = sgrid_new_int(scr, NULL, 0, 0, w, h, true);
     if (scr->toplevel == NULL)
     {
 	vim_free(scr);
 	return NULL;
     }
-    scr->dirty = true;
+    sgrid_set_dirty(scr->toplevel, 0, 0, 0, 0);
     sgrid_set_visible(scr->toplevel, true);
 
     return scr;
@@ -275,14 +357,14 @@ sgrid_resize(sgrid_T *grid, int w, int h)
     // Clip the dirty region if needed
     if (grid->dirty_ext.x >= w || grid->dirty_ext.y >= h)
     {
-	grid->dirty_ext.x = 0;
-	grid->dirty_ext.y = 0;
+	grid->dirty_ext.w = 0;
+	grid->dirty_ext.h = 0;
     }
     else
     {
-	if (grid->dirty_ext.x + grid->dirty_ext.w >= w)
+	if (grid->dirty_ext.x + grid->dirty_ext.w > w)
 	    grid->dirty_ext.w = w - grid->dirty_ext.x;
-	if (grid->dirty_ext.y + grid->dirty_ext.h >= h)
+	if (grid->dirty_ext.y + grid->dirty_ext.h > h)
 	    grid->dirty_ext.h = h - grid->dirty_ext.y;
     }
 
@@ -364,12 +446,8 @@ sgrid_unlink(sgrid_T *grid)
  * visible by default. Returns NULL on failure. If "empty" is true, the grid
  * won't contain any cells.
  */
-    sgrid_T *
-sgrid_new(
-	screen_T *scr,
-	sgrid_T *parent,
-	int x, int y, int w, int h,
-	bool empty)
+    static sgrid_T *
+sgrid_new_int(screen_T *scr, sgrid_T *parent, int x, int y, int w, int h, bool empty)
 {
     sgrid_T *grid = ALLOC_CLEAR_ONE(sgrid_T);
 
@@ -378,7 +456,7 @@ sgrid_new(
 
     grid->scr = scr;
 
-    if (!empty && w > 0 && h > 0 && sgrid_resize(grid, w, h) == FAIL)
+    if (w > 0 && h > 0 && sgrid_resize(grid, w, h) == FAIL)
     {
 	vim_free(grid);
 	return NULL;
@@ -387,7 +465,8 @@ sgrid_new(
     grid->pos.x = x;
     grid->pos.y = y;
 
-    parent = scr->toplevel;
+    if (parent == NULL)
+	parent = scr->toplevel;
 
     if (parent != NULL)
     {
@@ -397,6 +476,12 @@ sgrid_new(
     }
 
     return grid;
+}
+
+    sgrid_T *
+sgrid_new(screen_T *scr, sgrid_T *parent, int x, int y, int w, int h)
+{
+    return sgrid_new_int(scr, parent, x, y, w, h, false);
 }
 
     void
@@ -416,21 +501,11 @@ sgrid_free(sgrid_T *grid)
     vim_free(grid);
 }
 
-    static bool
-sgrid_pos_is_valid(sgrid_T *grid, int x, int y)
-{
-    if (x < 0 || x >= grid->pos.w)
-	return false;
-    if (y < 0 || y >= grid->pos.h)
-	return false;
-    return true;
-}
-
     void
 sgrid_set_visible(sgrid_T *grid, bool visible)
 {
     grid->visible = visible;
-    grid->scr->dirty = true;
+    sgrid_set_dirty(grid, 0, 0, 0, 0);
 }
 
 /*
@@ -495,7 +570,6 @@ sgrid_putc_int(sgrid_T *grid, int x, int y, char_u *s, int len, int attr)
     cell->bytes[len] = NUL;
 
 exit:
-    grid->scr->dirty = true;
     {
 	// If more than one cell is covered, mark the other cells as cleared
 	int cw = mb_ptr2cells_len(s, len);
@@ -510,30 +584,7 @@ exit:
 		}
 
 	// Update dirty extents
-	if (grid->dirty_ext.w == 0 && grid->dirty_ext.h == 0)
-	{
-	    grid->dirty_ext.x = x;
-	    grid->dirty_ext.y = y;
-	    grid->dirty_ext.w = cw;
-	    grid->dirty_ext.h = 1;
-	}
-	else
-	{
-	    int x2 = grid->dirty_ext.x + grid->dirty_ext.w;
-	    int y2 = grid->dirty_ext.y + grid->dirty_ext.h;
-
-	    if (x < grid->dirty_ext.x)
-		grid->dirty_ext.x = x;
-	    if (y < grid->dirty_ext.y)
-		grid->dirty_ext.y = y;
-	    if (x + cw > x2)
-		x2 = x + cw;
-	    if (y + 1 > y2)
-		y2 = y + 1;
-
-	    grid->dirty_ext.w = x2 - grid->dirty_ext.x;
-	    grid->dirty_ext.h = y2 - grid->dirty_ext.y;
-	}
+	sgrid_set_dirty(grid, x, y, cw, 1);
     }
     cell->attr = attr;
     return OK;
@@ -576,9 +627,14 @@ sgrid_puts(sgrid_T *grid, int x, int y, char_u *s, int attr)
     void
 sgrid_set_position(sgrid_T *grid, int x, int y)
 {
+    sgrid_T *parent = grid->parent;
+
+    // Dirty old region and the new region
+    sgrid_set_dirty(parent, grid->pos.x, grid->pos.y, 0, 0);
+    sgrid_set_dirty(grid, 0, 0, 0, 0);
+
     grid->pos.x = x;
     grid->pos.y = y;
-    grid->scr->dirty = true;
 }
 
     void
@@ -589,19 +645,18 @@ sgrid_get_position(sgrid_T *grid, int *x, int *y)
 }
 
 /*
- * Hide the cell of "parent" at (x,  y). If "recurse" is true, then also hide
- * the cell of the parent of the parent.
+ * Hide the cell of "parent" at (x,  y).
  */
     static void
-sgrid_hide_cell(sgrid_T *parent, int x, int y, bool recurse)
+sgrid_hide_cell(sgrid_T *parent, int x, int y)
 {
     scell_T *cell = sgrid_cell(parent, x, y);
 
     cell->hidden = 1;
-    if (recurse && parent->parent != NULL)
+    if (parent->parent != NULL)
 	// Hide parent cell
 	sgrid_hide_cell(parent->parent,
-		x + parent->pos.x, y + parent->pos.y, recurse);
+		x + parent->pos.x, y + parent->pos.y);
 }
 
     static void
@@ -630,6 +685,15 @@ sgrid_redraw(sgrid_T *grid)
 
     sgrid_absolute_pos(grid, &ax, &ay);
 
+    // Must reset all "hidden" flags for every cell. Do this before redrawing
+    // children.
+    if (grid->visible && grid->cells != NULL)
+	for (int y = grid->dirty_ext.y;
+		y < grid->dirty_ext.y + grid->dirty_ext.h; y++)
+	    for (int x = grid->dirty_ext.x;
+		    x < grid->dirty_ext.x + grid->dirty_ext.w; x++)
+		sgrid_cell(grid, x, y)->hidden = 0;
+
     // Draw children first
     while (child != NULL)
     {
@@ -646,11 +710,6 @@ sgrid_redraw(sgrid_T *grid)
 	x_off = grid->pos.x;
 	y_off = grid->pos.y;
     }
-
-    // Must reset all "hidden" flags for every cell
-    for (int y = grid->dirty_ext.y; y < grid->dirty_ext.y + grid->dirty_ext.h; y++)
-	for (int x = grid->dirty_ext.x; x < grid->dirty_ext.x + grid->dirty_ext.w; x++)
-	    sgrid_cell(grid, x, y)->hidden = 0;
 
     drawing_grid = true;
 
@@ -672,7 +731,7 @@ sgrid_redraw(sgrid_T *grid)
 		if (!sgrid_pos_is_valid(parent, px, py) || sgrid_cell(parent, px, py)->hidden)
 		    continue;
 
-		sgrid_hide_cell(parent, px, py, true);
+		sgrid_hide_cell(parent, px, py);
 	    }
 
 	    if (cell->valid)

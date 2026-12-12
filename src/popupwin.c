@@ -3381,7 +3381,7 @@ popup_create(typval_T *argvars, typval_T *rettv, create_type_T type)
 	}
     }
 
-    wp->w_popup_grid = sgrid_new(global_screen, NULL, 0, 0, 0, 0, false);
+    wp->w_popup_grid = sgrid_new(global_screen, global_grid, 0, 0, 0, 0);
     if (wp->w_popup_grid == NULL)
     {
 	(void)popup_close(wp->w_id, FALSE);

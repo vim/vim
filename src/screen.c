@@ -2517,11 +2517,15 @@ screen_char(unsigned off, int row, int col)
     mark_dirty_region_for_images(row, col, 1, 1);
 #endif
 
-    if (cur_grid != NULL)
+    if (cur_grid != NULL && !drawing_grid)
     {
+	sgrid_T	    *grid = cur_grid;
 	u8char_T    str[1 + MAX_MCO];
 	int	    len; // In bytes
 	int	    x, y;
+
+	if (grid == NULL)
+	    grid = global_grid;
 
 	if (enc_utf8 && ScreenLinesUC[off] != 0)
 	{
@@ -2547,9 +2551,9 @@ screen_char(unsigned off, int row, int col)
 	else
 	    attr = ScreenAttrs[off];
 
-	sgrid_get_position(cur_grid, &x, &y);
+	sgrid_get_position(grid, &x, &y);
 
-	sgrid_puts_len(cur_grid, col - x, row - y, (char_u *)str, len, attr);
+	sgrid_puts_len(grid, col - x, row - y, (char_u *)str, len, attr);
 	return;
     }
 
@@ -3586,9 +3590,16 @@ give_up:
 	--RedrawingDisabled;
 
     if (global_screen == NULL)
+    {
 	global_screen = screen_new(Columns, Rows);
+	global_grid = sgrid_new(global_screen, NULL, 0, 0, Columns, Rows);
+	sgrid_set_visible(global_grid, true);
+    }
     else
+    {
 	screen_resize(global_screen, Columns, Rows);
+	sgrid_resize(global_grid, Columns, Rows);
+    }
 
     /*
      * Do not apply autocommands more than 3 times to avoid an endless loop
