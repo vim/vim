@@ -7214,10 +7214,10 @@ def Test_builtin_fullcommand()
   # :k is an invalid one-letter command in Vim9 script
   assert_equal('', fullcommand('k', true))
   assert_equal('', fullcommand(':k', true))
-  assert_equal('', fullcommand('karrrrrgh!', true))
+  assert_equal('', fullcommand('ka', true))
   assert_equal('k', fullcommand('k', false))
   assert_equal('k', fullcommand(':k', false))
-  assert_equal('k', fullcommand('karrrrrgh!', false))
+  assert_equal('k', fullcommand('ka', false))
 
   # :dl is "delete and list" in legacy Vim script but, because :dl itself is
   # invalid in Vim9 script, :dl is 'dlist' in Vim9 script
@@ -7227,9 +7227,7 @@ def Test_builtin_fullcommand()
   # Substitute :s two and three letter commands in legacy Vim script are
   # invalid in Vim9 script
   assert_equal('', fullcommand('sIr', true))
-  assert_equal('', fullcommand('sIrarrrrrgh!', true))
   assert_equal('substitute', fullcommand('sIr', false))
-  assert_equal('substitute', fullcommand('sIrarrrrrgh!', false))
 
   # Three :s? commands are exceptionss, returning different commands depending
   # on whether the scope is legacy Vim script or Vim9 script

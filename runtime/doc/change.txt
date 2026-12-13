@@ -669,19 +669,26 @@ For other systems the tmpnam() library function is used.
 			The delimiter doesn't need to be /, see
 			|pattern-delimiter|.
 
+							*:substitute-repeat*
 :[range]s[ubstitute] [flags] [count]
+:[range]s[flags] [count]
 :[range]&[&][flags] [count]					*:&*
-			Repeat last :substitute with same search pattern and
+			Repeat last `:substitute` with same search pattern and
 			substitute string, but without the same flags.  You
 			may add [flags], see |:s_flags|.
-			Note that after `:substitute` the '&' and '#' flags
-			can't be used, they're recognized as a pattern
-			separator.
-			The space between `:substitute` and the 'c', 'g',
-			'i', 'I' and 'r' flags isn't required, but in scripts
-			it's a good idea to keep it to avoid confusion.
-			Also see the two and three letter commands to repeat
-			:substitute below |:substitute-repeat|.
+			The '&' and '#' flags can't be used after `:substitute`,
+			they're recognized as a pattern separator.
+
+			[flags] may also appear immediately after `:s` without
+			intervening white space.  The first flag must be 'c',
+			'g', 'i', 'I' or 'r' and the combined command name and
+			flags may not form an abbreviation of another command,
+			like `:scr`, `:sig`, `:sil`, or `:sre`.  In |Vim9|
+			script these combinations are not available (see
+			|E492|) and `:sc`, `:si` and `:sr` execute as
+			`:scriptnames`, `:simalt` and `:srewind` there.
+			To avoid confusion, use white space in scripts to
+			separate the flags from the command.
 
 :[range]~[&][flags] [count]					*:~*
 			Repeat last substitute with same substitute string
@@ -917,42 +924,6 @@ either the first or second pattern in parentheses did not match, so either
 \1 or \2 is empty.  Example: >
   :s/\([ab]\)\|\([cd]\)/\1x/g   modifies "a b c d"  to "ax bx x x"
 <
-
-		*:sc* *:sce* *:scg* *:sci* *:scI* *:scl* *:scp* *:sg* *:sgc*
-		*:sge* *:sgi* *:sgI* *:sgl* *:sgn* *:sgp* *:sgr* *:sI* *:si*
-		*:sic* *:sIc* *:sie* *:sIe* *:sIg* *:sIl* *:sin* *:sIn* *:sIp*
-		*:sip* *:sIr* *:sir* *:sr* *:src* *:srg* *:sri* *:srI* *:srl*
-		*:srn* *:srp* *:substitute-repeat*
-2-letter and 3-letter :substitute commands ~
-
-These commands repeat the previous `:substitute` command with the given flags.
-The first letter is always "s", followed by one or two of the possible flag
-characters.  For example ":sce" works like ":s ce".  The table lists the
-possible combinations, not all flags are possible, because the command is
-short for another command.
-
-     List of :substitute commands
-     |      c    e    g    i    I    n    p    l    r
-     | c  :sc  :sce :scg :sci :scI :scn :scp :scl
-     | e
-     | g  :sgc :sge :sg  :sgi :sgI :sgn :sgp :sgl :sgr
-     | i  :sic :sie      :si  :siI :sin :sip      :sir
-     | I  :sIc :sIe :sIg :sIi :sI  :sIn :sIp :sIl :sIr
-     | n
-     | p
-     | l
-     | r  :src      :srg :sri :srI :srn :srp :srl :sr
-
-Exceptions:
-     :scr  is  `:scriptnames`
-     :se   is  `:set`
-     :sig  is  `:sign`
-     :sil  is  `:silent`
-     :sn   is  `:snext`
-     :sp   is  `:split`
-     :sl   is  `:sleep`
-     :sre  is  `:srewind`
-
 
 Substitute with an expression			*sub-replace-expression*
 						*sub-replace-\=* *s/\=*

@@ -3709,34 +3709,46 @@ skip_option_env_lead(char_u *start)
 /*
  * Return TRUE and set "*idx" if "p" points to a one letter command.
  * If not in Vim9 script:
- * - The 'k' command can directly be followed by any character
- *	    but :keepa[lt] is another command, as are :keepj[umps],
- *	    :kee[pmarks] and :keepp[atterns].
- * - The 's' command can be followed directly by 'c', 'g', 'i', 'I' or 'r'
- *	    but :sre[wind] is another command, as are :scr[iptnames],
- *	    :scs[cope], :sim[alt], :sig[ns] and :sil[ent].
+ * - The 'k' command can be immediately followed by a single letter but two or
+ *	    more letters are a different command, e.g., :keepa[lt],
+ *	    :keepj[umps], :kee[pmarks] and :keepp[atterns].
+ * - The 's' command can be immediately followed by 'c', 'g', 'i', 'I' or 'r',
+ *	    then any combination of flags, but :sre[wind] is another command,
+ *	    as are :scr[iptnames], :sig[n] and :sil[ent].
  */
     static int
 one_letter_cmd(char_u *p, cmdidx_T *idx)
 {
     if (in_vim9script())
 	return FALSE;
-    if (p[0] == 'k'
-	    && (p[1] != 'e' || (p[1] == 'e' && p[2] != 'e')))
+
+    if (p[0] == 'k' && ASCII_ISALPHA(p[1]) && !ASCII_ISALPHA(p[2]))
     {
 	*idx = CMD_k;
 	return TRUE;
     }
-    if (p[0] == 's'
-	    && ((p[1] == 'c' && (p[2] == NUL || (p[2] != 's' && p[2] != 'r'
-			&& (p[3] == NUL || (p[3] != 'i' && p[4] != 'p')))))
-		|| p[1] == 'g'
-		|| (p[1] == 'i' && p[2] != 'm' && p[2] != 'l' && p[2] != 'g')
-		|| p[1] == 'I'
-		|| (p[1] == 'r' && p[2] != 'e')))
+
+    if (p[0] == 's')
     {
-	*idx = CMD_substitute;
-	return TRUE;
+	char_u *cmdp = p;
+	++cmdp;
+
+	// :se[t], :sn[ext], :sl[eep] and :sp[lit] are other commands
+	if (vim_strchr((char_u *)"cgiIr", *cmdp) != NULL)
+	    // Vi requires 'l' and 'p' flags to appear after the options but
+	    // Vim allows them to be mixed
+	    while (vim_strchr((char_u *)"cegiInrlp", *cmdp) != NULL)
+		++cmdp;
+
+	if (!ASCII_ISALPHA(*cmdp) &&
+		!(checkforcmd(&p, "scriptnames", 3)
+		    || checkforcmd(&p, "sign", 3)
+		    || checkforcmd(&p, "silent", 3)
+		    || checkforcmd(&p, "srewind", 3)))
+	{
+	    *idx = CMD_substitute;
+	    return TRUE;
+	}
     }
     return FALSE;
 }
