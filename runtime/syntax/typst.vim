@@ -212,22 +212,26 @@ syntax region typstMarkupTermList
       \ oneline contains=@typstMarkup
 
 syn region typstMarkupBold
+      \ matchgroup=typstMarkupBoldDelimiter
       \ start=+\%(^\|[\[[:space:]-:/]\)\@1<=\*[^*]\@1=+
       \ skip=+\\\*+
       \ end=+\*\($\|[[:space:]-.,:;!?"'/\\>)\]}]\)\@1=+
       \ concealends contains=typstMarkupLabel,@Spell
 syn region typstMarkupItalic
+      \ matchgroup=typstMarkupItalicDelimiter
       \ start=+\%(^\|[\[[:space:]-:/]\)\@1<=_[^_]\@1=+
       \ skip=+\\_+
       \ end=+_\($\|[[:space:]-.,:;!?"'/\\>)\]}]\)\@1=+
       \ concealends contains=typstMarkupLabel,@Spell
 syn region typstMarkupBoldItalic
+      \ matchgroup=typstMarkupBoldItalicDelimiter
       \ start=+\%(^\|[\[[:space:]-:/]\)\@1<=\*_[^*_]\@1=+
       \ skip=+\\\*_+
       \ end=+_\*\($\|[[:space:]-.,:;!?"'/\\>)\]}]\)\@1=+
       \ concealends contains=typstMarkupLabel,@Spell
 syn region typstMarkupBoldItalic
-      \ start=+\%(^\|[[:space:]-:/]\)\@1<=_\*[^*_]\@1=+
+      \ matchgroup=typstMarkupBoldItalicDelimiter
+      \ start=+\%(^\|[\[[:space:]-:/]\)\@1<=_\*[^*_]\@1=+
       \ skip=+\\_\*+
       \ end=+\*_\($\|[[:space:]-.,:;!?"'/\\>)\]}]\)\@1=+
       \ concealends contains=typstMarkupLabel,@Spell
