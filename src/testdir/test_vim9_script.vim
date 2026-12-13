@@ -387,6 +387,100 @@ def Test_block_failure()
   v9.CheckDefFailure(['{', 'echo 1'], 'E1026: Missing }')
 enddef
 
+def Test_block_script_level_scope()
+  # A script-level block variable is not visible after the block.
+  var lines =<< trim END
+    vim9script
+    {
+      var inblock = 1
+    }
+    echo inblock
+  END
+  v9.CheckScriptFailure(lines, 'E121: Undefined variable: inblock', 5)
+
+  # A function defined before the block does not see its variables.
+  lines =<< trim END
+    vim9script
+    def Before(): number
+      return bx
+    enddef
+    {
+      var bx = 1
+    }
+    Before()
+  END
+  v9.CheckScriptFailure(lines, 'E1001: Variable not found: bx', 1)
+
+  # Sibling blocks declare separate variables, also with another type.
+  lines =<< trim END
+    vim9script
+    {
+      var x = 1
+      assert_equal(1, x)
+    }
+    {
+      var x: string = 'two'
+      assert_equal('two', x)
+    }
+    var x = [3]
+    assert_equal([3], x)
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
+" A failed ":export var" does not export the next declaration.
+def Test_failed_export_not_sticky()
+  var lines =<< trim END
+    vim9script
+    silent! export var e1: nosuchtype = 1
+    silent! export var 1x = 1
+    var y = 1
+    export var z = 2
+  END
+  writefile(lines, 'Xfailexport.vim', 'D')
+  lines =<< trim END
+    vim9script
+    import './Xfailexport.vim' as E
+    assert_equal(2, E.z)
+    assert_fails('echo E.y', 'E1049: Item not exported in script: y')
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+" Failed declarations in a block do not keep the block variables visible.
+def Test_block_failed_decl_hidden()
+  var lines =<< trim END
+    vim9script
+    {
+      var bv = 1
+      silent! var bw: nosuchtype = 2
+      silent! var [bx, by: number] = [1, 's']
+    }
+    assert_false(exists('bv'))
+    assert_false(exists('bx'))
+    var bv = 'top'
+    var bx = 'top'
+    def UseBlock(): string
+      return bv .. bx
+    enddef
+    assert_equal('toptop', UseBlock())
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+" The same name declared in many sibling blocks, then at script level.
+def Test_sibling_blocks_same_name()
+  var lines = ['vim9script']
+  for i in range(100)
+    lines += ['{', '  var same = ' .. i, '  g:sib = same', '}']
+  endfor
+  lines += ['var same = -1', 'def S(): number', '  return same', 'enddef',
+      'assert_equal(-1, S())']
+  v9.CheckSourceSuccess(lines)
+  assert_equal(99, g:sib)
+  unlet g:sib
+enddef
+
 def Test_block_local_vars()
   var lines =<< trim END
       vim9script
@@ -2746,6 +2840,30 @@ def Test_function_shadows_script_var()
       enddef
   END
   v9.CheckScriptFailure(lines, 'E1041:', 3)
+enddef
+
+def Test_local_shadows_script_var()
+  # Compiled after the script variable was declared.
+  var lines =<< trim END
+    vim9script
+    var x = 1
+    def F(): number
+      var x = 2
+      return x
+    enddef
+    F()
+  END
+  v9.CheckScriptFailure(lines, 'E1054: Variable already declared in the script: x', 1)
+
+  lines =<< trim END
+    vim9script
+    var x = 1
+    echo [3, 1]->sort((x, y) => x - y)
+  END
+  v9.CheckScriptFailure(lines, 'E1168: Argument already declared in the script: x', 3)
+
+  v9.CheckDefFailure(['var x = 1', 'echo [3, 1]->sort((x, y) => x - y)'],
+      'E1167: Argument name shadows existing variable: x', 2)
 enddef
 
 def Test_script_var_shadows_command()
