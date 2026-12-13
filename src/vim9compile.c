@@ -1494,6 +1494,8 @@ vim9_declare_error(char_u *name)
 	case 'w': scope = _("window"); break;
 	case 't': scope = _("tab"); break;
 	case 'v': scope = "v:"; break;
+	case 'l': scope = "l:"; break;
+	case 'a': scope = "a:"; break;
 	case '$': semsg(_(e_cannot_declare_an_environment_variable_str), name);
 		  return;
 	case '&': semsg(_(e_cannot_declare_an_option_str), name);
