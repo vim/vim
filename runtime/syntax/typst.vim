@@ -1,7 +1,7 @@
 " Vim syntax file
 " Maintainer:  Maxim Kim <habamax@gmail.com>
 " Language:    Typst
-" Last Change: 2026 Sep 10
+" Last Change: 2026 Dec 14
 " Based on the syntax file from https://github.com/kaarmu/typst.vim
 
 if exists('b:current_syntax')
@@ -103,7 +103,7 @@ syntax cluster typstExprConstants
       \ contains=typstExprConstant
       \ ,typstExprNumber
       \ ,typstExprString
-      \ ,typstExprLabel
+      \ ,typstMarkupLabel
 
 syntax match typstExprConstant
       \ contained
@@ -123,10 +123,6 @@ syntax match typstExprNumberType
       \ nextgroup=typstExprOp,typstExprOpSym,@typstExpr
       \ /\v%(pt|mm|cm|in|em|deg|rad|\%|fr)>?/
 
-syntax match typstExprLabel
-      \ contained
-      \ /\v\<\K%(\k*-*)*\>/
-
 
 syntax cluster typstMarkup
       \ contains=typstMarkupRawInline
@@ -141,13 +137,11 @@ syntax cluster typstMarkup
       \ ,typstMarkupBold
       \ ,typstMarkupItalic
       \ ,typstMarkupBoldItalic
-      \ ,typstMarkupBackslash
       \ ,typstMarkupLinebreak
       \ ,typstMarkupNonbreakingSpace
       \ ,typstMarkupShy
       \ ,typstMarkupDash
       \ ,typstMarkupEllipsis
-      \ ,typstMarkupBackslash
       \ ,typstMarkupEscape
       \ ,typstMathBlock
 
@@ -161,12 +155,6 @@ syntax region typstMarkupRawBlock
       \ matchgroup=typstMarkupRawDelimiter
       \ start=/```\w*/
       \ end=/```/
-      \ keepend
-syntax region typstMarkupCodeBlockTypst
-      \ matchgroup=typstMarkupRawDelimiter
-      \ start=/```typst/
-      \ end=/```/
-      \ contains=@typstCode
       \ keepend
 
 for s:name in get(g:, 'typst_embedded_languages', [])
@@ -237,7 +225,6 @@ syn region typstMarkupBoldItalic
       \ end=+\*_\($\|[[:space:]-.,:;!?"'/\\>)\]}]\)\@1=+
       \ concealends contains=typstMarkupLabel,@Spell
 
-syntax match typstMarkupBackslash /\\\\/
 syntax match typstMarkupLinebreak /\\\%(\s\|$\)/
 syntax match typstMarkupNonbreakingSpace /\~/
 syntax match typstMarkupShy /-?/
@@ -257,10 +244,7 @@ syntax cluster typstMath
       \ ,typstMathIdentifier
       \ ,typstMathFunction
       \ ,typstMathNumber
-      \ ,typstMathSymbol
       \ ,typstMathAlignPoint
-      \ ,typstMathBold
-      \ ,typstMathScripts
       \ ,typstMathQuote
       \ ,typstMarkupLinebreak
       \ ,@typstComment
@@ -301,14 +285,12 @@ hi def link typstCommentTodo Todo
 hi def link typstMathIdentifier Identifier
 hi def link typstMathFunction Statement
 hi def link typstMathNumber Number
-hi def link typstMathSymbol Statement
 hi def link typstMathAlignPoint Special
 hi def link typstMathDollar Special
 
 hi def link typstExprStart Special
 hi def link typstExprOp Statement
 hi def link typstExprBareVar Identifier
-hi def link typstExprEmbeddedBareVar Identifier
 hi def link typstExprFunc Function
 hi def link typstExprCommand Statement
 hi def link typstExprConstant Constant
