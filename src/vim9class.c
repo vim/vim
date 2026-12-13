@@ -1758,8 +1758,6 @@ enum_parse_values(
 {
     evalarg_T	evalarg;
     char_u	*p = line;
-    char	initexpr_buf[1024];
-    size_t	initexpr_buflen;
     char_u	last_char = NUL;
     int		rc = OK;
 
@@ -1772,7 +1770,8 @@ enum_parse_values(
 	if (*p == '#')
 	    break;
 
-	if (!eval_isnamec1(*p))
+	// A name starting with "_" would be a protected class variable.
+	if (!eval_isnamec1(*p) || *p == '_')
 	{
 	    semsg(_(e_invalid_enum_value_declaration_str), p);
 	    break;
@@ -1783,6 +1782,14 @@ enum_parse_values(
 
 	if (is_duplicate_enum(gap, eni_name_start, eni_name_end))
 	    break;
+
+	// "values" is the class variable with the List of enum values
+	if (eni_name_end - eni_name_start == 6
+		&& STRNCMP(eni_name_start, "values", 6) == 0)
+	{
+	    semsg(_(e_duplicate_variable_str), "values");
+	    break;
+	}
 
 	p = skipwhite(eni_name_end);
 
@@ -1807,25 +1814,36 @@ enum_parse_values(
 		init_expr = vim_strnsave(expr_start, expr_end - expr_start);
 	}
 
+	// The initializer is "EnumName.new()" or "EnumName.new(args)".  The
+	// arguments can be of any length.
+	garray_T    initexpr_ga;
+	ga_init2(&initexpr_ga, 1, 100);
+	ga_concat_len(&initexpr_ga, en->class_name.string,
+						    en->class_name.length);
+	GA_CONCAT_LITERAL(&initexpr_ga, ".new");
 	if (init_expr == NULL)
-	    initexpr_buflen = vim_snprintf_safelen(
-		initexpr_buf, sizeof(initexpr_buf), "%s.new()", en->class_name.string);
+	    GA_CONCAT_LITERAL(&initexpr_ga, "()");
 	else
 	{
-	    initexpr_buflen = vim_snprintf_safelen(
-		initexpr_buf, sizeof(initexpr_buf), "%s.new%s", en->class_name.string,
-		init_expr);
+	    ga_concat(&initexpr_ga, init_expr);
 	    vim_free(init_expr);
 	}
-	if (add_member(gap, eni_name_start, eni_name_end, FALSE,
+	ga_append(&initexpr_ga, NUL);
+	if (initexpr_ga.ga_data == NULL
+		|| add_member(gap, eni_name_start, eni_name_end, FALSE,
 				TRUE, TRUE, TRUE, &en->class_object_type,
-				vim_strnsave((char_u *)initexpr_buf, initexpr_buflen)) == FAIL)
+				(char_u *)initexpr_ga.ga_data) == FAIL)
+	{
+	    ga_clear(&initexpr_ga);
 	    break;
+	}
 
 	++*num_enum_values;
 
-	if (*p != '#')
-	    last_char = *p;
+	// Remember the character after the enum value.  When it is a comment
+	// the enum value list ends here, even when an earlier enum value in
+	// the same line was followed by a comma.
+	last_char = *p;
 
 	if (*p != NUL && *p != ',')
 	    break;
@@ -1934,26 +1952,39 @@ enum_clear_constructors(class_T *en)
 }
 
 /*
+ * Returns the index of the enum value of enum "en" that is being created:
+ * the first one that is not set yet.  Returns -1 when all the enum values
+ * exist, then no more enum value objects can be created.
+ */
+    int
+enum_next_value_idx(class_T *en)
+{
+    if (en->class_members_tv == NULL)
+	return -1;
+    for (int i = 0; i < en->class_class_member_count; ++i)
+    {
+	// the enum values are followed by the "values" class variable
+	if (STRCMP(en->class_class_members[i].ocm_name.string, "values") == 0)
+	    break;
+	if (en->class_members_tv[i].v_type == VAR_UNKNOWN)
+	    return i;
+    }
+    return -1;
+}
+
+/*
  * Initialize the name and ordinal object variable in the enum value "enval" in
  * the enum "en".  These values are set during the enum value object creation.
  */
     void
 enum_set_internal_obj_vars(class_T *en, object_T *enval)
 {
-    int	i;
+    int	i = enum_next_value_idx(en);
 
-    for (i = 0; i < en->class_class_member_count; ++i)
-    {
-	typval_T *en_tv = en->class_members_tv + i;
-	if (en_tv != NULL && en_tv->v_type == VAR_UNKNOWN)
-	    break;
-    }
-
-    if (i >= en->class_class_member_count)
-	// When adding enum values to an enum, the index value should be less
-	// than the member count.  It will be greater only when appending a
-	// new item to a list of enums.  In this case, skip setting the enum
-	// name and ordinal (as this is a dummy enum object)
+    if (i < 0)
+	// Not creating an enum value, e.g. when appending a new item to a
+	// list of enums.  Skip setting the enum name and ordinal (as this is
+	// a dummy enum object).
 	return;
 
     // First object variable is the name
@@ -2055,12 +2086,14 @@ ex_class(exarg_T *eap)
 	else
 	    semsg(_(e_interface_name_must_start_with_uppercase_letter_str),
 									  arg);
+	skip_class_body(eap);
 	return;
     }
     char_u *name_end = find_name_end(arg, NULL, NULL, FNE_CHECK_START);
     if (!IS_WHITE_OR_NUL(*name_end))
     {
 	semsg(_(e_white_space_required_after_name_str), arg);
+	skip_class_body(eap);
 	return;
     }
     char_u *name_start = arg;
@@ -2168,6 +2201,7 @@ ex_class(exarg_T *eap)
 early_ret:
 	    vim_free(extends);
 	    ga_clear_strings(&ga_impl);
+	    skip_class_body(eap);
 	    return;
 	}
     }
@@ -2230,7 +2264,11 @@ early_ret:
     SOURCING_LNUM = start_lnum;
     int rc = set_var_const(cl->class_name.string, 0, NULL, &tv, FALSE, 0, 0);
     if (rc == FAIL)
+    {
+	// Don't execute the body as commands.
+	skip_class_body(eap);
 	goto cleanup;
+    }
 
     if (is_enum)
     {
@@ -2366,7 +2404,6 @@ early_ret:
 		break;
 	    }
 	    has_public = TRUE;
-	    p = skipwhite(line + 6);
 
 	    if (STRNCMP(p, "def", 3) == 0)
 	    {
@@ -2412,7 +2449,6 @@ early_ret:
 		break;
 	    }
 
-	    p = skipwhite(pa + 8);
 	    if (STRNCMP(p, "def", 3) != 0)
 	    {
 		emsg(_(e_abstract_must_be_followed_by_def));
@@ -2438,7 +2474,6 @@ early_ret:
 		break;
 	    }
 	    has_static = TRUE;
-	    p = skipwhite(ps + 6);
 
 	    if (STRNCMP(p, "var", 3) != 0 && STRNCMP(p, "def", 3) != 0
 		&& STRNCMP(p, "final", 5) != 0 && STRNCMP(p, "const", 5) != 0)
@@ -2471,7 +2506,6 @@ early_ret:
 	    }
 	    has_const = TRUE;
 	}
-	p = skipwhite(p);
 
 	// object members (public, read access, private):
 	//	"var _varname"
@@ -2811,18 +2845,15 @@ early_ret:
 
 	// Allocate a typval for each class member and initialize it.
 	if ((is_class || is_enum) && cl->class_class_member_count > 0)
-	    if (add_class_members(cl, eap, &type_list) == FAIL)
-	    {
-		cl->class_type_list = type_list;
-		return;
-	    }
+	    // On failure the class is still defined, continue below.
+	    (void)add_class_members(cl, eap, &type_list);
 
 	cl->class_type_list = type_list;
 
 	if (is_enum)
 	{
 	    // clear the constructor method names, so that an enum class cannot
-	    // be instantiated
+	    // be instantiated, also when initializing the enum values failed
 	    enum_clear_constructors(cl);
 	}
 
@@ -3032,22 +3063,38 @@ ex_type(exarg_T *eap)
     tv.v_type = VAR_UNKNOWN;
     if (eval_variable_import(name_start, &tv) == OK)
     {
-	if (tv.v_type == VAR_TYPEALIAS)
-	    semsg(_(e_typealias_already_exists_for_str), name_start);
-	else
-	    semsg(_(e_redefining_script_item_str), name_start);
+	dictitem_T  *di = find_var(name_start, NULL, TRUE);
+	int	    is_typealias = tv.v_type == VAR_TYPEALIAS;
+
 	clear_tv(&tv);
-	goto done;
+	// When sourcing a "noclear" script again the item can be redefined,
+	// set_var_const() takes care of that.
+	if (di == NULL || (di->di_flags & DI_FLAGS_RELOAD) == 0)
+	{
+	    if (is_typealias)
+		semsg(_(e_typealias_already_exists_for_str), name_start);
+	    else
+		semsg(_(e_redefining_script_item_str), name_start);
+	    goto done;
+	}
     }
 
-    // Create a script-local variable for the type alias.
-    if (type->tt_type != VAR_OBJECT)
+    // Create a script-local variable for the type alias.  "object<any>" has
+    // no class, it is handled like other types.
+    if (type->tt_type != VAR_OBJECT || type->tt_class == NULL)
     {
 	tv.v_type = VAR_TYPEALIAS;
 	tv.v_lock = 0;
 	tv.vval.v_typealias = ALLOC_CLEAR_ONE(typealias_T);
+	if (tv.vval.v_typealias == NULL)
+	    goto done;
 	++tv.vval.v_typealias->ta_refcount;
 	tv.vval.v_typealias->ta_name = vim_strsave(name_start);
+	if (tv.vval.v_typealias->ta_name == NULL)
+	{
+	    vim_free(tv.vval.v_typealias);
+	    goto done;
+	}
 	tv.vval.v_typealias->ta_type = type;
 	tv.vval.v_typealias->ta_depth = parse_type_depth();
     }
@@ -3111,6 +3158,13 @@ get_member_tv(
     }
     else
     {
+	if (cl->class_members_tv[m_idx].v_type == VAR_UNKNOWN)
+	{
+	    // used by the initializer of an earlier class variable
+	    semsg(_(e_class_variable_str_used_before_initialized),
+							   m->ocm_name.string);
+	    return FAIL;
+	}
 	copy_tv(&cl->class_members_tv[m_idx], rettv);
 	set_tv_type(rettv, m->ocm_type);
 	class_unref(cl);
@@ -3884,14 +3938,30 @@ class_get_selfrefs(class_T *cl)
 {
     int		self_refs = 0;
     typval_T	*tv;
+    int		values_idx = -1;
+
+    // The enum values before the "values" class variable are also
+    // referenced from that List, but only when it was created.
+    if (IS_ENUM(cl))
+    {
+	for (int i = 0; i < cl->class_class_member_count; ++i)
+	{
+	    if (cl->class_members_tv[i].v_type == VAR_LIST
+		    && STRCMP(cl->class_class_members[i].ocm_name.string,
+							      "values") == 0)
+	    {
+		values_idx = i;
+		break;
+	    }
+	}
+    }
 
     for (int i = 0; i < cl->class_class_member_count; ++i)
     {
 	tv = &cl->class_members_tv[i];
 	if (tv->v_type == VAR_OBJECT && tv->vval.v_object != NULL
 		&& tv->vval.v_object->obj_class == cl
-		&& (tv->vval.v_object->obj_refcount == 1
-		    || (IS_ENUM(cl) && tv->vval.v_object->obj_refcount == 2)))
+		&& tv->vval.v_object->obj_refcount == (i < values_idx ? 2 : 1))
 	    self_refs++;
     }
 

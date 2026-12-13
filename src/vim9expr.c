@@ -2062,10 +2062,14 @@ compile_dict(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 
 	    // {[expr]: value} uses an evaluated key.
 	    *arg = skipwhite(*arg + 1);
-	    if (compile_expr0(arg, cctx) == FAIL)
+	    if (compile_expr0_ext(arg, cctx, &is_const) == FAIL)
 		goto failret;
+	    // Only when the key is a constant the last instruction pushes
+	    // it, e.g. for "c ? 1 : 2" it only pushes the second value.
 	    isn = ((isn_T *)instr->ga_data) + instr->ga_len - 1;
-	    if (isn->isn_type == ISN_PUSHNR)
+	    if (!is_const)
+		isn = NULL;
+	    if (isn != NULL && isn->isn_type == ISN_PUSHNR)
 	    {
 		char buf[NUMBUFLEN];
 
@@ -2074,7 +2078,7 @@ compile_dict(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 		isn->isn_type = ISN_PUSHS;
 		isn->isn_arg.string = vim_strsave((char_u *)buf);
 	    }
-	    if (isn->isn_type == ISN_PUSHS)
+	    if (isn != NULL && isn->isn_type == ISN_PUSHS)
 		key = isn->isn_arg.string;
 	    else if (may_generate_2STRING(-1, TOSTRING_NONE, cctx) == FAIL)
 		goto failret;
@@ -2654,7 +2658,9 @@ compile_parenthesis(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 	++*arg;
     else if (ret == OK)
     {
-	emsg(_(e_missing_closing_paren));
+	// Show where the expression stopped.  It is not at the end of the
+	// line, may_get_next_line_error() went to the next line or failed.
+	semsg(_(e_missing_closing_paren_str), *arg);
 	ret = FAIL;
     }
 
@@ -2728,7 +2734,8 @@ compile_subscript(
 	    if (keeping_dict)
 	    {
 		keeping_dict = FALSE;
-		if (generate_instr(cctx, ISN_CLEARDICT) == NULL)
+		if (cctx->ctx_skip != SKIP_YES
+			&& generate_instr(cctx, ISN_CLEARDICT) == NULL)
 		    return FAIL;
 	    }
 	}
@@ -2910,7 +2917,8 @@ compile_subscript(
 	    if (keeping_dict)
 	    {
 		keeping_dict = FALSE;
-		if (generate_instr(cctx, ISN_CLEARDICT) == NULL)
+		if (cctx->ctx_skip != SKIP_YES
+			&& generate_instr(cctx, ISN_CLEARDICT) == NULL)
 		    return FAIL;
 	    }
 	}
@@ -2984,7 +2992,8 @@ compile_subscript(
 	    if (keeping_dict)
 	    {
 		keeping_dict = FALSE;
-		if (generate_instr(cctx, ISN_CLEARDICT) == NULL)
+		if (cctx->ctx_skip != SKIP_YES
+			&& generate_instr(cctx, ISN_CLEARDICT) == NULL)
 		    return FAIL;
 	    }
 	    if (cctx->ctx_skip != SKIP_YES
@@ -3029,7 +3038,8 @@ compile_subscript(
 		    semsg(_(e_syntax_error_at_str), *arg);
 		    return FAIL;
 		}
-		if (keeping_dict && generate_instr(cctx, ISN_CLEARDICT) == NULL)
+		if (keeping_dict && cctx->ctx_skip != SKIP_YES
+			&& generate_instr(cctx, ISN_CLEARDICT) == NULL)
 		    return FAIL;
 		if (generate_STRINGMEMBER(cctx, *arg, p - *arg) == FAIL)
 		    return FAIL;
@@ -3773,6 +3783,14 @@ compile_expr4(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 	if (compile_expr5(arg, cctx, ppconst) == FAIL)
 	    return FAIL;
 
+	// Another comparison operator cannot follow: "a < b < c".
+	p = may_peek_next_line(cctx, *arg, &next);
+	if (get_compare_type(p, &len, &type_is) != EXPR_UNKNOWN)
+	{
+	    semsg(_(e_comparison_operators_cannot_be_chained_str), p);
+	    return FAIL;
+	}
+
 	if (ppconst->pp_used == ppconst_used + 2)
 	{
 	    typval_T	*tv1 = &ppconst->pp_tv[ppconst->pp_used - 2];
@@ -4032,6 +4050,22 @@ compile_expr2(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 }
 
 /*
+ * Return TRUE if "type" is "object<any>", possibly as the member type of a
+ * List or a Dict.
+ */
+    static int
+type_has_object_any(type_T *type)
+{
+    if (type == NULL)
+	return FALSE;
+    if (type->tt_type == VAR_OBJECT)
+	return type->tt_class == NULL;
+    if (type->tt_type == VAR_LIST || type->tt_type == VAR_DICT)
+	return type_has_object_any(type->tt_member);
+    return FALSE;
+}
+
+/*
  * Toplevel expression: expr2 ? expr1a : expr1b
  * Produces instructions:
  *	EVAL expr2		Push result of "expr2"
@@ -4198,6 +4232,7 @@ compile_expr1(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 	if (!has_const_expr)
 	{
 	    type_T	**typep;
+	    type_T	*type2;
 
 	    generate_ppconst(cctx, ppconst);
 	    ppconst->pp_is_const = FALSE;
@@ -4205,7 +4240,16 @@ compile_expr1(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 	    // If the types differ, the result has a more generic type.
 	    typep = &((((type2_T *)stack->ga_data)
 					      + stack->ga_len - 1)->type_curr);
-	    common_type(type1, *typep, typep, cctx->ctx_type_list);
+	    type2 = *typep;
+	    common_type(type1, type2, typep, cctx->ctx_type_list);
+
+	    // The common type of objects of different classes is "object<any>",
+	    // which would match any object type without checking the value.
+	    // Use "any" so that the value is checked at runtime.
+	    if (type_has_object_any(*typep)
+		    && (!equal_type(type1, *typep, 0)
+					      || !equal_type(type2, *typep, 0)))
+		*typep = &t_any;
 
 	    // jump here from JUMP_ALWAYS or JUMP_AND_KEEP_IF_TRUE
 	    isn = ((isn_T *)instr->ga_data) + end_idx;

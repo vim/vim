@@ -35,7 +35,6 @@ def Test_typealias()
       assert_equal('typealias<list<string>>', typename(ListOfStrings))
       assert_equal(v:t_typealias, type(ListOfStrings))
       assert_equal('ListOfStrings', string(ListOfStrings))
-      #assert_equal(false, null == ListOfStrings)
     enddef
     Bar()
   END
@@ -439,6 +438,13 @@ def Test_typealias_type_check()
   lines =<< trim END
     vim9script
     type Num = number
+    var x = <Num>'a'
+  END
+  v9.CheckSourceFailure(lines, 'E1012: Type mismatch; expected number but got string', 3)
+
+  lines =<< trim END
+    vim9script
+    type Num = number
     def Foo()
       var x = <Num>'a'
     enddef
@@ -566,7 +572,8 @@ def Test_typealias_redeclare()
     vim9script
     try
       type A = NoSuchType
-    catch /E1010:/
+      assert_report('No exception thrown')
+    catch /E1010: Type not recognized: NoSuchType/
     endtry
     type A = number
     assert_equal('typealias<number>', typename(A))
@@ -579,7 +586,8 @@ def Test_typealias_redeclare()
     type A = number
     try
       type A = string
-    catch /E1396:/
+      assert_report('No exception thrown')
+    catch /E1396: Type alias "A" already exists/
     endtry
     assert_equal('typealias<number>', typename(A))
     var x: A = 1
@@ -596,6 +604,7 @@ def Test_typealias_redeclare()
       add(names, typename(LoopType))
     endfor
     assert_equal(['typealias<list<number>>', 'typealias<list<number>>'], names)
+    assert_false(exists('LoopType'))
   END
   v9.CheckSourceSuccess(lines)
 
@@ -744,6 +753,131 @@ def Test_typealias_null_const_final()
     l = ['a']
   END
   v9.CheckSourceFailure(lines, 'E1012: Type mismatch; expected list<number> but got list<string>', 4)
+enddef
+
+" An uninitialized or null variable with a type alias type behaves like one
+" with the aliased type, at script level and in a def function
+def Test_typealias_null_and_uninit()
+  var lines =<< trim END
+    vim9script
+    class C
+    endclass
+    type D = dict<string>
+    type T = tuple<number, ...list<string>>
+    type B = blob
+    type S = string
+    type F = func(number): string
+    type O = object<any>
+    type CA = C
+
+    var d: D
+    var t: T
+    var b: B
+    var s: S
+    var Fr: F
+    var o: O
+    var c: CA
+    assert_equal([false, false, false, true, true, true, true],
+          [d == null, t == null, b == null, s == null, Fr == null, o == null, c == null])
+    assert_equal(['dict<string>', 'tuple<number, ...list<string>>', 'blob'],
+          [typename(d), typename(t), typename(b)])
+    d = null_dict
+    t = null_tuple
+    b = null_blob
+    assert_equal([true, true, true], [d == null, t == null, b == null])
+
+    def Fn()
+      var dl: D
+      var tl: T
+      var bl: B
+      var sl: S
+      var Fl: F
+      var ol: O
+      var cl: CA
+      assert_equal([false, false, false, true, true, true, true],
+            [dl == null, tl == null, bl == null, sl == null, Fl == null, ol == null, cl == null])
+      assert_equal(['dict<string>', 'tuple<number, ...list<string>>', 'blob'],
+            [typename(dl), typename(tl), typename(bl)])
+      dl = null_dict
+      tl = null_tuple
+      bl = null_blob
+      assert_equal([true, true, true], [dl == null, tl == null, bl == null])
+    enddef
+    Fn()
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+" A type alias for void can only be used where void can be used
+def Test_typealias_void()
+  var lines =<< trim END
+    vim9script
+    type V = void
+    def Fn(): V
+    enddef
+    var Ref: func(): V = Fn
+    assert_equal('func()', typename(Ref))
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    type V = void
+    var x: V
+  END
+  v9.CheckSourceFailure(lines, 'E1330: Invalid type used in variable declaration: void', 3)
+
+  lines =<< trim END
+    vim9script
+    type V = void
+    var l: list<V> = []
+  END
+  v9.CheckSourceFailure(lines, 'E1330: Invalid type used in variable declaration: void', 3)
+
+  lines =<< trim END
+    vim9script
+    type V = void
+    def Fn(x: V)
+    enddef
+  END
+  v9.CheckSourceFailure(lines, 'E1330: Invalid type used in variable declaration: void', 3)
+enddef
+
+" A :type command that fails or is skipped does not change or define a type
+" alias
+def Test_typealias_failed_definition()
+  var lines =<< trim END
+    vim9script
+    type A = number
+    silent! type A = string
+    assert_equal('typealias<number>', typename(A))
+    silent! type B = list<Unknown>
+    assert_false(exists('B'))
+    if false
+      type C = number
+    endif
+    assert_false(exists('C'))
+    if true
+    elseif true
+      type D = number
+    endif
+    assert_false(exists('D'))
+    for x in []
+      type E = number
+    endfor
+    assert_false(exists('E'))
+    while false
+      type F = number
+    endwhile
+    assert_false(exists('F'))
+    # a skipped :type does not check the type or the name
+    if false
+      type G = NoSuchType
+      type h = number
+    endif
+    assert_false(exists('G'))
+  END
+  v9.CheckSourceSuccess(lines)
 enddef
 
 " Test for using a type alias in a class or an interface
@@ -1132,6 +1266,155 @@ def Test_typealias_errors()
     type B = list<A>
   END
   v9.CheckSourceFailure(lines, 'E1010: Type not recognized: B', 2)
+enddef
+
+" Test for type aliases that refer to themselves or to each other
+def Test_typealias_self_reference()
+  # An alias cannot be used in its own definition
+  var lines =<< trim END
+    vim9script
+    type A = A
+  END
+  v9.CheckSourceFailure(lines, 'E1010: Type not recognized: A', 2)
+
+  lines =<< trim END
+    vim9script
+    type A = func(A)
+  END
+  v9.CheckSourceFailure(lines, 'E1010: Type not recognized: A', 2)
+
+  # Two aliases that refer to each other
+  lines =<< trim END
+    vim9script
+    type A = B
+    type B = A
+  END
+  v9.CheckSourceFailure(lines, 'E1010: Type not recognized: B', 2)
+enddef
+
+" Test for text after the type of a type alias
+def Test_typealias_trailing_type_text()
+  # Type arguments after a class name
+  var lines =<< trim END
+    vim9script
+    class C
+    endclass
+    type A = C<number>
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: <number>', 4)
+
+  # Type arguments after a type alias name
+  lines =<< trim END
+    vim9script
+    type B = number
+    type A = B<string>
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: <string>', 3)
+
+  # An extra ">"
+  lines =<< trim END
+    vim9script
+    type A = list<number>>
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: >', 2)
+
+  # A command after "|" is executed
+  lines =<< trim END
+    vim9script
+    var s = ''
+    type A = dict<list<number>> | s = 'bar'
+    var d: A = {a: [1]}
+    assert_equal('bar', s)
+    assert_equal('dict<list<number>>', typename(d))
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+" Test for redefining a type alias for a class
+def Test_typealias_class_alias_redefine()
+  var lines =<< trim END
+    vim9script
+    class C
+    endclass
+    type A = C
+    type A = number
+  END
+  v9.CheckSourceFailure(lines, 'E1041: Redefining script item: "A"', 5)
+enddef
+
+" Test for the nesting depth of a type that uses a type alias
+def Test_typealias_nested_depth()
+  # A list nested 500 times in an alias, nested in 500 more lists, is as deep
+  # as the limit
+  var lines =<< trim eval END
+    vim9script
+    type A = {repeat('list<', 500)}number{repeat('>', 500)}
+    var x: {repeat('list<', 500)}A{repeat('>', 500)} = []
+  END
+  v9.CheckSourceSuccess(lines)
+
+  # One more level is too deep
+  lines =<< trim eval END
+    vim9script
+    type A = {repeat('list<', 500)}number{repeat('>', 500)}
+    var x: {repeat('list<', 501)}A{repeat('>', 501)} = []
+  END
+  v9.CheckSourceFailure(lines, 'E1439: Type nested too deep', 3)
+
+  # A type alias for a class counts as one level
+  lines =<< trim eval END
+    vim9script
+    class C
+    endclass
+    type A = C
+    var x: {repeat('list<', 1000)}A{repeat('>', 1000)} = []
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim eval END
+    vim9script
+    class C
+    endclass
+    type A = C
+    var x: {repeat('list<', 1001)}A{repeat('>', 1001)} = []
+  END
+  v9.CheckSourceFailure(lines, 'E1439: Type nested too deep', 5)
+enddef
+
+" Test for "type" used as a name at the start of a line, which is not the
+" :type command
+def Test_typealias_type_as_name()
+  var lines =<< trim END
+    vim9script
+    var type = [1]
+    type[0] = 2
+    assert_equal([2], type)
+    type = [3]
+    assert_equal([3], type)
+  END
+  v9.CheckSourceSuccess(lines)
+
+  # Calling the type() function at the start of a line
+  lines =<< trim END
+    vim9script
+    type(1)
+    def G()
+      type(1)
+    enddef
+    G()
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    def F(): number
+      var type = 1
+      type = 2
+      return type
+    enddef
+    assert_equal(2, F())
+  END
+  v9.CheckSourceSuccess(lines)
 enddef
 
 " Test for garbage collection with type aliases
@@ -1625,7 +1908,7 @@ def Test_typealias_func_types()
   v9.CheckSourceFailure(lines, 'E1012: Type mismatch; expected func(): list<number> but got func(): list<string>', 4)
 enddef
 
-" Test for type aliases for "any", "blob", "job" and "channel"
+" Test for type aliases for "any" and "blob"
 def Test_typealias_other_types()
   var lines =<< trim END
     vim9script
@@ -1650,6 +1933,7 @@ def Test_typealias_other_types()
   v9.CheckSourceFailure(lines, 'E1012: Type mismatch; expected blob but got string', 3)
 enddef
 
+" Test for type aliases for "job" and "channel"
 def Test_typealias_job_channel()
   CheckFeature channel
   var lines =<< trim END
@@ -1788,6 +2072,22 @@ def Test_typealias_declaration_syntax()
     assert_equal('typealias<list<string>>', typename(ListOfStr))
   END
   v9.CheckSourceSuccess(lines)
+
+  # A type split over lines with a backslash
+  lines =<< trim END
+    vim9script
+    type ListOfNum =
+          \ list<number>
+    assert_equal('typealias<list<number>>', typename(ListOfNum))
+  END
+  v9.CheckSourceSuccess(lines)
+
+  # No white space before a comment
+  lines =<< trim END
+    vim9script
+    type ListOfNum = list<number># comment
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: # comment', 2)
 enddef
 
 " Test for type aliases for type aliases at several levels of a compound type.
@@ -1992,6 +2292,51 @@ def Test_typealias_func_argument()
   v9.CheckScriptSuccess(lines)
 enddef
 
+" Test for a type alias for a type that is compared by pointer, like "bool"
+" and "string"
+def Test_typealias_static_type()
+  var lines =<< trim END
+    vim9script
+    type MyBool = bool
+    var b: MyBool = 1
+    assert_equal(true, b)
+    assert_equal('bool', typename(b))
+    def Foo(x: MyBool): MyBool
+      return x
+    enddef
+    def Bar(): MyBool
+      var c: MyBool = 0
+      return c
+    enddef
+    def Baz(): MyBool
+      return Foo(1)
+    enddef
+    assert_equal(false, Bar())
+    assert_equal(true, Baz())
+  END
+  v9.CheckScriptSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    type MyBool = bool
+    var b: MyBool = 2
+  END
+  v9.CheckScriptFailure(lines, 'E1012: Type mismatch; expected bool but got number', 3)
+
+  # A number can be appended to a string
+  lines =<< trim END
+    vim9script
+    type MyStr = string
+    def Foo(): MyStr
+      var s: MyStr = 'a'
+      s ..= 1
+      return s
+    enddef
+    assert_equal('a1', Foo())
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
 " Using a type alias with a builtin function
 def Test_typealias_with_builtin_functions()
   var lines =<< trim END
@@ -2077,6 +2422,88 @@ def Test_typealias_instanceof()
   v9.CheckScriptSuccess(lines)
 enddef
 
+" Test for text after a type alias or class name in a type
+def Test_typealias_trailing_name()
+  var lines =<< trim END
+    vim9script
+    type A = number
+    var x: A.foo = 1
+  END
+  v9.CheckSourceFailure(lines, 'E1010: Type not recognized: A.foo', 3)
+
+  lines =<< trim END
+    vim9script
+    type A = number
+    def Foo(): A.foo
+      return 1
+    enddef
+  END
+  v9.CheckSourceFailure(lines, 'E1010: Type not recognized: A.foo', 3)
+
+  lines =<< trim END
+    vim9script
+    class C
+    endclass
+    var o: C.foo = C.new()
+  END
+  v9.CheckSourceFailure(lines, 'E1010: Type not recognized: C.foo', 4)
+
+  lines =<< trim END
+    vim9script
+    export type MyType = number
+  END
+  writefile(lines, 'Xtypetrailing.vim', 'D')
+  lines =<< trim END
+    vim9script
+    import './Xtypetrailing.vim' as Imp
+    var n: Imp.MyType = 1
+    assert_equal(1, n)
+    var m: Imp.MyType.foo = 1
+  END
+  v9.CheckScriptFailure(lines, 'E1010: Type not recognized: Imp.MyType.foo', 5)
+
+  # type alias and class from an imported script and an autoload script
+  lines =<< trim END
+    vim9script
+    export type MyList = list<number>
+    export class MyClass
+    endclass
+  END
+  writefile(lines, 'Xtypetrailing2.vim', 'D')
+  writefile(lines, 'Xtypetrailing3.vim', 'D')
+  lines =<< trim END
+    vim9script
+    import './Xtypetrailing2.vim' as Imp
+    import autoload './Xtypetrailing3.vim' as Au
+    var l1: Imp.MyList = [1]
+    var o1: Imp.MyClass = Imp.MyClass.new()
+    var l2: Au.MyList = [2]
+    var o2: Au.MyClass = Au.MyClass.new()
+    def Foo(x: Au.MyList): string
+      var y: Imp.MyList = x
+      return typename(y)
+    enddef
+    assert_equal('list<number>', Foo([3]))
+    assert_equal('object<MyClass>', typename(o1))
+    assert_equal('object<MyClass>', typename(o2))
+  END
+  v9.CheckScriptSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    import './Xtypetrailing2.vim' as Imp
+    var o: Imp.MyClass.foo = Imp.MyClass.new()
+  END
+  v9.CheckScriptFailure(lines, 'E1010: Type not recognized: Imp.MyClass.foo', 3)
+
+  lines =<< trim END
+    vim9script
+    import autoload './Xtypetrailing3.vim' as Au
+    var l: Au.MyList.foo = [1]
+  END
+  v9.CheckScriptFailure(lines, 'E1010: Type not recognized: Au.MyList.foo', 3)
+enddef
+
 " Test for type aliasing a class
 def Test_typealias_class()
   var lines =<< trim END
@@ -2090,6 +2517,64 @@ def Test_typealias_class()
   END
   v9.CheckScriptSuccess(lines)
 enddef
+
+" Test for a type alias for "object<any>"
+def Test_typealias_object_any()
+  var lines =<< trim END
+    vim9script
+    type AnyObj = object<any>
+    class C
+    endclass
+    var o: AnyObj = C.new()
+    assert_equal('object<C>', typename(o))
+    assert_equal('typealias<object<any>>', typename(AnyObj))
+    assert_equal(v:t_typealias, type(AnyObj))
+    def Foo(x: AnyObj): AnyObj
+      return x
+    enddef
+    assert_equal(o, Foo(o))
+    assert_fails('instanceof(o, AnyObj)', 'E693: Class or class typealias required for argument 2')
+
+    def G<T>(x: T): T
+      return x
+    enddef
+    assert_equal(o, G<AnyObj>(o))
+    class D
+      var m: AnyObj = C.new()
+    endclass
+    assert_equal('object<C>', typename(D.new().m))
+    var l: list<AnyObj> = [o, D.new()]
+    assert_equal('list<object<any>>', typename(l))
+  END
+  v9.CheckScriptSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    type AnyObj = object<any>
+    var o: AnyObj = 10
+  END
+  v9.CheckScriptFailure(lines, 'E1012: Type mismatch; expected object<any> but got number', 3)
+enddef
+
+" Test for garbage collection with a type alias for "object<any>"
+func Test_typealias_object_any_garbagecollect()
+  let lines =<< trim END
+    vim9script
+    type AnyObj = object<any>
+    class C
+      public var other: any
+    endclass
+    var o: AnyObj = C.new()
+    o.other = o
+    test_garbagecollect_now()
+    assert_equal('object<C>', typename(o.other))
+    o = null_object
+    test_garbagecollect_now()
+    var p: AnyObj = C.new()
+    assert_equal('object<C>', typename(p))
+  END
+  call v9.CheckSourceSuccess(lines)
+endfunc
 
 " Test for typealias as function arg and return value
 def Test_type_as_func_argument_or_return_value()
@@ -2325,6 +2810,79 @@ def Test_class_as_func_argument_or_return_value()
   v9.CheckScriptFailure(lines, 'E1405: Class "C" cannot be used as a value', 1)
 enddef
 
+" Test for sourcing a "noclear" script with a type alias again
+def Test_typealias_noclear_reload()
+  var lines =<< trim END
+    vim9script noclear
+    type NcType = list<number>
+    var nc_var: NcType = [1]
+    g:TypeAliasNoclear = typename(NcType)
+  END
+  writefile(lines, 'Xtypenoclear.vim', 'D')
+  source Xtypenoclear.vim
+  source Xtypenoclear.vim
+  assert_equal('typealias<list<number>>', g:TypeAliasNoclear)
+
+  # the type can be changed when sourcing the script again
+  lines[1] = 'type NcType = list<string>'
+  lines[2] = "var nc_var: NcType = ['a']"
+  writefile(lines, 'Xtypenoclear.vim')
+  source Xtypenoclear.vim
+  assert_equal('typealias<list<string>>', g:TypeAliasNoclear)
+  unlet g:TypeAliasNoclear
+
+  # a type alias can still be defined only once in the script
+  lines =<< trim END
+    vim9script noclear
+    type NcType2 = number
+    type NcType2 = number
+  END
+  v9.CheckScriptFailure(lines, 'E1396: Type alias "NcType2" already exists', 3)
+
+  # A lambda using the type alias, defined when the script was first sourced,
+  # still checks the type
+  lines =<< trim END
+    vim9script noclear
+    type NcType3 = list<dict<list<string>>>
+    if !exists('g:TypeAliasNcFn')
+      g:TypeAliasNcFn = (x: NcType3): number => len(x)
+    endif
+  END
+  writefile(lines, 'Xtypenoclear2.vim', 'D')
+  source Xtypenoclear2.vim
+  source Xtypenoclear2.vim
+  assert_equal(1, g:TypeAliasNcFn([{a: ['x']}]))
+  assert_fails('g:TypeAliasNcFn([{a: [1]}])', 'E1013: Argument 1: type mismatch, expected list<dict<list<string>>> but got list<dict<list<number>>>')
+  unlet g:TypeAliasNcFn
+enddef
+
+" Test for garbage collection when sourcing a "noclear" script with a type
+" alias again
+func Test_typealias_noclear_reload_garbagecollect()
+  let lines =<< trim END
+    vim9script noclear
+    type NcGcType = list<dict<list<string>>>
+    if !exists('g:TypeAliasNcGcFn')
+      g:TypeAliasNcGcFn = (x: NcGcType): number => len(x)
+    endif
+  END
+  call writefile(lines, 'Xtypenocleargc.vim', 'D')
+
+  let lines =<< trim END
+    vim9script
+    source Xtypenocleargc.vim
+    test_garbagecollect_now()
+    source Xtypenocleargc.vim
+    test_garbagecollect_now()
+    assert_equal(1, g:TypeAliasNcGcFn([{a: ['x']}]))
+    assert_fails('g:TypeAliasNcGcFn([{a: [1]}])', 'E1013: Argument 1: type mismatch, expected list<dict<list<string>>> but got list<dict<list<number>>>')
+  END
+  call v9.CheckSourceSuccess(lines)
+  unlet g:TypeAliasNcGcFn
+endfunc
+
+" Test for passing a type alias to a builtin function, only type(),
+" typename(), string() and instanceof() accept one
 def Test_passing_typealias_to_builtin()
   # type, typename, string, instanceof are allowed type argument
   var lines =<< trim END
@@ -2347,7 +2905,7 @@ def Test_passing_typealias_to_builtin()
     type T = number
     add([], T)
   END
-  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value')
+  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value', 3)
 
   # check argument to add in :def
   lines =<< trim END
@@ -2358,7 +2916,7 @@ def Test_passing_typealias_to_builtin()
     enddef
     F()
   END
-  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value')
+  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value', 1)
 
   # check member call argument to add at script level
   lines =<< trim END
@@ -2366,7 +2924,7 @@ def Test_passing_typealias_to_builtin()
     type T = number
     []->add(T)
   END
-  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value')
+  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value', 3)
 
   # check member call argument to add in :def
   lines =<< trim END
@@ -2377,7 +2935,7 @@ def Test_passing_typealias_to_builtin()
     enddef
     F()
   END
-  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value')
+  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value', 1)
 
   # Try "empty()" builtin
   # check argument to empty at script level
@@ -2386,7 +2944,7 @@ def Test_passing_typealias_to_builtin()
     type T = number
     empty(T)
   END
-  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value')
+  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value', 3)
 
   # check argument to empty in :def
   lines =<< trim END
@@ -2397,7 +2955,7 @@ def Test_passing_typealias_to_builtin()
     enddef
     F()
   END
-  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value')
+  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value', 1)
 
   # check member call argument to empty at script level
   lines =<< trim END
@@ -2405,7 +2963,7 @@ def Test_passing_typealias_to_builtin()
     type T = number
     T->empty()
   END
-  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value')
+  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value', 3)
 
   # check member call argument to empty in :def
   lines =<< trim END
@@ -2416,7 +2974,7 @@ def Test_passing_typealias_to_builtin()
     enddef
     F()
   END
-  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value')
+  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value', 1)
 
   # Try "abs()" builtin
   # check argument to abs at script level
@@ -2425,7 +2983,7 @@ def Test_passing_typealias_to_builtin()
     type T = number
     abs(T)
   END
-  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value')
+  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value', 3)
 
   # check argument to abs in :def
   lines =<< trim END
@@ -2436,7 +2994,7 @@ def Test_passing_typealias_to_builtin()
     enddef
     F()
   END
-  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value')
+  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value', 1)
 
   # check member call argument to abs at script level
   lines =<< trim END
@@ -2444,7 +3002,7 @@ def Test_passing_typealias_to_builtin()
     type T = number
     T->abs()
   END
-  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value')
+  v9.CheckScriptFailure(lines, 'E1403: Type alias "T" cannot be used as a value', 3)
 
   # check member call argument to abs in :def
   lines =<< trim END
@@ -2455,7 +3013,7 @@ def Test_passing_typealias_to_builtin()
     enddef
     F()
   END
-  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value')
+  v9.CheckScriptFailure(lines, 'E1407: Cannot use a Typealias as a variable or value', 1)
 enddef
 
 " vim: ts=8 sw=2 sts=2 expandtab tw=80 fdm=marker

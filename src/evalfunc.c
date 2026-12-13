@@ -2063,7 +2063,7 @@ static const funcentry_T global_functions[] =
 			NULL,
 			ret_number,	    f_argidx},
     {"arglistid",	0, 2, 0,	    arg2_number,
-			"winnr, tabnr",
+			"winid, tabnr",
 			ret_number,	    f_arglistid},
     {"argv",		0, 2, 0,	    arg2_number,
 			"nr, winid",
@@ -2303,7 +2303,7 @@ static const funcentry_T global_functions[] =
 			"lnum",
 			ret_number,	    f_cindent},
     {"clearmatches",	0, 1, FEARG_1,	    arg1_number,
-			"win",
+			"winid",
 			ret_void,	    f_clearmatches},
     {"cmdcomplete_info",0, 0, 0,	    NULL,
 			NULL,
@@ -2594,7 +2594,7 @@ static const funcentry_T global_functions[] =
 			"winid",
 			ret_list_number,    f_getcursorcharpos},
     {"getcwd",		0, 2, FEARG_1,	    arg2_number,
-			"winnr, tabnr",
+			"winid, tabnr",
 			ret_string,	    f_getcwd},
     {"getenv",		1, 1, FEARG_1,	    arg1_string,
 			"name",
@@ -2621,19 +2621,19 @@ static const funcentry_T global_functions[] =
 			"kind, name, opts",
 			ret_dict_any,	    f_getinfo},
     {"getjumplist",	0, 2, FEARG_1,	    arg2_number,
-			"winnr, tabnr",
+			"winid, tabnr",
 			ret_list_any,	    f_getjumplist},
     {"getline",		1, 2, FEARG_1,	    arg2_lnum,
 			"lnum, end",
 			ret_getline,	    f_getline},
     {"getloclist",	1, 2, 0,	    arg2_number_dict_any,
-			"nr, what",
+			"winid, what",
 			ret_list_or_dict_1, f_getloclist},
     {"getmarklist",	0, 1, FEARG_1,	    arg1_buffer,
 			"buf",
 			ret_list_dict_any,  f_getmarklist},
     {"getmatches",	0, 1, 0,	    arg1_number,
-			"win",
+			"winid",
 			ret_list_dict_any,  f_getmatches},
     {"getmousepos",	0, 0, 0,	    NULL,
 			NULL,
@@ -2678,10 +2678,10 @@ static const funcentry_T global_functions[] =
 			"tabnr, varname, def",
 			ret_any,	    f_gettabvar},
     {"gettabwinvar",	3, 4, FEARG_1,	    arg4_number_number_string_any,
-			"tabnr, winnr, varname, def",
+			"tabnr, winid, varname, def",
 			ret_any,	    f_gettabwinvar},
     {"gettagstack",	0, 1, FEARG_1,	    arg1_number,
-			"winnr",
+			"winid",
 			ret_dict_any,	    f_gettagstack},
     {"gettext",		1, 2, FEARG_1,	    arg2_string,
 			"text, package",
@@ -2699,7 +2699,7 @@ static const funcentry_T global_functions[] =
 			NULL,
 			ret_number,	    f_getwinposy},
     {"getwinvar",	2, 3, FEARG_1,	    arg3_number_string_any,
-			"winnr, varname, def",
+			"winid, varname, def",
 			ret_any,	    f_getwinvar},
     {"glob",		1, 4, FEARG_1,	    arg14_glob,
 			"expr, nosuf, list, alllinks",
@@ -2717,7 +2717,7 @@ static const funcentry_T global_functions[] =
 			"dict, key",
 			ret_number_bool,    f_has_key},
     {"haslocaldir",	0, 2, FEARG_1,	    arg2_number,
-			"winnr, tabnr",
+			"winid, tabnr",
 			ret_number,	    f_haslocaldir},
     {"hasmapto",	1, 3, FEARG_1,	    arg3_string_string_bool,
 			"what, mode, abbr",
@@ -2957,7 +2957,7 @@ static const funcentry_T global_functions[] =
 			"buf, pat, lnum, end, dict",
 			ret_list_any,	    f_matchbufline},
     {"matchdelete",	1, 2, FEARG_1,	    arg2_number,
-			"id, win",
+			"id, winid",
 			ret_number_bool,    f_matchdelete},
     {"matchend",	2, 4, FEARG_1,	    arg24_match_func,
 			"expr, pat, start, count",
@@ -3359,10 +3359,10 @@ static const funcentry_T global_functions[] =
 			"lnum, text",
 			ret_number_bool,    f_setline},
     {"setloclist",	2, 4, FEARG_2,	    arg24_setloclist,
-			"nr, list, action, what",
+			"winid, list, action, what",
 			ret_number_bool,    f_setloclist},
     {"setmatches",	1, 2, FEARG_1,	    arg2_list_any_number,
-			"list, win",
+			"list, winid",
 			ret_number_bool,    f_setmatches},
     {"setpos",		2, 2, FEARG_2,	    arg2_string_list_number,
 			"expr, list",
@@ -3377,13 +3377,13 @@ static const funcentry_T global_functions[] =
 			"tabnr, varname, val",
 			ret_void,	    f_settabvar},
     {"settabwinvar",	4, 4, FEARG_4,	    arg4_number_number_string_any,
-			"tabnr, winnr, varname, val",
+			"tabnr, winid, varname, val",
 			ret_void,	    f_settabwinvar},
     {"settagstack",	2, 3, FEARG_2,	    arg23_settagstack,
-			"nr, dict, action",
+			"winid, dict, action",
 			ret_number_bool,    f_settagstack},
     {"setwinvar",	3, 3, FEARG_3,	    arg3_number_string_any,
-			"winnr, varname, val",
+			"winid, varname, val",
 			ret_void,	    f_setwinvar},
     {"sha256",		1, 1, FEARG_1,	    arg1_string_or_blob,
 			"expr",
@@ -3860,7 +3860,7 @@ static const funcentry_T global_functions[] =
 			"win, tab",
 			ret_number,	    f_win_getid},
     {"win_gettype",	0, 1, FEARG_1,	    arg1_number,
-			"nr",
+			"winid",
 			ret_string,	    f_win_gettype},
     {"win_gotoid",	1, 1, FEARG_1,	    arg1_number,
 			"expr",
@@ -3872,19 +3872,19 @@ static const funcentry_T global_functions[] =
 			"expr",
 			ret_number,	    f_win_id2win},
     {"win_move_separator", 2, 2, FEARG_1,   arg2_number,
-			"nr, offset",
+			"winid, offset",
 			ret_number_bool,    f_win_move_separator},
     {"win_move_statusline", 2, 2, FEARG_1,  arg2_number,
-			"nr, offset",
+			"winid, offset",
 			ret_number_bool,    f_win_move_statusline},
     {"win_screenpos",	1, 1, FEARG_1,	    arg1_number,
-			"nr",
+			"winid",
 			ret_list_number,    f_win_screenpos},
     {"win_splitmove",   2, 3, FEARG_1,	    arg3_number_number_dict,
-			"nr, target, options",
+			"winid, target, options",
 			ret_number_bool,    f_win_splitmove},
     {"winbufnr",	1, 1, FEARG_1,	    arg1_number,
-			"nr",
+			"winid",
 			ret_number,	    f_winbufnr},
     {"wincol",		0, 0, 0,	    NULL,
 			NULL,
@@ -3893,7 +3893,7 @@ static const funcentry_T global_functions[] =
 			NULL,
 			ret_string,	    f_windowsversion},
     {"winheight",	1, 1, FEARG_1,	    arg1_number,
-			"nr",
+			"winid",
 			ret_number,	    f_winheight},
     {"winlayout",	0, 1, FEARG_1,	    arg1_number,
 			"tabnr",
@@ -3914,7 +3914,7 @@ static const funcentry_T global_functions[] =
 			NULL,
 			ret_dict_number,    f_winsaveview},
     {"winwidth",	1, 1, FEARG_1,	    arg1_number,
-			"nr",
+			"winid",
 			ret_number,	    f_winwidth},
     {"wordcount",	0, 0, 0,	    NULL,
 			NULL,
@@ -5258,6 +5258,12 @@ execute_cmds_from_string(char_u *str)
 }
 #endif
 
+// Cookie for get_list_line(): the List and the index of the next line.
+typedef struct {
+    list_T	*ll_list;
+    long	ll_idx;
+} listline_T;
+
 /*
  * Get next line from a list.
  * Called by do_cmdline() to get the next line.
@@ -5270,15 +5276,17 @@ get_list_line(
     int	    indent UNUSED,
     getline_opt_T options UNUSED)
 {
-    listitem_T **p = (listitem_T **)cookie;
-    listitem_T *item = *p;
+    listline_T	*ll = (listline_T *)cookie;
+    listitem_T	*item;
     char_u	buf[NUMBUFLEN];
     char_u	*s;
 
+    // A command may have changed the List, find the item by its index.
+    item = list_find(ll->ll_list, ll->ll_idx);
     if (item == NULL)
 	return NULL;
     s = tv_get_string_buf_chk(&item->li_tv, buf);
-    *p = item->li_next;
+    ++ll->ll_idx;
     return s == NULL ? NULL : vim_strsave(s);
 }
 
@@ -5361,11 +5369,11 @@ execute_common(typval_T *argvars, typval_T *rettv, int arg_off)
 	do_cmdline_cmd(cmd);
     else
     {
-	listitem_T	*item;
+	listline_T	ll;
 
-	CHECK_LIST_MATERIALIZE(list);
-	item = list->lv_first;
-	do_cmdline(NULL, get_list_line, (void *)&item,
+	ll.ll_list = list;
+	ll.ll_idx = 0;
+	do_cmdline(NULL, get_list_line, (void *)&ll,
 		      DOCMD_NOWAIT|DOCMD_VERBOSE|DOCMD_REPEAT|DOCMD_KEYTYPED);
 	--list->lv_refcount;
     }
@@ -7767,13 +7775,7 @@ f_has(typval_T *argvars, typval_T *rettv)
 		0
 #endif
 		},
-	{"arp",
-#if defined(AMIGA) && defined(FEAT_ARP)
-		1
-#else
-		0
-#endif
-		},
+	{"arp", 0},
 	{"haiku",
 #ifdef __HAIKU__
 		1
@@ -9516,6 +9518,13 @@ indexof_list(list_T *l, long startidx, typval_T *expr)
 
     set_vim_var_type(VV_KEY, VAR_NUMBER);
 
+    // Disallow changing the List while "expr" is evaluated, it could free
+    // the current item.  VAR_FIXED, so that :unlockvar can't undo it.
+    int		prev_lock = l->lv_lock;
+    int		ret = -1;
+
+    l->lv_lock = VAR_FIXED;
+
     int		called_emsg_start = called_emsg;
     for ( ; item != NULL; item = item->li_next, ++idx)
     {
@@ -9526,13 +9535,17 @@ indexof_list(list_T *l, long startidx, typval_T *expr)
 	clear_tv(get_vim_var_tv(VV_VAL));
 
 	if (found)
-	    return idx;
+	{
+	    ret = idx;
+	    break;
+	}
 
 	if (called_emsg != called_emsg_start)
-	    return -1;
+	    break;
     }
 
-    return -1;
+    l->lv_lock = prev_lock;
+    return ret;
 }
 
 /*
@@ -9806,7 +9819,7 @@ fix_variable_reference_lval_root(lval_root_T *root, char_u *name)
     int found_member = FALSE;
     if (root->lr_tv->v_type == VAR_OBJECT)
     {
-	if (STRNCMP("this.", name, 5) == 0 ||STRCMP("this", name) == 0)
+	if (STRNCMP("this.", name, 5) == 0 || STRCMP("this", name) == 0)
 	    found_member = TRUE;
     }
     if (!found_member)	// not object member, try class member
@@ -10338,6 +10351,8 @@ find_some_match(typval_T *argvars, typval_T *rettv, matchtype_T type)
 	    prev_lock = l->lv_lock;
 	    if (l->lv_lock == 0)
 		l->lv_lock = VAR_LOCKED;
+	    // ":unlockvar" only resets VAR_LOCKED
+	    l->lv_lock |= VAR_FIXED;
 	}
 
 	for (;;)

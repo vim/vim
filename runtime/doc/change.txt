@@ -1,4 +1,4 @@
-*change.txt*	For Vim version 9.2.  Last change: 2026 Sep 25
+*change.txt*	For Vim version 9.2.  Last change: 2026 Dec 01
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -73,32 +73,27 @@ For inserting text see |insert.txt|.
 			the end of the line.
 
 					*:d* *:de* *:del* *:delete* *:dl* *:dp*
-:[range]d[elete] [x]	Delete [range] lines (default: current line) [into
+:[range]d[elete] [x] [flags]
+			Delete [range] lines (default: current line) [into
 			register x].
-			Note these weird abbreviations applicable only to
-			legacy Vim script:
-			  :dl		delete and list
-			  :dell		idem
-			  :delel	idem
-			  :deletl	idem
-			  :deletel	idem
-			  :dp		delete and print
-			  :dep		idem
-			  :delp		idem
-			  :delep	idem
-			  :deletp	idem
-			  :deletep	idem
-			Warning: These give |E492| in |Vim9| script and `:dl`
-			executes as `:dlist`.
+			See |ex-flags| for [flags].
 
-:[range]d[elete] [x] {count}
+:[range]d[elete] [x] {count} [flags]
 			Delete {count} lines, starting with [range]
 			(default: current line |cmdline-ranges|) [into
 			register x].
+			See |ex-flags| for [flags].
+
+Note: [flags] may also appear immediately after the command name without
+intervening white space.  E.g., `:dp`, `:d#` or `:dl#` (this is Vi
+compatible).  The combined command name and flag may not form an abbreviation
+of the command name itself.  E.g., `:del` is `:delete`, not `:de` with the "l"
+flag.  In |Vim9| script these combinations are not available (see |E492|) and
+`:dl` executes as `:dlist`.
 
 These commands delete text.  You can repeat them with the `.` command
-(except `:d`) and undo them.  Use Visual mode to delete blocks of text.  See
-|registers| for an explanation of registers.
+(except `:delete`) and undo them.  Use Visual mode to delete blocks of text.
+See |registers| for an explanation of registers.
 							*d-special*
 An exception for the d{motion} command: If the motion is not linewise, the
 start and end of the motion are not in the same line, and there are only
@@ -259,15 +254,26 @@ If you prefer "cw" to include the space after a word, use this mapping: >
 Alternatively use "caw" (see also |aw| and |cpo-z|).
 
 							*:c* *:ch* *:change*
-:{range}c[hange][!]	Replace lines of text with some different text.
-			Type a line containing only "." to stop replacing.
-			Without {range}, this command changes only the current
-			line.
+:[range]c[hange][!]
+{text}
+.
+			Replace [range] lines of text with some different
+			text.  A line containing only "." terminates the
+			replacement text.
+			If [range] is not given, the text will replace the
+			current line.
 			Adding [!] toggles 'autoindent' for the time this
 			command is executed.
-			This command is not supported in |Vim9| script,
-			because it is too easily confused with a variable
-			name.
+			This command is not supported in |Vim9| script, because
+			it is too easily confused with a variable name.
+			See |ex-text-input|.
+
+:[range]c[hange][!] {count}
+{text}
+.
+			Replace {count} lines of text, starting with [range]
+			(default: current line |cmdline-ranges|), with some
+			different text.
 
 ==============================================================================
 3. Simple changes					*simple-change*
@@ -1097,9 +1103,9 @@ inside of strings can change!  Also see 'softtabstop' option. >
 
 							*v_zy*
 {Visual}["x]zy		Yank the highlighted text [into register x].  Trailing
-			whitespace at the end of each line of a selected block
-			won't be yanked.  Especially useful in combination
-			with `zp`.  (for {Visual} see |Visual-mode|)
+			white space at the end of each line of a selected
+			block won't be yanked.  Especially useful in
+			combination with `zp` (for {Visual} see |Visual-mode|).
 
 							*:y* *:yank* *E850*
 :[range]y[ank] [x]	Yank [range] lines [into register x].  Yanking to the
@@ -1426,9 +1432,10 @@ labelled '"').
 
 The next three commands always work on whole lines.
 
-:[range]co[py] {address}				*:co* *:copy*
+:[range]co[py] {address} [flags]			*:co* *:copy*
 			Copy the lines given by [range] to below the line
 			given by {address}.
+			See |ex-flags| for [flags].
 
 							*:t*
 :t			Synonym for copy.
@@ -1436,11 +1443,12 @@ The next three commands always work on whole lines.
 			because it is too easily confused with a variable
 			name.
 
-:[range]m[ove] {address}			*:m* *:mo* *:move* *E134*
+:[range]m[ove] {address} [flags]		*:m* *:mo* *:move* *E134*
 			Move the lines given by [range] to below the line
 			given by {address}.
 			Any text properties in [range] are cleared.  See
 			|text-prop-cleared|.
+			See |ex-flags| for [flags].
 
 ==============================================================================
 6. Formatting text					*formatting*
@@ -1544,7 +1552,7 @@ $VIMRUNTIME/ftplugin directory, sets the 'formatexpr' option to: >
 That means, you will find the corresponding script, defining the
 xmlformat#Format() function, in the file `$VIMRUNTIME/autoload/xmlformat.vim`
 
-Here is an example script that removes trailing whitespace from the selected
+Here is an example script that removes trailing white space from the selected
 text.  Put it in your autoload directory, e.g. ~/.vim/autoload/format.vim:
 >vim
   func! format#Format()
@@ -1569,9 +1577,9 @@ Note: this function explicitly returns non-zero when called from insert mode
 causes Vim to fall back to reformat the text by using the internal formatter.
 
 However, if the |gq| command is used to reformat the text, the function
-will receive the selected lines, trim trailing whitespace from those lines and
-put them back in place.  If you are going to split single lines into multiple
-lines, be careful not to overwrite anything.
+will receive the selected lines, trim trailing white space from those lines
+and put them back in place.  If you are going to split single lines into
+multiple lines, be careful not to overwrite anything.
 
 If you want to allow reformatting of text from insert or replace mode, one has
 to be very careful, because the function might be called recursively.  For
@@ -1614,6 +1622,7 @@ type of comment string.  A part consists of:
 
   f	Only the first line has the comment string.  Do not repeat comment on
 	the next line, but preserve indentation (e.g., a bullet-list).
+	When joining lines with |fo-j| the comment string is not removed.
 
   s	Start of three-piece comment
 

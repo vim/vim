@@ -269,6 +269,8 @@ EXTERN char e_missing_colon_after_questionmark[]
 	INIT(= N_("E109: Missing ':' after '?'"));
 EXTERN char e_missing_closing_paren[]
 	INIT(= N_("E110: Missing ')'"));
+EXTERN char e_missing_closing_paren_str[]
+	INIT(= N_("E110: Missing ')': %s"));
 EXTERN char e_missing_closing_square_brace[]
 	INIT(= N_("E111: Missing ']'"));
 EXTERN char e_option_name_missing_str[]
@@ -3632,8 +3634,10 @@ EXTERN char e_type_var_count_of_method_str_differs_from_interface_str[]
 	INIT(= N_("E1438: Number of type variables of method \"%s\" differs from interface \"%s\""));
 EXTERN char e_type_nested_too_deep[]
 	INIT(= N_("E1439: Type nested too deep"));
+EXTERN char e_class_variable_str_used_before_initialized[]
+	INIT(= N_("E1440: Class variable \"%s\" used before it is initialized"));
 #endif
-// E1440 - E1499 unused (reserved for Vim9 class support)
+// E1441 - E1499 unused (reserved for Vim9 class support)
 EXTERN char e_cannot_mix_positional_and_non_positional_str[]
 	INIT(= N_("E1500: Cannot mix positional and non-positional arguments: %s"));
 EXTERN char e_fmt_arg_nr_unused_str[]
@@ -3845,4 +3849,12 @@ EXTERN char e_changing_image_backend_failed[]
 	INIT(= N_("E1586: Failed changing image backends"));
 EXTERN char e_image_id_nr_does_not_exist[]
 	INIT(= N_("E1587: Image ID %d does not exist"));
+#endif
+#ifdef FEAT_EVAL
+EXTERN char e_comparison_operators_cannot_be_chained_str[]
+	INIT(= N_("E1588: Comparison operators cannot be chained, use parentheses: %s"));
+#endif
+#if defined(FEAT_SOCKETSERVER) && !defined(MSWIN)
+EXTERN char e_unsafe_socket_directory_str[]
+	INIT(= N_("E1589: Socket directory is not safe to use: %s"));
 #endif

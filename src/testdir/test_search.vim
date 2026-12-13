@@ -540,6 +540,29 @@ func Test_search_cmdline3s()
   call Incsearch_cleanup()
 endfunc
 
+" A :snomagic or :smagic line that 'incsearch' did not get to highlight, as
+" when it is typed ahead, must not leave 'magic' overruled for later searches.
+func Test_incsearch_smagic_snomagic_restore_magic()
+  CheckOption incsearch
+
+  new
+  set incsearch
+  call setline(1, ['the', 'toe'])
+  call feedkeys(":sno/the/X/\<CR>", 'tx')
+  call assert_equal(['X', 'toe'], getline(1, '$'))
+  call assert_equal(2, search('t.e', 'w'))
+
+  set nomagic
+  call setline(1, ['the', 'toe'])
+  call cursor(1, 1)
+  call feedkeys(":sm/t.e/X/\<CR>", 'tx')
+  call assert_equal(['X', 'toe'], getline(1, '$'))
+  call assert_equal(0, search('t.e', 'w'))
+
+  set magic& incsearch&
+  bwipe!
+endfunc
+
 func Test_search_cmdline3g()
   CheckOption incsearch
 
@@ -1626,6 +1649,22 @@ func Test_large_hex_chars3()
   catch
     call assert_match('E945:', v:exception)
   endtry
+endfunc
+
+func Test_large_dec_chars()
+  " A large decimal number used to wrap around: 2^64 + 97 becomes 'a'
+  for re in [1, 2]
+    let &re = re
+    call assert_fails("call match('xab', '\\%d18446744073709551713')", 'E678:')
+    call assert_fails("call match('xab', '[\\d18446744073709551713]')", 'E1541:')
+    " With a 32-bit long_u, 2^32 + 97 used to become 'a'
+    call assert_fails("call match('xab', '\\%d4294967393')", 'E678:')
+    call assert_fails("call match('xab', '[\\d4294967393]')", 'E1541:')
+    " INT_MAX is the largest accepted value
+    call assert_equal(-1, match('xab', '\%d2147483647'))
+    call assert_fails("call match('xab', '\\%d2147483648')", 'E678:')
+  endfor
+  set re&
 endfunc
 
 func Test_one_error_msg()

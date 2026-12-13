@@ -1092,24 +1092,32 @@ func Test_append()
   " Using $ instead of '$' must give an error
   call assert_fails("call append($, 'foobar')", 'E116:')
 
-  call assert_fails("call append({}, '')", ['E728:', 'E728:'])
+  let ret = 0
+  call assert_fails("let ret = append({}, '')", ['E728:', 'E728:'])
+  call assert_equal(1, ret)
 endfunc
 
 " Test for setline()
 func Test_setline()
   new
-  call setline(0, ["foo"])
-  call setline(0, [])
-  call setline(0, test_null_list())
-  call setline(1, ["bar"])
-  call setline(1, [])
-  call setline(1, test_null_list())
-  call setline(2, [])
-  call setline(2, test_null_list())
-  call setline(3, [])
-  call setline(3, test_null_list())
-  call setline(2, ["baz"])
+  " 0 is not a valid line number, so setline() returns 1
+  call assert_equal(1, setline(0, ["foo"]))
+  call assert_equal(1, setline(0, []))
+  call assert_equal(1, setline(0, test_null_list()))
+
+  call assert_equal(0, setline(1, ["bar"]))
+  call assert_equal(0, setline(1, []))
+  call assert_equal(0, setline(1, test_null_list()))
+  call assert_equal(0, setline(2, []))
+  call assert_equal(0, setline(2, test_null_list()))
+  call assert_equal(0, setline(3, []))
+  call assert_equal(0, setline(3, test_null_list()))
+  call assert_equal(0, setline(2, ["baz"]))
   call assert_equal(['bar', 'baz'], getline(1, '$'))
+
+  let ret = 0
+  call assert_fails("let ret = setline({}, '')", ['E728:', 'E728:'])
+  call assert_equal(1, ret)
   bw!
 endfunc
 
@@ -1286,6 +1294,33 @@ func Test_match_list_changed_while_matching()
   unlet g:mlist g:removed
 endfunc
 
+" Same, but the string() method unlocks the list first.
+func Test_match_list_unlocked_while_matching()
+  let lines =<< trim END
+    vim9script
+    class C
+      def string(): string
+        if !g:removed
+          g:removed = true
+          unlockvar g:mlist
+          remove(g:mlist, 0)
+        endif
+        return 'nostring'
+      enddef
+    endclass
+    g:mlist = [C.new(), C.new(), C.new()]
+  END
+  call writefile(lines, 'Xmatchunlock.vim', 'D')
+  source Xmatchunlock.vim
+  let g:removed = v:false
+  call assert_fails('call match(g:mlist, "xyz")', 'E742:')
+  call assert_equal(3, len(g:mlist))
+  let g:removed = v:false
+  call assert_fails('call matchstr(g:mlist, "xyz")', 'E742:')
+  call assert_equal(3, len(g:mlist))
+  unlet g:mlist g:removed
+endfunc
+
 " Same for join() and string().
 func Test_join_list_changed_while_stringified()
   let lines =<< trim END
@@ -1308,6 +1343,33 @@ func Test_join_list_changed_while_stringified()
   call assert_equal(3, len(g:jlist))
   let g:removed = v:false
   call assert_fails('call string(g:jlist)', 'E741:')
+  call assert_equal(3, len(g:jlist))
+  unlet g:jlist g:removed
+endfunc
+
+" Same, but the string() method unlocks the list first.
+func Test_join_list_unlocked_while_stringified()
+  let lines =<< trim END
+    vim9script
+    class C
+      def string(): string
+        if !g:removed
+          g:removed = true
+          unlockvar g:jlist
+          remove(g:jlist, 0)
+        endif
+        return 'nostring'
+      enddef
+    endclass
+    g:jlist = [C.new(), C.new(), C.new()]
+  END
+  call writefile(lines, 'Xjoinunlock.vim', 'D')
+  source Xjoinunlock.vim
+  let g:removed = v:false
+  call assert_fails('call join(g:jlist, ",")', 'E742:')
+  call assert_equal(3, len(g:jlist))
+  let g:removed = v:false
+  call assert_fails('call string(g:jlist)', 'E742:')
   call assert_equal(3, len(g:jlist))
   unlet g:jlist g:removed
 endfunc
@@ -1336,6 +1398,95 @@ func Test_dict_changed_while_stringified()
   call assert_fails('call string(g:d)', 'E741:')
   call assert_equal(3, len(g:d))
   unlet g:d g:removed
+endfunc
+
+" Same, but the string() method unlocks the dict first.
+func Test_dict_unlocked_while_stringified()
+  let lines =<< trim END
+    vim9script
+    class C
+      def string(): string
+        if !g:removed
+          g:removed = true
+          unlockvar g:d
+          for k in keys(g:d)
+            remove(g:d, k)
+          endfor
+        endif
+        return 'nostring'
+      enddef
+    endclass
+    g:d = {'a': C.new(), 'b': C.new(), 'c': C.new()}
+  END
+  call writefile(lines, 'Xdictunlock.vim', 'D')
+  let g:removed = v:false
+  source Xdictunlock.vim
+  call assert_fails('call string(g:d)', 'E742:')
+  call assert_equal(3, len(g:d))
+  call assert_equal(0, islocked('g:d'))
+  unlet g:d g:removed
+endfunc
+
+" The string() method of an object item replaces the Dict, List or Tuple that
+" is being converted to a string, or the variable holding it.  This used
+" freed memory, which is only reliably detected with valgrind or ASan.
+func Test_container_replaced_while_stringified()
+  let lines =<< trim END
+    vim9script
+    class A
+      def string(): string
+        g:d.a = 0
+        return 'A'
+      enddef
+    endclass
+    g:d = {a: {o: A.new()}}
+    for i in range(20)
+      g:d.a['k' .. i] = [i]
+    endfor
+    var s = string(g:d)
+    assert_match("^{'a': {", s)
+    assert_match("'o': A", s)
+    assert_equal({a: 0}, g:d)
+  END
+  call v9.CheckSourceSuccess(lines)
+
+  " ":let" lists the variable while the method replaces it
+  let lines =<< trim END
+    vim9script
+    class A
+      def string(): string
+        g:d = 0
+        return 'A'
+      enddef
+    endclass
+    g:d = {o: A.new()}
+    for i in range(20)
+      g:d['k' .. i] = [i]
+    endfor
+    var listing = execute('legacy let g:')
+    assert_match("'o': A", listing)
+    assert_equal(0, g:d)
+  END
+  call v9.CheckSourceSuccess(lines)
+
+  " a List and a Tuple in a List
+  let lines =<< trim END
+    vim9script
+    class A
+      def string(): string
+        g:l[0] = 0
+        return 'A'
+      enddef
+    endclass
+    g:l = [[A.new()] + range(20)]
+    assert_match('^\[\[A, 0, 1, 2', string(g:l))
+    assert_equal([0], g:l)
+    g:l = [(A.new(), 1, 2, 3)]
+    assert_equal('[(A, 1, 2, 3)]', string(g:l))
+    assert_equal([0], g:l)
+  END
+  call v9.CheckSourceSuccess(lines)
+  unlet g:d g:l
 endfunc
 
 " Test for matchstrlist()
@@ -2589,7 +2740,7 @@ func Test_getinfo()
 
   " An Ex command, also by an abbreviation, with the attributes of :command.
   call assert_equal({'name': 'substitute', 'kind': 'builtin',
-        \ 'available': v:true, 'nargs': '*', 'range': '.', 'count': v:false,
+        \ 'available': v:true, 'nargs': '*', 'range': '.', 'count': -1,
         \ 'bang': v:false, 'bar': v:false, 'register': v:false,
         \ 'addr': 'lines'}, getinfo('command', 's'))
   let info = getinfo('command', 'write')
@@ -2598,6 +2749,8 @@ func Test_getinfo()
   let info = getinfo('command', 'delete')
   call assert_equal([0, v:true, 'none'],
         \ [info.count, info.register, getinfo('command', 'echo').addr])
+  let info = getinfo('command', 'echo')
+  call assert_equal(['', -1], [info.range, info.count])
   let info = getinfo('command', 'bo')
   call assert_equal(['botright', 'modifier'], [info.name, info.kind])
   let info = getinfo('command', '2match')
@@ -2623,7 +2776,7 @@ func Test_getinfo()
   let info = getinfo('command', 'MyCmd')
   let sid = str2nr(matchstr(expand('<SID>'), '\d\+'))
   call assert_equal({'name': 'MyCmd', 'kind': 'user', 'available': v:true,
-        \ 'nargs': '1', 'range': '%', 'count': v:false, 'bang': v:true,
+        \ 'nargs': '1', 'range': '%', 'count': -1, 'bang': v:true,
         \ 'bar': v:true, 'register': v:true, 'addr': 'lines',
         \ 'buffer': v:false, 'complete': 'file', 'definition': 'echo 1',
         \ 'sid': sid, 'lnum': info.lnum}, info)
@@ -2635,11 +2788,24 @@ func Test_getinfo()
         \ info.complete])
   command! -nargs=+ -complete=custom,MyCompl MyCustom echo 3
   call assert_equal('custom,MyCompl', getinfo('command', 'MyCustom').complete)
+  " "range" is always a String and "count" always a Number.
+  command! MyRangeNone echo 4
+  command! -range MyRangeLine echo 5
+  command! -range=3 MyRangeCount echo 6
+  command! -count MyCount echo 7
+  call assert_equal([['', -1], ['.', -1], ['3', -1], ['.', 0]],
+        \ ['MyRangeNone', 'MyRangeLine', 'MyRangeCount', 'MyCount']
+        \ ->map({_, c -> [getinfo('command', c).range,
+        \                 getinfo('command', c).count]}))
   " An ambiguous abbreviation.
   call assert_equal({}, getinfo('command', 'My'))
   delcommand MyCmd
   delcommand MyBufCmd
   delcommand MyCustom
+  delcommand MyRangeNone
+  delcommand MyRangeLine
+  delcommand MyRangeCount
+  delcommand MyCount
 
   " An option, also by the short name and one that is hidden.
   call assert_equal({'name': 'textwidth', 'shortname': 'tw',
@@ -3576,6 +3742,81 @@ func Test_readdirex()
   endif
 
   call assert_fails('call readdirex("doesnotexist")', 'E484:')
+endfunc
+
+func Test_readdirex_owner()
+  CheckUnix
+  CheckExecutable id
+  CheckExecutable ls
+  call mkdir('Xownerdir', 'R')
+  for i in range(5)
+    call writefile([], 'Xownerdir/file' .. i)
+  endfor
+  let owner = [trim(system('id -un 2>/dev/null')), trim(system('id -gn 2>/dev/null'))]
+  if owner[0] == '' || owner[1] == ''
+	\ || owner[0] =~ '^\d\+$' || owner[1] =~ '^\d\+$'
+    throw 'Skipped: user or group name is not resolvable'
+  endif
+  " A setgid parent directory or a default ACL gives the new files a group
+  " other than the primary group.  "ls -l" pads the columns with a variable
+  " number of spaces, depending on the implementation.
+  if system('ls -l Xownerdir/file0') !~ ' ' .. escape(owner[1], '\.*$^~[]') .. '\s\+\d'
+    throw 'Skipped: new files do not get the primary group'
+  endif
+
+  let entries = readdirex('Xownerdir')
+  call assert_equal(5, len(entries))
+  for e in entries
+    call assert_equal(owner, [e.user, e.group], e.name)
+  endfor
+
+  " Give two entries another group, so that the group name resolved by the
+  " nested readdirex() below differs from the one cached for these entries,
+  " and that a cached name other than the first one is used.
+  " A gid that is not in the group database is listed as a number, and
+  " readdirex() then returns an empty name for it.
+  let groups = filter(uniq(sort(split(trim(system('id -Gn'))))),
+	\ {_, g -> g !~ '^\d\+$'})
+  let other_group = ''
+  if len(groups) > 1 && executable('chgrp')
+    let candidate = groups[0] ==# owner[1] ? groups[1] : groups[0]
+    call system('chgrp ' .. shellescape(candidate)
+	  \ .. ' Xownerdir/file0 Xownerdir/file3')
+    if system('ls -l Xownerdir/file0') =~ ' ' .. escape(candidate, '\.*$^~[]') .. '\s\+\d'
+      let other_group = candidate
+    endif
+  endif
+
+  " A nested readdirex() must not disturb the names already collected: the
+  " names are copied because getpwuid() and getgrgid() reuse one buffer.
+  call mkdir('Xownerdir/other', 'R')
+  call writefile([], 'Xownerdir/other/inner')
+  if other_group != ''
+    call system('chgrp ' .. shellescape(other_group) .. ' Xownerdir/other/inner')
+  endif
+  let entries = readdirex('Xownerdir', {e -> readdirex('Xownerdir/other', {_ -> -1}) == []})
+  call assert_equal(6, len(entries))
+  let other_owner = other_group == '' ? owner : [owner[0], other_group]
+  for e in entries
+    call assert_equal(e.name =~# '^file[03]$' ? other_owner : owner,
+	  \ [e.user, e.group], e.name)
+  endfor
+endfunc
+
+func Test_readdir_long_path()
+  " A very long path used to overflow a buffer on MS-Windows; the overflow is
+  " only detected with ASan or valgrind.
+  let longpath = repeat('a', 1100)
+  call assert_fails('call readdir(longpath)', 'E484:')
+  call assert_fails('call readdirex(longpath)', 'E484:')
+
+  " A trailing path separator still works.
+  call mkdir('Xlongpathdir', 'R')
+  call writefile([], 'Xlongpathdir/foo.txt')
+  call assert_equal(['foo.txt'], readdir('Xlongpathdir/'))
+  if has('win32')
+    call assert_equal(['foo.txt'], readdir('Xlongpathdir\'))
+  endif
 endfunc
 
 func Test_readdirex_sort()

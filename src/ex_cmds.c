@@ -3114,6 +3114,11 @@ do_ecmd(
 		if (curbuf == old_curbuf.br_buf)
 		    buf_copy_options(buf, BCO_ENTER);
 
+#ifdef FEAT_SYN_HL
+		// The window-local syntax does not apply to the new buffer.
+		reset_synblock(curwin);
+#endif
+
 		// Close the link to the current buffer. This may set
 		// curwin->w_buffer to NULL.
 		u_sync(FALSE);
@@ -4703,6 +4708,11 @@ ex_substitute(exarg_T *eap)
 
 			    // avoid calling update_screen() in vgetorpeek()
 			    p_lz = FALSE;
+
+			    // Start from the match each time: a key that is
+			    // not an answer comes back here, and the change
+			    // below must not be added to the cursor again.
+			    curwin->w_cursor.col = regmatch.startpos[0].col;
 
 			    if (new_start.string != NULL)
 			    {

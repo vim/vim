@@ -1756,6 +1756,10 @@ channel_listen_unix(
     channel_T		*channel;
     size_t		path_len;
     size_t		server_len;
+    int			ret;
+#ifndef MSWIN
+    mode_t		old_umask;
+#endif
 
     if (path == NULL || *path == NUL)
     {
@@ -1799,9 +1803,16 @@ channel_listen_unix(
 	// Unlink the socket in case it already exists
 	unlink(server.sun_path);
 
-    // Bind the socket to the path
+    // Bind the socket to the path.  Do not let other users connect to it.
     server_len = offsetof(struct sockaddr_un, sun_path) + path_len + 1;
-    if (bind(sd, (struct sockaddr *)&server, (int)server_len) < 0)
+#ifndef MSWIN
+    old_umask = umask(077);
+#endif
+    ret = bind(sd, (struct sockaddr *)&server, (int)server_len);
+#ifndef MSWIN
+    umask(old_umask);
+#endif
+    if (ret < 0)
     {
 	SOCK_ERRNO;
 	ch_error(channel, "in bind() in channel_listen_unix().");
@@ -2968,7 +2979,7 @@ channel_get_json(
 		    if (d == NULL)
 			goto nextitem;
 		    // When looking for a response message from the LSP server,
-		    // ignore new LSP request and notification messages.  LSP
+		    // ignore new LSP request and notification messages.  LSP
 		    // request and notification messages have the "method" field
 		    // in the header and the response messages do not have this
 		    // field.
@@ -2980,7 +2991,21 @@ channel_get_json(
 		    tv = &di->di_tv;
 		}
 		else
+		{
 		    tv = item->jq_value;
+		    // The ID of a response is in its "id" item.  Use it, so
+		    // that the ch_block_ids check below holds back a response
+		    // that a blocking read waits for.  A request from the
+		    // server has a "method" item and an "id" chosen by the
+		    // server, don't use that one.
+		    if (tv->v_type == VAR_DICT && tv->vval.v_dict != NULL
+			    && !dict_has_key(tv->vval.v_dict, "method"))
+		    {
+			di = dict_find(tv->vval.v_dict, (char_u *)"id", -1);
+			if (di != NULL)
+			    tv = &di->di_tv;
+		    }
+		}
 	    }
 	    else
 	    {
@@ -2997,7 +3022,19 @@ channel_get_json(
 		    tv = &di->di_tv;
 		}
 		else
+		{
 		    tv = item->jq_value;
+		    // The ID of the request a response is for is in its
+		    // "request_seq" item.  Use it, as for "lsp" above.  An
+		    // event or a request from the server does not have it.
+		    if (tv->v_type == VAR_DICT && tv->vval.v_dict != NULL)
+		    {
+			di = dict_find(tv->vval.v_dict,
+					    (char_u *)"request_seq", -1);
+			if (di != NULL)
+			    tv = &di->di_tv;
+		    }
+		}
 	    }
 	}
 
@@ -5716,6 +5753,10 @@ channel_stdio_loop(void)
 	if (due_time > 0 && due_time < msec)
 	    msec = due_time;
 #endif
+	// Handle leftover messages soon, but do not busy-loop on an
+	// incomplete message in NL mode, which is also readahead.
+	if (channel_any_readahead() && msec > 10)
+	    msec = 10;
 	channel_wait_any(msec);
 	parse_queued_messages();
     }

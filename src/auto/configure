@@ -9335,11 +9335,11 @@ printf "%s\n" "no" >&6; }
   fi
 fi
 
-if test "x$enable_gui" = "xgtk4"; then
-  with_x=no
-fi
 test -z "$with_x" && with_x=yes
-test "${enable_gui-yes}" != no -a "x$MACOS_X" != "xyes" -a "x$QNX" != "xyes" -a "x$enable_gui" != "xgtk4" && with_x=yes
+test "${enable_gui-yes}" != no -a "x$MACOS_X" != "xyes" -a "x$QNX" != "xyes" && with_x=yes
+
+test "x$with_x_arg" != "xyes" -a "x$enable_gui" = "xgtk4" && with_x=no
+
 if test "$with_x" = no; then
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: defaulting to: don't HAVE_X11" >&5
 printf "%s\n" "defaulting to: don't HAVE_X11" >&6; }
@@ -10507,11 +10507,7 @@ printf "%s\n" "#define SIZEOF_WCHAR_T $ac_cv_sizeof_wchar_t" >>confdefs.h
   fi
 fi
 
-if test "x$with_x" = xno -a "x$with_x_arg" = xyes -a "x$enable_gui" != "xgtk4"; then
-    as_fn_error $? "could not configure X" "$LINENO" 5
-fi
-
-test "x$with_x" = xno -a "x$HAIKU" != "xyes" -a "x$MACOS_X" != "xyes" -a "x$QNX" != "xyes" -a "x$enable_gui" != xgtk4 && enable_gui=no
+test "x$with_x" = xno -a "x$HAIKU" != "xyes" -a "x$MACOS_X" != "xyes" -a "x$QNX" != "xyes" -a "x$enable_gui" != "xgtk4" && enable_gui=no
 
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking --enable-gui argument" >&5
 printf %s "checking --enable-gui argument... " >&6; }
@@ -11081,13 +11077,6 @@ fi
 
       printf "%s\n" "#define USE_GTK4 1" >>confdefs.h
 
-                        X_LIBS=
-      X_PRE_LIBS=
-      X_EXTRA_LIBS=
-      X_LIB=
-            if test "$enable_xim" = "auto"; then
-        enable_xim="yes"
-      fi
     fi
   fi
 fi

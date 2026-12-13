@@ -493,6 +493,30 @@ func Test_lua_list_table()
   call assert_fails('lua vim.list(true)', '[string "vim chunk"]:1: table expected, got boolean')
 endfunc
 
+" Test for an enum value and the enum values List in Lua
+func Test_lua_enum()
+  let lines =<< trim END
+    vim9script
+    enum Color
+      Red, Green
+    endenum
+    g:Xenum_red = Color.Red
+    g:Xenum_values = Color.values
+  END
+  call writefile(lines, 'Xenum.vim', 'D')
+  source Xenum.vim
+  " an enum value cannot be converted, it becomes nil
+  call assert_equal('nil', luaeval('tostring(vim.eval("g:Xenum_red"))'))
+  call assert_equal('nil', luaeval('tostring(vim.eval("g:Xenum_values")[0])'))
+  " the List of enum values is locked
+  call assert_fails('lua vim.eval("g:Xenum_values"):add(1)', 'list is locked')
+  call assert_fails('lua vim.eval("g:Xenum_values"):insert(1)', 'list is locked')
+  call assert_fails('lua vim.eval("g:Xenum_values")[0] = nil', 'list is locked')
+  call assert_equal(2, len(g:Xenum_values))
+  call assert_true(g:Xenum_values[0] is g:Xenum_red)
+  unlet g:Xenum_red g:Xenum_values
+endfunc
+
 func Test_lua_list_table_insert_remove()
   if !s:lua_53_or_later
     throw 'Skipped: Lua version < 5.3'
@@ -616,6 +640,35 @@ func Test_lua_dict_table()
   call assert_fails('lua vim.dict(true)', '[string "vim chunk"]:1: table expected, got boolean')
 endfunc
 
+" A variable cannot be removed while ":let" lists the variables.  This used
+" to free the variable while it was still in g:, which is only detected with
+" valgrind or ASAN.
+func Test_lua_del_var_while_listing()
+  let lines =<< trim END
+    vim9script
+    class A
+      def string(): string
+        try
+          lua vim.eval('g:').victim = nil
+          g:result = 'no error'
+        catch
+          g:result = matchstr(v:exception, 'dict is locked')
+        endtry
+        return 'A'
+      enddef
+    endclass
+    g:result = ''
+    g:obj = A.new()
+    g:victim = 'x'
+    execute('legacy let g:')
+  END
+  call writefile(lines, 'XLuaDelVar', 'D')
+  source XLuaDelVar
+  call assert_equal('dict is locked', g:result)
+  call assert_equal('x', g:victim)
+  unlet g:obj g:victim g:result
+endfunc
+
 " Test d() i.e. iterator on dictionary
 func Test_lua_dict_iter()
   let d = {'a': 1, 'b':2}
@@ -625,6 +678,30 @@ func Test_lua_dict_iter()
   call assert_equal('a:1,b:2,', luaeval('str'))
 
   lua str, d = nil
+
+  " Adding or removing items while iterating gives an error.  This used to
+  " read freed memory, which is only detected with valgrind or ASAN.
+  let g:ld = {}
+  for i in range(20)
+    let g:ld['k' .. i] = i
+  endfor
+  call assert_fails("lua for k, v in vim.eval('g:ld')() do vim.eval('g:ld')['x' .. k] = 1 end",
+        \ 'dict changed during iteration')
+  call assert_fails("lua for k, v in vim.eval('g:ld')() do vim.eval('g:ld')[k] = nil end",
+        \ 'dict changed during iteration')
+
+  " Changing a value is fine
+  let g:ld = {'a': 1, 'b': 2}
+  lua for k, v in vim.eval('g:ld')() do vim.eval('g:ld')[k] = v * 10 end
+  call assert_equal({'a': 10, 'b': 20}, g:ld)
+
+  " The dict stays valid when the variable is deleted while iterating
+  let g:ld = {'a': 1, 'b': 2}
+  lua str = ''
+  lua for k, v in vim.eval('g:ld')() do vim.command('unlet! g:ld'); collectgarbage(); str = str .. v end
+  call assert_equal(3, str2nr(luaeval('str')[0]) + str2nr(luaeval('str')[1]))
+  lua str = nil
+  unlet! g:ld
 endfunc
 
 func Test_lua_blob()
@@ -1296,8 +1373,23 @@ endfunc
 " Test for a crash when a Lua funcref is invoked with parameters from Vim
 func Test_lua_funcref_with_params()
   let Lua_funcref = luaeval('function(d) local s = "in Lua callback" end')
-  call Lua_funcref({'a' : 'b'})
-  call assert_true(v:true)
+  call assert_equal(v:null, Lua_funcref({'a' : 'b'}))
 endfunc
+
+" Test for calling a Vim9 generic function from Lua in Vim9 script
+def Test_lua_generic_function()
+  var lines =<< trim END
+    vim9script
+    def g:LuaGen<T>(x: T): T
+      return x
+    enddef
+  END
+  writefile(lines, 'XluaGeneric.vim', 'D')
+  source XluaGeneric.vim
+  assert_equal(5, luaeval('vim.funcref("g:LuaGen<number>")(5)'))
+  assert_equal('a', luaeval('vim.call("g:LuaGen<string>", "a")'))
+  assert_equal(7, luaeval('vim.eval("g:LuaGen<number>(7)")'))
+  delfunction g:LuaGen
+enddef
 
 " vim: shiftwidth=2 sts=2 expandtab

@@ -186,7 +186,8 @@ serverConvert(
 static char_u *build_drop_cmd(int filec, char **filev, int tabs, int sendReply);
 
 /*
- * Do the client-server stuff, unless "--servername ''" was used.
+ * Do the client-server stuff, unless "--servername ''" or "--stdio-channel"
+ * was used.
  */
     void
 exec_on_server(mparm_T *parmp)
@@ -195,6 +196,10 @@ exec_on_server(mparm_T *parmp)
 
     if (parmp->serverName_arg != NULL && *parmp->serverName_arg == NUL)
 	return;
+# ifdef FEAT_JOB_CHANNEL
+    if (use_stdio_channel)
+	return;
+# endif
 
 # ifdef MSWIN
     // Initialise the client/server messaging infrastructure.
@@ -247,6 +252,12 @@ prepare_server(mparm_T *parmp)
      * autoservername, since traditional naming isn't supported.
      */
 
+#  if defined(FEAT_X11) && defined(USE_GTK4)
+    // GTK4 GUI does not support x11 clientserver
+    if (gui.in_use)
+	clientserver_method = CLIENTSERVER_METHOD_SOCKET;
+#  endif
+
     if (
 #  if defined(FEAT_X11) || (defined(FEAT_SOCKETSERVER) && !defined(MSWIN))
 	    (
@@ -285,7 +296,11 @@ prepare_server(mparm_T *parmp)
 	    socketserver_start(parmp->servername, false);
 #  endif
 #  ifdef FEAT_X11
-	if (clientserver_method == CLIENTSERVER_METHOD_X11)
+	if (clientserver_method == CLIENTSERVER_METHOD_X11
+#   ifdef USE_GTK4
+		&& !gui.in_use
+#   endif
+		)
 	{
 	    (void)serverRegisterName(X_DISPLAY, parmp->servername);
 	    TIME_MSG("register x11 server name");

@@ -1311,9 +1311,12 @@ _VimChdir(PyObject *_chdir, PyObject *args, PyObject *kwargs)
     PyObject	*newwd;
     PyObject	*todecref;
     char_u	*new_dir;
+    char_u	old_dir[MAXPATHL];
+    int		have_old_dir;
 
     if (_chdir == NULL)
 	return NULL;
+    have_old_dir = mch_dirname(old_dir, MAXPATHL) == OK;
     if (!(ret = PyObject_Call(_chdir, args, kwargs)))
 	return NULL;
 
@@ -1348,7 +1351,7 @@ _VimChdir(PyObject *_chdir, PyObject *args, PyObject *kwargs)
     Py_DECREF(newwd);
     Py_XDECREF(todecref);
 
-    post_chdir(CDSCOPE_GLOBAL);
+    post_chdir(CDSCOPE_GLOBAL, have_old_dir ? old_dir : NULL);
 
     if (VimTryEnd())
     {
@@ -1981,7 +1984,10 @@ DictionarySetattr(PyObject *self_obj, char *name, PyObject *valObject)
 
     if (strcmp(name, "locked") == 0)
     {
-	if (self->dict->dv_lock == VAR_FIXED)
+	// Also when VAR_LOCKED is set, e.g. while map() is going over the
+	// dict, or after ":lockvar", resetting the lock would also remove
+	// VAR_FIXED.
+	if (self->dict->dv_lock & VAR_FIXED)
 	{
 	    PyErr_SET_STRING(PyExc_TypeError,
 		    N_("cannot modify fixed dictionary"));
@@ -2082,7 +2088,8 @@ _DictionaryItem(DictionaryObject *self, PyObject *args, int flags)
 
     if (flags & DICT_FLAG_POP)
     {
-	if (dict->dv_lock)
+	// While ":let" lists the variables items cannot be removed
+	if (dict->dv_lock || (dict->dv_hashtab.ht_flags & HTFLAGS_FROZEN))
 	{
 	    RAISE_LOCKED_DICTIONARY;
 	    Py_DECREF(ret);
@@ -2213,6 +2220,13 @@ DictionaryAssItem(
 	{
 	    Py_XDECREF(todecref);
 	    PyErr_SetObject(PyExc_KeyError, keyObject);
+	    return -1;
+	}
+	// While ":let" lists the variables items cannot be removed
+	if (dict->dv_hashtab.ht_flags & HTFLAGS_FROZEN)
+	{
+	    Py_XDECREF(todecref);
+	    RAISE_LOCKED_DICTIONARY;
 	    return -1;
 	}
 	hi = hash_find(&dict->dv_hashtab, di->di_key);
@@ -2496,6 +2510,12 @@ DictionaryPopItem(DictionaryObject *self, PyObject *args UNUSED)
     PyObject	*valObject;
     dictitem_T	*di;
 
+    if (self->dict->dv_lock)
+    {
+	RAISE_LOCKED_DICTIONARY;
+	return NULL;
+    }
+
     if (self->dict->dv_hashtab.ht_used == 0)
     {
 	PyErr_SetNone(PyExc_KeyError);
@@ -2517,6 +2537,13 @@ DictionaryPopItem(DictionaryObject *self, PyObject *args UNUSED)
 	return NULL;
     }
 
+    // While ":let" lists the variables items cannot be removed
+    if (self->dict->dv_hashtab.ht_flags & HTFLAGS_FROZEN)
+    {
+	Py_DECREF(ret);
+	RAISE_LOCKED_DICTIONARY;
+	return NULL;
+    }
     hash_remove(&self->dict->dv_hashtab, hi, "Python pop item");
     dictitem_free(di);
 
@@ -3032,9 +3059,7 @@ ListAssIndex(ListObject *self, Py_ssize_t index, PyObject *obj)
 			"list item %d"), (int) index);
 	    return -1;
 	}
-	vimlist_remove(l, li, li);
-	clear_tv(&li->li_tv);
-	vim_free(li);
+	listitem_remove(l, li);
 	return 0;
     }
 
@@ -3736,6 +3761,7 @@ FunctionConstructor(PyTypeObject *subtype, PyObject *args, PyObject *kwargs)
 		    copy_tv(&li->li_tv, curtv++);
 	    }
 	    list_unref(argslist);
+	    argslist = NULL;
 	}
 	if (selfdict != NULL)
 	{
@@ -7179,6 +7205,8 @@ ConvertToPyObject(typval_T *tv)
 					  ? (char_u *)"" : tv->vval.v_string,
 					  0, NULL, NULL, TRUE);
 	case VAR_PARTIAL:
+	    if (tv->vval.v_partial == NULL)
+		return NEW_FUNCTION((char_u *)"", 0, NULL, NULL, TRUE);
 	    if (tv->vval.v_partial->pt_argc)
 	    {
 		argv = PyMem_New(typval_T, (size_t)tv->vval.v_partial->pt_argc);
@@ -7189,8 +7217,7 @@ ConvertToPyObject(typval_T *tv)
 		argv = NULL;
 	    if (tv->vval.v_partial->pt_dict != NULL)
 		tv->vval.v_partial->pt_dict->dv_refcount++;
-	    return NEW_FUNCTION(tv->vval.v_partial == NULL
-			     ? (char_u *)"" : partial_name(tv->vval.v_partial),
+	    return NEW_FUNCTION(partial_name(tv->vval.v_partial),
 				tv->vval.v_partial->pt_argc, argv,
 				tv->vval.v_partial->pt_dict,
 				tv->vval.v_partial->pt_auto);

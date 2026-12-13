@@ -1389,8 +1389,14 @@ get_lval_dict_item(
     }
 
     if (lp->ll_valtype != NULL)
+    {
 	// use the type of the member
 	lp->ll_valtype = lp->ll_valtype->tt_member;
+	// If the LHS member type is not known (VAR_ANY), then get it from
+	// the type of the dict
+	if (lp->ll_valtype == NULL && lp->ll_dict->dv_type != NULL)
+	    lp->ll_valtype = lp->ll_dict->dv_type->tt_member;
+    }
 
     if (lp->ll_di == NULL)
     {
@@ -1491,7 +1497,7 @@ get_lval_blob(
  * 'var1' specifies the starting List index and 'var2' specifies the ending
  * List index.  If the first index is not specified in a range, then 'empty1'
  * is TRUE.  If 'quiet' is TRUE, then error messages are not displayed for
- * invalid indexes.
+ * invalid indexes.  'next' points to what follows the index.
  *
  * The List is returned in 'lp'.  Returns OK on success and FAIL on failure.
  */
@@ -1502,7 +1508,8 @@ get_lval_list(
     typval_T	*var2,
     int		empty1,
     int		flags,
-    int		quiet)
+    int		quiet,
+    char_u	*next)
 {
     /*
      * Get the number and item for the only or first index of the List.
@@ -1518,6 +1525,36 @@ get_lval_list(
     lp->ll_class = NULL;
     lp->ll_tuple = NULL;
     lp->ll_list = lp->ll_tv->vval.v_list;
+
+    // Vim9: Assigning to an object variable of an item appended to a List of
+    // enum values would create a new enum value, which is not allowed.
+    list_T *l = lp->ll_list;
+    type_T *member_type = (l != NULL && l->lv_type != NULL)
+						? l->lv_type->tt_member : NULL;
+    int	    is_enum_list = member_type != NULL
+				&& member_type->tt_type == VAR_OBJECT
+				&& member_type->tt_class != NULL
+				&& IS_ENUM(member_type->tt_class);
+    int	    new_enum_value = is_enum_list && *next == '.'
+				&& in_vim9script() && lp->ll_n1 == l->lv_len;
+
+    if (new_enum_value)
+    {
+	if (!quiet)
+	{
+	    char_u *name = next + 1;
+	    char_u *name_end = find_name_end(name, NULL, NULL,
+							    FNE_CHECK_START);
+	    char_u *varname = vim_strnsave(name, name_end - name);
+
+	    semsg(_(e_enumvalue_str_cannot_be_modified),
+		    member_type->tt_class->class_name.string,
+		    varname == NULL ? (char_u *)"" : varname);
+	    vim_free(varname);
+	}
+	return FAIL;
+    }
+
     lp->ll_li = check_range_index_one(lp->ll_list, &lp->ll_n1,
 				(flags & GLV_ASSIGN_WITH_OP) == 0, quiet);
     if (lp->ll_li == NULL)
@@ -1683,6 +1720,18 @@ get_lval_oc_variable(
     lp->ll_oi = m_idx;
     if (om == NULL)
 	return OK;
+
+    // The name and ordinal of an enum value are the first two object
+    // variables and cannot be changed.
+    if (IS_ENUM(cl) && v_type == VAR_OBJECT && m_idx < 2
+	    && (flags & GLV_READ_ONLY) == 0
+	    && (*key_end != '.' && *key_end != '['))
+    {
+	semsg(_(m_idx == 0 ? e_enum_str_name_cannot_be_modified
+				: e_enum_str_ordinal_cannot_be_modified),
+							cl->class_name.string);
+	return FAIL;
+    }
 
     // Check variable is accessible
     if (get_lval_check_access(cl_exec, cl, om, key_end, flags) == FAIL)
@@ -1922,6 +1971,16 @@ get_lval_subscript(
 		ch_log(NULL, "LKVAR:    ... loop: vim9 assign type: %s",
 			vartype_name(lp->ll_valtype->tt_type));
 #endif
+		// If a NULL list was just turned into an empty list above,
+		// it does not have its member type set yet.  Do that now,
+		// using the declared type, so that later operations such as
+		// add() still enforce it.
+		if (v_type == VAR_LIST
+			&& lp->ll_tv->vval.v_list != NULL
+			&& lp->ll_tv->vval.v_list->lv_type == NULL
+			&& sv->sv_type != NULL
+			&& sv->sv_type->tt_type == VAR_LIST)
+		    lp->ll_tv->vval.v_list->lv_type = alloc_type(sv->sv_type);
 	    }
 	}
 
@@ -2038,7 +2097,8 @@ get_lval_subscript(
 	}
 	else if (v_type == VAR_LIST)
 	{
-	    if (get_lval_list(lp, &var1, &var2, empty1, flags, quiet) == FAIL)
+	    if (get_lval_list(lp, &var1, &var2, empty1, flags, quiet, p)
+								      == FAIL)
 		goto done;
 	}
 	else if (v_type == VAR_TUPLE)
@@ -2486,6 +2546,18 @@ set_var_lval(
 	    return;
 	}
 
+	// The dict can have a type that is not the declared type of the
+	// variable, e.g. a dict<number> created in Vim9 script and changed
+	// in a legacy function or through g:.
+	if (lp->ll_dict != NULL && lp->ll_dict->dv_type != NULL
+		&& lp->ll_dict->dv_type->tt_member != NULL
+		&& check_typval_arg_type(lp->ll_dict->dv_type->tt_member,
+						      rettv, NULL, 0) == FAIL)
+	{
+	    lp->ll_name_end = NULL;
+	    return;
+	}
+
 	// If the lval is a List and the type of the list is not yet set,
 	// then set the item type from the declared type of the variable.
 	if (in_vim9script() && rettv->v_type == VAR_LIST
@@ -2522,6 +2594,16 @@ set_var_lval(
 	}
 	else if (op != NULL && *op != '=')
 	{
+	    // The result of ".." is a string, an item of another type, e.g.
+	    // a number in a dict<number>, cannot hold it.
+	    if (*op == '.' && lp->ll_valtype != NULL
+		    && lp->ll_valtype->tt_type != VAR_STRING
+		    && lp->ll_valtype->tt_type != VAR_ANY
+		    && lp->ll_valtype->tt_type != VAR_UNKNOWN)
+	    {
+		emsg(_(e_can_only_concatenate_to_string));
+		return;
+	    }
 	    tv_op(lp->ll_tv, rettv, op);
 	    return;
 	}
@@ -2596,10 +2678,16 @@ tv_op_list(typval_T *tv1, typval_T *tv2, char_u *op)
 
     if (tv1->vval.v_list == NULL)
     {
-	tv1->vval.v_list = tv2->vval.v_list;
-	++tv1->vval.v_list->lv_refcount;
+	// Make a copy, "tv1" must not become the same List as "tv2".
+	tv1->vval.v_list = list_copy(tv2->vval.v_list, FALSE, FALSE, 0);
+	if (tv1->vval.v_list == NULL)
+	    return FAIL;
     }
-    else
+    // Check the type of all the items first, the List must not be changed
+    // when one of them has the wrong type.  The error has been given then.
+    else if (tv1->vval.v_list->lv_type == NULL
+	    || check_typval_arg_type(tv1->vval.v_list->lv_type, tv2,
+							      NULL, 0) == OK)
 	list_extend(tv1->vval.v_list, tv2->vval.v_list, NULL);
 
     return OK;
@@ -4303,7 +4391,7 @@ eval4(char_u **arg, typval_T *rettv, evalarg_T *evalarg)
 	    ic = FALSE;
 	    ++len;
 	}
-	// nothing appended: use 'ignorecase' if not in Vim script
+	// nothing appended: use 'ignorecase' if not in Vim9 script
 	else
 	    ic = vim9script ? FALSE : p_ic;
 
@@ -4322,6 +4410,18 @@ eval4(char_u **arg, typval_T *rettv, evalarg_T *evalarg)
 	    clear_tv(rettv);
 	    return FAIL;
 	}
+
+	// Another comparison operator cannot follow: "a < b < c".
+	p = eval_next_non_blank(*arg, evalarg, &getnext);
+	if (get_compare_type(p, &len, &type_is) != EXPR_UNKNOWN)
+	{
+	    semsg(_(e_comparison_operators_cannot_be_chained_str), p);
+	    clear_tv(rettv);
+	    if (evaluate)
+		clear_tv(&var2);
+	    return FAIL;
+	}
+
 	if (evaluate)
 	{
 	    int ret;
@@ -5329,7 +5429,11 @@ eval9_nested_expr(
 		++*arg;
 	    else if (ret == OK)
 	    {
-		emsg(_(e_missing_closing_paren));
+		// Show where the expression stopped, unless at the end.
+		if (**arg == NUL)
+		    emsg(_(e_missing_closing_paren));
+		else
+		    semsg(_(e_missing_closing_paren_str), *arg);
 		clear_tv(rettv);
 		ret = FAIL;
 	    }
@@ -6641,14 +6745,20 @@ list_tv2string(
     }
     else
     {
-	int old_copyID;
-	if (restore_copyID)
-	    old_copyID = tv->vval.v_list->lv_copyID;
+	list_T	*l = tv->vval.v_list;
+	int	old_copyID;
 
-	tv->vval.v_list->lv_copyID = copyID;
+	if (restore_copyID)
+	    old_copyID = l->lv_copyID;
+
+	// Keep a reference, the string() method of an object item could
+	// remove the last reference to the list.
+	++l->lv_refcount;
+	l->lv_copyID = copyID;
 	*tofree = list2string(tv, copyID, restore_copyID);
 	if (restore_copyID)
-	    tv->vval.v_list->lv_copyID = old_copyID;
+	    l->lv_copyID = old_copyID;
+	list_unref(l);
 	r = *tofree;
     }
 
@@ -6690,10 +6800,14 @@ tuple_tv2string(
 	if (restore_copyID)
 	    old_copyID = tuple->tv_copyID;
 
+	// Keep a reference, the string() method of an object item could
+	// remove the last reference to the tuple.
+	++tuple->tv_refcount;
 	tuple->tv_copyID = copyID;
 	*tofree = tuple2string(tv, copyID, restore_copyID);
 	if (restore_copyID)
 	    tuple->tv_copyID = old_copyID;
+	tuple_unref(tuple);
 	r = *tofree;
     }
 
@@ -6730,14 +6844,20 @@ dict_tv2string(
     }
     else
     {
-	int old_copyID;
-	if (restore_copyID)
-	    old_copyID = tv->vval.v_dict->dv_copyID;
+	dict_T	*d = tv->vval.v_dict;
+	int	old_copyID;
 
-	tv->vval.v_dict->dv_copyID = copyID;
+	if (restore_copyID)
+	    old_copyID = d->dv_copyID;
+
+	// Keep a reference, the string() method of an object item could
+	// remove the last reference to the dict.
+	++d->dv_refcount;
+	d->dv_copyID = copyID;
 	*tofree = dict2string(tv, copyID, restore_copyID);
 	if (restore_copyID)
-	    tv->vval.v_dict->dv_copyID = old_copyID;
+	    d->dv_copyID = old_copyID;
+	dict_unref(d);
 	r = *tofree;
     }
 
@@ -6852,11 +6972,15 @@ object_tv2string(
 	if (restore_copyID)
 	    old_copyID = obj->obj_copyID;
 
+	// Keep a reference, the string() method could remove the last
+	// reference to the object.
+	++obj->obj_refcount;
 	obj->obj_copyID = copyID;
 	*tofree = object2string(obj, numbuf, copyID, echo_style,
 				restore_copyID, composite_val);
 	if (restore_copyID)
 	    obj->obj_copyID = old_copyID;
+	object_unref(obj);
 	r = *tofree;
     }
 
@@ -7682,11 +7806,13 @@ handle_subscript(
     while (ret == OK)
     {
 	// When at the end of the line and ".name" or a method call follows in
-	// the next line then consume the line break.
+	// the next line then consume the line break.  When not evaluating the
+	// type is unknown, ".name" is taken to be a lookup.
 	p = eval_next_non_blank(*arg, evalarg, &getnext);
 	if (getnext
 	    && ((*p == '.'
-		    && ((rettv->v_type == VAR_DICT && eval_isdictc(p[1]))
+		    && (((rettv->v_type == VAR_DICT || !evaluate)
+				&& eval_isdictc(p[1]))
 			|| rettv->v_type == VAR_CLASS
 			|| rettv->v_type == VAR_OBJECT))
 		|| method_call_follows(p)))
@@ -7857,6 +7983,7 @@ handle_subscript(
     if (selfdict != NULL
 	    && (rettv->v_type == VAR_FUNC
 		|| (rettv->v_type == VAR_PARTIAL
+		    && rettv->vval.v_partial != NULL
 		    && (rettv->vval.v_partial->pt_auto
 			|| rettv->vval.v_partial->pt_dict == NULL))))
 	selfdict = make_partial(selfdict, rettv);

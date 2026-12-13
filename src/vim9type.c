@@ -54,10 +54,14 @@ copy_type(type_T *type, garray_T *type_gap)
     *copy = *type;
     copy->tt_flags &= ~TTFLAG_STATIC;
 
-    if (type->tt_args != NULL
-	   && func_type_add_arg_types(copy, type->tt_argcount, type_gap) == OK)
+    if (type->tt_args != NULL)
+    {
+	// The copy must not use the argument types of "type".
+	if (func_type_add_arg_types(copy, type->tt_argcount, type_gap) == FAIL)
+	    return type;
 	for (int i = 0; i < type->tt_argcount; ++i)
 	    copy->tt_args[i] = type->tt_args[i];
+    }
 
     return copy;
 }
@@ -75,6 +79,9 @@ copy_type_deep_rec(type_T *type, garray_T *type_gap, garray_T *seen_types)
 	    return ((type_T **)seen_types->ga_data)[i * 2 + 1];
 
     type_T *copy = copy_type(type, type_gap);
+    if (copy == type)
+	// out of memory, "type" must not be changed
+	return type;
     if (ga_grow(seen_types, 1) == FAIL)
 	return copy;
     ((type_T **)seen_types->ga_data)[seen_types->ga_len * 2] = type;
@@ -1071,6 +1078,61 @@ matches_listdict_any(type_T *expected, typval_T *actual_tv)
 }
 
 /*
+ * Return TRUE if "actual" is an object type without a class where "expected"
+ * is an object type with a class, possibly as the member type of a List or a
+ * Dict.  The common type of objects of different classes is "object<any>", in
+ * that case each item needs to be checked.
+ */
+    static int
+need_object_items_check(type_T *expected, type_T *actual)
+{
+    if (expected == NULL || actual == NULL)
+	return FALSE;
+    if (expected->tt_type == VAR_OBJECT && actual->tt_type == VAR_OBJECT)
+	return expected->tt_class != NULL && actual->tt_class == NULL;
+    if ((expected->tt_type == VAR_LIST || expected->tt_type == VAR_DICT)
+	    && actual->tt_type == expected->tt_type)
+	return need_object_items_check(expected->tt_member, actual->tt_member);
+    return FALSE;
+}
+
+/*
+ * Check the type of each item in the List or Dict "tv" against the member
+ * type of "expected".
+ */
+    static int
+check_typval_items_type(type_T *expected, typval_T *tv, where_T where)
+{
+    if (tv->v_type == VAR_LIST && tv->vval.v_list != NULL)
+    {
+	listitem_T	*li;
+
+	CHECK_LIST_MATERIALIZE(tv->vval.v_list);
+	FOR_ALL_LIST_ITEMS(tv->vval.v_list, li)
+	    if (check_typval_type(expected->tt_member, &li->li_tv, where)
+								      == FAIL)
+		return FAIL;
+    }
+    else if (tv->v_type == VAR_DICT && tv->vval.v_dict != NULL)
+    {
+	hashtab_T	*ht = &tv->vval.v_dict->dv_hashtab;
+	hashitem_T	*hi;
+	int		todo = (int)ht->ht_used;
+
+	FOR_ALL_HASHTAB_ITEMS(ht, hi, todo)
+	{
+	    if (HASHITEM_EMPTY(hi))
+		continue;
+	    --todo;
+	    if (check_typval_type(expected->tt_member, &HI2DI(hi)->di_tv,
+								where) == FAIL)
+		return FAIL;
+	}
+    }
+    return OK;
+}
+
+/*
  * Return FAIL if "expected" and "actual" don't match.
  * When "argidx" > 0 it is included in the error message.
  */
@@ -1116,6 +1178,8 @@ check_typval_type(type_T *expected, typval_T *actual_tv, where_T where)
 	    type_mismatch_where(expected, actual_type, where);
 	    res = FAIL;
 	}
+	else if (res == OK && need_object_items_check(expected, actual_type))
+	    res = check_typval_items_type(expected, actual_tv, where);
     }
     clear_type_list(&type_list);
     return res;
@@ -1215,6 +1279,13 @@ check_tuple_type_maybe(
 	    && actual->tt_argcount < expected->tt_argcount - 1)
 	return FAIL;
 
+    // The number of items of a variadic tuple is only known at runtime.
+    int ret = OK;
+    if ((actual->tt_flags & TTFLAG_VARARGS)
+	    && (!(expected->tt_flags & TTFLAG_VARARGS)
+		|| actual->tt_argcount < expected->tt_argcount))
+	ret = MAYBE;
+
     // compare the type of each tuple item
     for (int i = 0; i < actual->tt_argcount; ++i)
     {
@@ -1245,13 +1316,15 @@ check_tuple_type_maybe(
 	else
 	    actual_type = actual->tt_args[i];
 
-	// Allow for using "any" type for a tuple item
-	if (actual->tt_args[i] != &t_any && check_type(exp_type, actual_type,
-						FALSE, where) == FAIL)
+	// An item with type "any" is checked at runtime
+	int r = check_type_maybe(exp_type, actual_type, FALSE, where);
+	if (r == FAIL)
 	    return FAIL;
+	if (r == MAYBE)
+	    ret = MAYBE;
     }
 
-    return OK;
+    return ret;
 }
 
 /*
@@ -1872,6 +1945,9 @@ parse_type_func(
     else
     {
 	type = alloc_func_type(ret_type, argcount, type_gap);
+	// out of memory when a static type is returned, it must not be changed
+	if (type->tt_flags & TTFLAG_STATIC)
+	    return NULL;
 	type->tt_flags = flags;
 	if (argcount > 0)
 	{
@@ -2068,6 +2144,24 @@ parse_type_object(
 }
 
 /*
+ * Return the end of the user defined type name at "arg", where the first name
+ * is "len" bytes.  A ".Name" part is only used after an imported script name.
+ */
+    static char_u *
+user_type_name_end(char_u *arg, size_t len)
+{
+    char_u  *p = arg + len;
+
+    if (*p == '.' && find_imported(arg, len, FALSE) != NULL)
+    {
+	++p;
+	while (ASCII_ISALNUM(*p) || *p == '_')
+	    ++p;
+    }
+    return p;
+}
+
+/*
  * Parse a user defined type at "*arg" and advance over it.
  * It can be a class or an interface or a typealias name, possibly imported.
  * Return NULL if a type is not found.
@@ -2084,10 +2178,23 @@ parse_type_user_defined(
     int		did_emsg_before = did_emsg;
     typval_T	tv;
 
+    // A type variable of a generic function is used before a script item
+    // with the same name, which may be defined after the function.
+    type_T *gen_type = find_generic_type(*arg, len, ufunc, cctx);
+    if (gen_type != NULL)
+    {
+	*arg += len;
+	return gen_type;
+    }
+
     tv.v_type = VAR_UNKNOWN;
     if (eval_variable_import(*arg, &tv) == OK)
     {
-	if (tv.v_type == VAR_CLASS && tv.vval.v_class != NULL)
+	char_u	*name_end = user_type_name_end(*arg, len);
+
+	if (*name_end == '.')
+	    ;	// trailing ".name" after a class or type alias name
+	else if (tv.v_type == VAR_CLASS && tv.vval.v_class != NULL)
 	{
 	    type_T *type = get_type_ptr(type_gap);
 	    if (type != NULL)
@@ -2097,12 +2204,7 @@ parse_type_user_defined(
 		type->tt_type = VAR_OBJECT;
 		type->tt_class = tv.vval.v_class;
 		clear_tv(&tv);
-
-		*arg += len;
-		// Skip over ".ClassName".
-		while (ASCII_ISALNUM(**arg) || **arg == '_' || **arg == '.')
-		    ++*arg;
-
+		*arg = name_end;
 		return type;
 	    }
 	}
@@ -2123,24 +2225,17 @@ parse_type_user_defined(
 	    if (depth > parse_max_depth)
 		parse_max_depth = depth;
 
-	    type_T *type = copy_type(tv.vval.v_typealias->ta_type, type_gap);
-	    *arg += len;
+	    // A static type is never freed and may be compared by pointer
+	    // (e.g. with t_bool), use it as-is.
+	    type_T *type = tv.vval.v_typealias->ta_type;
+	    if ((type->tt_flags & TTFLAG_STATIC) == 0)
+		type = copy_type(type, type_gap);
+	    *arg = name_end;
 	    clear_tv(&tv);
-	    // Skip over ".TypeName".
-	    while (ASCII_ISALNUM(**arg) || **arg == '_' || **arg == '.')
-		++*arg;
 	    return type;
 	}
 
 	clear_tv(&tv);
-    }
-
-    // Check whether it is a generic type
-    type_T *type = find_generic_type(*arg, len, ufunc, cctx);
-    if (type != NULL)
-    {
-	*arg += len;
-	return type;
     }
 
     if (give_error && (did_emsg == did_emsg_before))
@@ -2359,7 +2454,9 @@ equal_type(type_T *type1, type_T *type2, int flags)
 	case VAR_DICT:
 	    return equal_type(type1->tt_member, type2->tt_member, flags);
 	case VAR_TUPLE:
-	    if (type1->tt_argcount != type2->tt_argcount)
+	    if (type1->tt_argcount != type2->tt_argcount
+		    || (type1->tt_flags & TTFLAG_VARARGS)
+					!= (type2->tt_flags & TTFLAG_VARARGS))
 		return FALSE;
 	    if (type1->tt_argcount < 0
 			   || type1->tt_args == NULL || type2->tt_args == NULL)
@@ -2422,7 +2519,8 @@ common_type_var_func(
 	int i;
 
 	*dest = alloc_func_type(common, argcount, type_gap);
-	if (type1->tt_args != NULL && type2->tt_args != NULL)
+	if (((*dest)->tt_flags & TTFLAG_STATIC) == 0
+		&& type1->tt_args != NULL && type2->tt_args != NULL)
 	{
 	    if (func_type_add_arg_types(*dest, argcount,
 			type_gap) == OK)
@@ -2435,6 +2533,10 @@ common_type_var_func(
 	// Use -1 for "tt_argcount" to indicate an unknown number of
 	// arguments.
 	*dest = alloc_func_type(common, -1, type_gap);
+
+    // out of memory when a static type is returned, it must not be changed
+    if ((*dest)->tt_flags & TTFLAG_STATIC)
+	return;
 
     // Use the minimum of min_argcount.
     (*dest)->tt_min_argcount =
@@ -2598,6 +2700,22 @@ get_decl_type_on_stack(cctx_T *cctx, int offset)
 }
 
 /*
+ * Return TRUE if "type" is "object<any>", possibly as the member type of a
+ * List or a Dict.
+ */
+    static int
+type_has_object_any(type_T *type)
+{
+    if (type == NULL)
+	return FALSE;
+    if (type->tt_type == VAR_OBJECT)
+	return type->tt_class == NULL;
+    if (type->tt_type == VAR_LIST || type->tt_type == VAR_DICT)
+	return type_has_object_any(type->tt_member);
+    return FALSE;
+}
+
+/*
  * Get the member type of a dict or list from the items on the stack of "cctx".
  * The declared type is stored in "decl_type".
  * For a list "skip" is 1, for a dict "skip" is 2, keys are skipped.
@@ -2630,6 +2748,19 @@ get_member_type_from_stack(
 	    return NULL;
 	if (result != &t_any)
 	    common_type(type, result, &result, type_gap);
+    }
+
+    // The common type of objects of different classes is "object<any>",
+    // which would match any object type without checking the items.  Use
+    // "any" so that the items are checked at runtime.
+    if (result != &t_any && type_has_object_any(result))
+    {
+	for (i = 0; i < count; ++i)
+	{
+	    type = (typep -((count - i) * skip) + skip - 1)->type_curr;
+	    if (!equal_type(type, result, 0))
+		return &t_any;
+	}
     }
 
     return result;
@@ -2938,13 +3069,7 @@ f_typename(typval_T *argvars, typval_T *rettv)
     rettv->v_type = VAR_STRING;
     ga_init2(&type_list, sizeof(type_T *), 10);
     if (argvars[0].v_type == VAR_TYPEALIAS)
-    {
 	type = copy_type(argvars[0].vval.v_typealias->ta_type, &type_list);
-	// A type alias for a class has the type set to VAR_OBJECT.  Change it
-	// to VAR_CLASS, so that the name is "typealias<class<xxx>>"
-	if (type->tt_type == VAR_OBJECT)
-	    type->tt_type = VAR_CLASS;
-    }
     else
 	type = typval2type(argvars, get_copyID(), &type_list, TVTT_DO_MEMBER);
     name = type_name(type, &tofree);

@@ -2105,11 +2105,12 @@ compile_defer(char_u *arg_start, cctx_T *cctx)
 	*paren = '(';
     }
 
-    // check for function type
+    // check for function type, "any" (e.g. an imported function) is checked
+    // at runtime
     if (cctx->ctx_skip != SKIP_YES)
     {
 	type = get_type_on_stack(cctx, 0);
-	if (type->tt_type != VAR_FUNC)
+	if (type->tt_type != VAR_FUNC && type->tt_type != VAR_ANY)
 	{
 	    emsg(_(e_function_name_required));
 	    return NULL;
@@ -2120,6 +2121,14 @@ compile_defer(char_u *arg_start, cctx_T *cctx)
     arg = skipwhite(paren + 1);
     if (compile_arguments(&arg, cctx, &argcount, CA_NOT_SPECIAL) == FAIL)
 	return NULL;
+    if (argcount > MAX_FUNC_ARGS)
+    {
+	// The deferred function is called with an array of MAX_FUNC_ARGS.
+	*paren = NUL;
+	semsg(_(e_too_many_arguments_for_function_str_2), arg_start);
+	*paren = '(';
+	return NULL;
+    }
 
     if (cctx->ctx_skip != SKIP_YES)
     {
@@ -2132,8 +2141,9 @@ compile_defer(char_u *arg_start, cctx_T *cctx)
 			&argtypes, shuffled_argtypes) == FAIL)
 		return NULL;
 	}
-	else if (check_func_args_from_type(cctx, type, argcount, TRUE,
-		    arg_start) == FAIL)
+	else if (type->tt_type == VAR_FUNC
+		&& check_func_args_from_type(cctx, type, argcount, TRUE,
+							    arg_start) == FAIL)
 	    return NULL;
 
 	defer_var_idx = get_defer_var_idx(cctx);

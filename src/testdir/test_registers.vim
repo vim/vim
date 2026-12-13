@@ -505,7 +505,7 @@ func Test_set_register_blockwise_width_unprintable()
   call setreg('a', ["qqq\x82", "123"], 'b')
   call assert_equal("\<c-v>7", getreginfo('a').regtype)
 
-  " embeded NUL (as NL in list), displayed as ^@
+  " embedded NUL (as NL in list), displayed as ^@
   call setreg('a', ["q\n434", "12345"], 'b')
   call assert_equal("\<c-v>6", getreginfo('a').regtype)
 endfunc
@@ -1379,10 +1379,54 @@ func Test_clipboard_provider_paste_null_value()
     call assert_equal(['one', 'two'], getreg('+', 1, 1))
     let g:provider_paste_ret = test_null_list()
     call assert_equal(['one', 'two'], getreg('+', 1, 1))
+    " a null register type is used as an empty one
+    let g:provider_paste_ret = (test_null_string(), ['three'])
+    call assert_equal(['three'], getreg('+', 1, 1))
+    let g:provider_paste_ret = [test_null_string(), ['four']]
+    call assert_equal(['four'], getreg('+', 1, 1))
 
   finally
     call remove(v:clipproviders, 'Xnull')
     unlet g:provider_paste_ret
+    call setreg('"', [])
+    call setreg('+', [])
+    call setreg('*', [])
+    set clipmethod&
+  endtry
+endfunc
+
+func s:ProviderPasteCount(reg)
+  let g:provider_paste_calls += 1
+  return g:provider_paste_ret
+endfunc
+
+" CTRL-R + and CTRL-R * on the command line must ask the clipboard provider
+" for the register contents, like all the other ways of reading the register.
+func Test_clipboard_provider_cmdline_ctrl_r()
+  CheckFeature clipboard_provider
+
+  let v:clipproviders['Xcmdline'] = {
+        \ 'paste': {'+': function('s:ProviderPasteCount'),
+        \           '*': function('s:ProviderPasteCount')}}
+  set clipmethod=Xcmdline
+
+  try
+    for reg in ['+', '*']
+      let g:provider_paste_calls = 0
+      let g:provider_paste_ret = ['v', ['first']]
+      call feedkeys(":\"\<C-R>" .. reg .. "\<CR>", 'xt')
+      call assert_equal('"first', @:)
+      call assert_equal(1, g:provider_paste_calls)
+
+      " The contents must not be stale when the provider returns new text.
+      let g:provider_paste_ret = ['v', ['second']]
+      call feedkeys(":\"\<C-R>" .. reg .. "\<CR>", 'xt')
+      call assert_equal('"second', @:)
+      call assert_equal(2, g:provider_paste_calls)
+    endfor
+  finally
+    call remove(v:clipproviders, 'Xcmdline')
+    unlet! g:provider_paste_ret g:provider_paste_calls
     call setreg('"', [])
     call setreg('+', [])
     call setreg('*', [])

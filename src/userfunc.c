@@ -1279,20 +1279,18 @@ get_function_body(
 		}
 	    }
 
-	    // Check for ":append", ":change", ":insert".  Not for :def.
 	    // In Vim9 script a range comes after a colon; without one a
 	    // leading "'" starts a string, not a mark.
 	    if (!vim9_function || colon)
 		p = skip_range(p, FALSE, NULL);
-	    char_u *tp = p;
+
+	    // Check for ":append", ":change", ":insert".  Not for :def.
+	    arg = p;
 	    if (!vim9_function
-		&& (checkforcmd(&p, "append", 1)
-		    || checkforcmd(&p, "change", 1)
-		    || checkforcmd(&p, "insert", 1))
-		    && (*p == '!' || *p == '|' || IS_WHITE_NL_OR_NUL(*p)))
+		&& (checkforcmd(&arg, "append", 1)
+		    || checkforcmd(&arg, "change", 1)
+		    || checkforcmd(&arg, "insert", 1)))
 		skip_until = vim_strnsave((char_u *)".", 1);
-	    else
-		p = tp;
 
 	    // Check for ":python <<EOF", ":tcl <<EOF", etc.
 	    arg = skipwhite(skiptowhite(p));
@@ -6710,8 +6708,10 @@ ex_defer_inner(
 	}
     }
     int is_builtin = builtin_function(name, -1);
-    r = get_func_arguments(arg, evalarg, FALSE,
+    r = get_func_arguments(arg, evalarg, partial_argc,
 				argvars + partial_argc, &argcount, is_builtin);
+    if (r == FAIL && argcount == MAX_FUNC_ARGS - partial_argc && !aborting())
+	emsg_funcname(e_too_many_arguments_for_function_str_2, name);
     argcount += partial_argc;
 
     if (r == OK)

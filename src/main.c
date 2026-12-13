@@ -471,6 +471,11 @@ x_restore_state(void)
     exmode_active = 0;
     skip_redraw = FALSE;
     RedrawingDisabled = 0;
+    // The longjmp() may have happened while updating the screen or inside
+    // ui_breakcheck(), reset that state, otherwise redrawing never happens
+    // again.
+    updating_screen = FALSE;
+    ui_breakcheck_reset();
     no_wait_return = 0;
     vgetc_busy = 0;
 # ifdef FEAT_EVAL
@@ -479,6 +484,7 @@ x_restore_state(void)
     emsg_off = 0;
     setmouse();
     settmode(TMODE_RAW);
+    term_set_sync_output(TERM_SYNC_OUTPUT_OFF);
     starttermcap();
     scroll_start();
     redraw_later_clear();
@@ -762,6 +768,17 @@ vim_main2(void)
 	set_must_redraw(UPD_CLEAR);
     else
     {
+# ifdef FEAT_TERMRESPONSE
+	// When 'termbackgroundwait' is positive, detect the background before
+	// clearing, also when a -c command redraws during startup.
+	// Do not read redirected input before executing startup commands.
+	if (p_tbw > 0 && stdout_isatty && mch_input_isatty()
+#  ifdef FEAT_GUI
+		&& !gui.in_use && !gui.starting
+#  endif
+		)
+	    may_req_bg_color();
+# endif
 	screenclear();			// clear screen
 	TIME_MSG("clearing screen");
     }
@@ -871,7 +888,7 @@ vim_main2(void)
 	x_restore_state();
 # endif
 
-    // Must come before the may_req_ calls.
+    // Other terminal queries must wait until startup commands have run.
     starting = 0;
 
 # if defined(FEAT_TERMRESPONSE)
@@ -1085,8 +1102,8 @@ common_init_2(mparm_T *paramp)
     /*
      * Check if we have an interactive window.
      * On the Amiga: If there is no window, we open one with a newcli command
-     * (needed for :! to * work). mch_check_win() will also handle the -d or
-     * -dev argument.
+     * (needed for :! to * work). mch_check_win() will also handle the -dev
+     * argument.
      */
     stdout_isatty = (mch_check_win(paramp->argc, paramp->argv) != FAIL);
     TIME_MSG("window checked");
@@ -1183,8 +1200,10 @@ get_gui_dialog_file(void)
 }
 #endif
 
+#if defined(FEAT_EVAL) || defined(MESSAGE_QUEUE)
 // When TRUE in a safe state when starting to wait for a character.
 static int	was_safe = FALSE;
+#endif
 static oparg_T	*current_oap = NULL;
 
 /*
@@ -1236,7 +1255,9 @@ may_trigger_safestate(int safe)
 #endif
     if (is_safe)
 	apply_autocmds(EVENT_SAFESTATE, NULL, NULL, FALSE, curbuf);
+#if defined(FEAT_EVAL) || defined(MESSAGE_QUEUE)
     was_safe = is_safe;
+#endif
 }
 
 /*
@@ -1251,7 +1272,9 @@ state_no_longer_safe(char *reason UNUSED)
     if (was_safe)
 	ch_log(NULL, "SafeState: reset: %s", reason);
 #endif
+#if defined(FEAT_EVAL) || defined(MESSAGE_QUEUE)
     was_safe = FALSE;
+#endif
 }
 
 #if defined(FEAT_EVAL) || defined(MESSAGE_QUEUE)
@@ -1491,7 +1514,9 @@ main_loop(
 	quit_more = FALSE;
 
 	// it's not safe unless may_trigger_safestate_main() is called
+#if defined(FEAT_EVAL) || defined(MESSAGE_QUEUE)
 	was_safe = FALSE;
+#endif
 
 	/*
 	 * If skip redraw is set (for ":" in wait_return()), don't redraw now.
@@ -1981,6 +2006,11 @@ early_arg_scan(mparm_T *parmp UNUSED)
 	    else
 		mainerr(ME_UNKNOWN_OPTION, arg);
 	}
+#  endif
+#  ifdef FEAT_JOB_CHANNEL
+	// No client-server stuff is done for it.
+	else if (STRICMP(argv[i], "--stdio-channel") == 0)
+	    use_stdio_channel = TRUE;
 #  endif
 # endif
 
@@ -2550,15 +2580,22 @@ command_line_scan(mparm_T *parmp)
 		parmp->use_debug_break_level = 9999;
 		break;
 # endif
-# ifdef FEAT_DIFF
+# if defined(FEAT_DIFF) || defined(AMIGA)
 	    case 'd':		// "-d"		'diff'
 #  ifdef AMIGA
 		// check for "-dev {device}"
 		if (argv[0][argv_idx] == 'e' && argv[0][argv_idx + 1] == 'v')
+		{
+		    argv_idx += 2;
 		    want_argument = TRUE;
+		}
 		else
 #  endif
+#  ifdef FEAT_DIFF
 		    parmp->diff_mode = TRUE;
+#  else
+		    mainerr(ME_UNKNOWN_OPTION, (char_u *)argv[0]);
+#  endif
 		break;
 # endif
 	    case 'V':		// "-V{N}"	Verbose level
@@ -2625,9 +2662,6 @@ command_line_scan(mparm_T *parmp)
 		// FALLTHROUGH
 	    case 'S':		// "-S {file}" execute Vim script
 	    case 'i':		// "-i {viminfo}" use for viminfo
-# ifndef FEAT_DIFF
-	    case 'd':		// "-d {device}" device (for Amiga)
-# endif
 	    case 'T':		// "-T {terminal}" terminal name
 	    case 'u':		// "-u {vimrc}" vim inits file
 	    case 'U':		// "-U {gvimrc}" gvim inits file
@@ -2717,7 +2751,7 @@ command_line_scan(mparm_T *parmp)
 		    // "--log <file>" already handled
 		    break;
 
-	    //	case 'd':   -d {device} is handled in mch_check_win() for the
+	    //	case 'd':   -dev {device} is handled in mch_check_win() for the
 	    //		    Amiga
 
 # ifdef FEAT_QUICKFIX

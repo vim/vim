@@ -3559,8 +3559,14 @@ mch_init_c(void)
     g_color_index_fg = g_attrDefault & 0xf;
     g_color_index_bg = (g_attrDefault >> 4) & 0xf;
 
-    // set termcap codes to current text attributes
-    update_tcap(g_attrCurrent);
+# if !defined(FEAT_GUI_MSWIN) || defined(VIMDLL)
+    // New VT100 terminal emulation escape codes no longer require adjustment
+    if (!vtp_working)
+# endif
+    {
+	// set termcap codes to current text attributes
+	update_tcap(g_attrCurrent);
+    }
 
     GetConsoleCursorInfo(g_hConOut, &g_cci);
     GetConsoleMode(g_hConIn,  &g_cmodein);
@@ -4820,6 +4826,41 @@ mch_calc_cell_size(struct cellsize *cs_out)
 
 #endif
 
+/*
+ * Set $NoDefaultCurrentDirectoryInExePath, so that starting a process does
+ * not find an executable in the current directory.  This is respected by
+ * CreateProcess() and by cmd.exe.
+ * Returns the old value, to be passed to mch_restore_cwd_exe_search() with
+ * "*must_free".
+ */
+    char_u *
+mch_disable_cwd_exe_search(int *must_free)
+{
+    char_u	*oldval;
+
+    oldval = vim_getenv((char_u *)"NoDefaultCurrentDirectoryInExePath",
+								    must_free);
+    vim_setenv((char_u *)"NoDefaultCurrentDirectoryInExePath", (char_u *)"1");
+    return oldval;
+}
+
+/*
+ * Restore $NoDefaultCurrentDirectoryInExePath to "oldval", or unset it if
+ * "oldval" is NULL.  Frees "oldval" when "must_free" is TRUE.
+ */
+    void
+mch_restore_cwd_exe_search(char_u *oldval, int must_free)
+{
+    if (oldval != NULL)
+    {
+	vim_setenv((char_u *)"NoDefaultCurrentDirectoryInExePath", oldval);
+	if (must_free)
+	    vim_free(oldval);
+	return;
+    }
+    vim_unsetenv((char_u *)"NoDefaultCurrentDirectoryInExePath");
+}
+
     static BOOL
 vim_create_process(
     char		*cmd,
@@ -4832,6 +4873,8 @@ vim_create_process(
 {
     BOOL	ret = FALSE;
     WCHAR	*wcmd, *wcwd = NULL;
+    char_u	*oldval = NULL;
+    int		must_free = FALSE;
 
     wcmd = enc_to_utf16((char_u *)cmd, NULL);
     if (wcmd == NULL)
@@ -4843,6 +4886,10 @@ vim_create_process(
 	    goto theend;
     }
 
+    // Do not execute anything from the current directory.  Needed here for
+    // jobs and system() with a List, which do not go through
+    // mch_call_shell().
+    oldval = mch_disable_cwd_exe_search(&must_free);
     ret = CreateProcessW(
 	    NULL,		// Executable name
 	    wcmd,		// Command to execute
@@ -4854,6 +4901,7 @@ vim_create_process(
 	    wcwd,		// Current directory
 	    (LPSTARTUPINFOW)si,	// Startup information
 	    pi);		// Process information
+    mch_restore_cwd_exe_search(oldval, must_free);
 theend:
     vim_free(wcmd);
     vim_free(wcwd);
@@ -5556,22 +5604,6 @@ mch_call_shell_terminal(
     return retval;
 }
 #endif
-/* Restore a previous environment variable value, or unset it if NULL.
- * 'must_free' indicates whether 'old_value' was allocated.
- */
-    static void
-restore_env_var(char_u *name, char_u *old_value, int must_free)
-{
-    if (old_value != NULL)
-    {
-	vim_setenv(name, old_value);
-	if (must_free)
-	    vim_free(old_value);
-	return;
-    }
-    vim_unsetenv(name);
-}
-
 /*
  * Either execute a command by calling the shell or start a new shell
  */
@@ -5611,9 +5643,7 @@ mch_call_shell(
     }
     // do not execute anything from the current directory by setting the
     // environment variable $NoDefaultCurrentDirectoryInExePath
-    oldval = vim_getenv((char_u *)"NoDefaultCurrentDirectoryInExePath",
-	    &must_free);
-    vim_setenv((char_u *)"NoDefaultCurrentDirectoryInExePath", (char_u *)"1");
+    oldval = mch_disable_cwd_exe_search(&must_free);
 
     out_flush();
 
@@ -5647,8 +5677,7 @@ mch_call_shell(
 	    // Use a terminal window to run the command in.
 	    x = mch_call_shell_terminal(cmd, options);
 	    resettitle();
-	    restore_env_var((char_u *)"NoDefaultCurrentDirectoryInExePath",
-		    oldval, must_free);
+	    mch_restore_cwd_exe_search(oldval, must_free);
 	    return x;
 	}
     }
@@ -5874,8 +5903,7 @@ mch_call_shell(
     }
 
     // Restore original value of NoDefaultCurrentDirectoryInExePath
-    restore_env_var((char_u *)"NoDefaultCurrentDirectoryInExePath",
-	    oldval, must_free);
+    mch_restore_cwd_exe_search(oldval, must_free);
 
     if (tmode == TMODE_RAW)
     {
@@ -7856,7 +7884,8 @@ notsgr:
 	    // CSI sequences should not be written as plain text to the
 	    // console.  Parse the sequence and skip over it.  When
 	    // USE_VTP is active, pass through known safe ones (e.g.
-	    // DECSCUSR for cursor shape) via vtp_printf().
+	    // DECSCUSR for cursor shape, SGR for undercurl from t_Cs) via
+	    // vtp_printf().
 	    int l = 2;
 
 	    // skip parameter and intermediate bytes (0x20-0x3F)
@@ -7865,8 +7894,11 @@ notsgr:
 	    // skip the final byte (0x40-0x7E)
 	    if (s + l < end && s[l] >= 0x40 && s[l] <= 0x7E)
 	    {
-		// DECSCUSR (cursor style): pass through to terminal
-		if (USE_VTP && s[l] == 'q')
+		// DECSCUSR (cursor style) and SGR (attributes, e.g. "t_Cs",
+		// "t_Ce" and "t_8u"): pass through to terminal.  Neither
+		// generates a response from the console.  vtp_printf() uses a
+		// 100 byte buffer, skip anything longer.
+		if (USE_VTP && (s[l] == 'q' || s[l] == 'm') && l + 1 < 100)
 		    vtp_printf("%.*s", l + 1, s);
 		l++;
 	    }

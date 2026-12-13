@@ -109,6 +109,8 @@ static garray_T profile_info_ga = {0, 0, sizeof(profinfo_T), 20, NULL};
 #define EXEC_OK		1
 #define EXEC_DONE	2
 
+static void may_restore_cmdmod(funclocal_T *funclocal);
+
     void
 to_string_error(vartype_T vartype)
 {
@@ -922,10 +924,21 @@ handle_closure_in_use(ectx_T *ectx, int free_arguments)
 							- closure_count + idx];
 	    if (pt->pt_refcount > 1)
 	    {
+		int depth;
+
 		++funcstack->fs_refcount;
 		pt->pt_funcstack = funcstack;
 		pt->pt_outer.out_stack = &funcstack->fs_ga;
 		pt->pt_outer.out_frame_idx = ectx->ec_frame_idx - top;
+
+		// Loop variables not moved by ISN_ENDLOOP, because the loop was
+		// left by an exception, are now in the funcstack.
+		for (depth = 0; depth < pt->pt_outer.out_loop_size; ++depth)
+		    if (pt->pt_outer.out_loop[depth].stack == &ectx->ec_stack)
+		    {
+			pt->pt_outer.out_loop[depth].stack = &funcstack->fs_ga;
+			pt->pt_outer.out_loop[depth].var_idx -= top;
+		    }
 	    }
 	}
     }
@@ -1226,7 +1239,7 @@ invoke_defer_funcs(ectx_T *ectx)
 	    pt = functv->vval.v_partial;
 	    functv->vval.v_partial = NULL;
 
-	    name = pt->pt_func->uf_name;
+	    name = partial_name(pt);
 	    funcexe.fe_partial = pt;
 	    funcexe.fe_object = pt->pt_obj;
 	    if (funcexe.fe_object != NULL)
@@ -1290,6 +1303,10 @@ func_return(ectx_T *ectx)
 	}
     }
 #endif
+
+    // A command modifier of this function may still be active, e.g. when
+    // leaving it because of an exception. Undo it first.
+    may_restore_cmdmod(&ectx->ec_funclocal);
 
     if (dfunc->df_defer_var_idx > 0)
 	invoke_defer_funcs(ectx);
@@ -1649,6 +1666,13 @@ call_partial(
     int		called_emsg_before = called_emsg;
     int		res = FAIL;
     dict_T	*selfdict = NULL;
+
+    if ((tv->v_type == VAR_PARTIAL && tv->vval.v_partial == NULL)
+	    || (tv->v_type == VAR_FUNC && tv->vval.v_string == NULL))
+    {
+	emsg(_(e_empty_function_name));
+	return FAIL;
+    }
 
     if (tv->v_type == VAR_PARTIAL)
     {
@@ -2373,6 +2397,25 @@ storeindex_check_list_member_type(
 }
 
 /*
+ * Do a runtime check of the RHS value against the LHS Dict member type.
+ * This is used by the STOREINDEX instruction to perform a type check
+ * at runtime if compile time type check cannot be performed (VAR_ANY).
+ * Returns FAIL if there is a type mismatch.
+ */
+    static int
+storeindex_check_dict_member_type(
+    dict_T	*lhs_dict,
+    typval_T	*rhs_tv,
+    ectx_T	*ectx)
+{
+    if (lhs_dict->dv_type == NULL || lhs_dict->dv_type->tt_member == NULL)
+	return OK;
+
+    return check_typval_type(lhs_dict->dv_type->tt_member, rhs_tv,
+			     ectx->ec_where);
+}
+
+/*
  * Store a value in a list, dict, blob or object variable.
  * Returns OK, FAIL or NOTDONE (uncatchable error).
  */
@@ -2532,6 +2575,12 @@ execute_storeindex(isn_T *iptr, ectx_T *ectx)
 	    }
 	    if (key == NULL)
 		key = (char_u *)"";
+
+	    // Do a runtime type check for VAR_ANY
+	    if (check_rhs_type &&
+		    storeindex_check_dict_member_type(dict, tv, ectx) == FAIL)
+		return FAIL;
+
 	    di = dict_find(dict, key, -1);
 	    if (di != NULL)
 	    {
@@ -2658,7 +2707,7 @@ execute_storerange(isn_T *iptr, ectx_T *ectx)
     {
 	long	    n1;
 	long	    n2;
-	listitem_T  *li1;
+	listitem_T  *li1 = NULL;
 
 	n1 = (long)tv_get_number_chk(tv_idx1, NULL);
 	if (tv_idx2->v_type == VAR_SPECIAL
@@ -2667,7 +2716,13 @@ execute_storerange(isn_T *iptr, ectx_T *ectx)
 	else
 	    n2 = (long)tv_get_number_chk(tv_idx2, NULL);
 
-	li1 = check_range_index_one(tv_dest->vval.v_list, &n1, TRUE, FALSE);
+	if (tv_dest->vval.v_list == NULL)
+	    emsg(_(e_list_not_set));
+	else if (tv->v_type != VAR_LIST || tv->vval.v_list == NULL)
+	    emsg(_(e_slice_requires_list_or_blob_value));
+	else
+	    li1 = check_range_index_one(tv_dest->vval.v_list, &n1, TRUE,
+									FALSE);
 	if (li1 == NULL)
 	    status = FAIL;
 	else
@@ -2778,8 +2833,8 @@ execute_unletindex(isn_T *iptr, ectx_T *ectx)
 			|| var_check_ro(di->di_flags,
 						  NULL, FALSE))
 		    status = FAIL;
-		else
-		    dictitem_remove(d, di, "unlet");
+		else if (dictitem_remove(d, di, "unlet") == FAIL)
+		    status = FAIL;
 	    }
 	}
     }
@@ -3779,6 +3834,17 @@ exec_instructions(ectx_T *ectx)
 	{
 	    // Constructor, first instruction in a new() method.
 	    case ISN_CONSTRUCT:
+		// An enum can only be instantiated to create its enum values,
+		// also when new() is reached through a funcref or a compiled
+		// call.
+		if (IS_ENUM(iptr->isn_arg.construct.construct_class)
+			&& enum_next_value_idx(
+				iptr->isn_arg.construct.construct_class) < 0)
+		{
+		    semsg(_(e_method_not_found_on_class_str_str), "new",
+		      iptr->isn_arg.construct.construct_class->class_name.string);
+		    goto on_error;
+		}
 		// "this" is always the local variable at index zero
 		tv = STACK_TV_VAR(0);
 		tv->v_type = VAR_OBJECT;
@@ -4641,8 +4707,17 @@ exec_instructions(ectx_T *ectx)
 		    if (GA_GROW_FAILS(&ectx->ec_stack, 1))
 			goto theend;
 		    classmember_T *cm = &iptr->isn_arg.classmember;
-		    copy_tv(cm->cm_class->class_members_tv + cm->cm_idx,
-							      STACK_TV_BOT(0));
+		    typval_T *mtv = cm->cm_class->class_members_tv + cm->cm_idx;
+		    if (mtv->v_type == VAR_UNKNOWN)
+		    {
+			// used by the initializer of an earlier class variable
+			SOURCING_LNUM = iptr->isn_lnum;
+			semsg(_(e_class_variable_str_used_before_initialized),
+			    cm->cm_class->class_class_members[cm->cm_idx]
+							    .ocm_name.string);
+			goto on_error;
+		    }
+		    copy_tv(mtv, STACK_TV_BOT(0));
 		    ++ectx->ec_stack.ga_len;
 		}
 		break;
@@ -5058,6 +5133,7 @@ exec_instructions(ectx_T *ectx)
 
 	    // :defer func(arg)
 	    case ISN_DEFER:
+		SOURCING_LNUM = iptr->isn_lnum;
 		if (defer_command(iptr->isn_arg.defer.defer_var_idx,
 			     iptr->isn_arg.defer.defer_argcount, ectx) == FAIL)
 		    goto on_error;
@@ -5157,12 +5233,12 @@ exec_instructions(ectx_T *ectx)
 			    }
 
 			    cl = obj->obj_class;
-			    // drop the value from the stack
-			    clear_tv(tv);
-			    --ectx->ec_stack.ga_len;
-
+			    // Take a reference before dropping the value from the
+			    // stack, it may be the only one.
 			    pt->pt_obj = obj;
 			    ++obj->obj_refcount;
+			    clear_tv(tv);
+			    --ectx->ec_stack.ga_len;
 			}
 			else
 			    cl = extra->fre_class;
@@ -5800,8 +5876,16 @@ exec_instructions(ectx_T *ectx)
 		    {
 			if (iptr->isn_arg.op.op_type == EXPR_APPEND
 						   && tv1->vval.v_list != NULL)
+			{
+			    // The list is changed in place, check it is not
+			    // locked.
+			    SOURCING_LNUM = iptr->isn_lnum;
+			    if (value_check_lock(tv1->vval.v_list->lv_lock,
+								 NULL, FALSE))
+				goto on_error;
 			    list_extend(tv1->vval.v_list, tv2->vval.v_list,
 									 NULL);
+			}
 			else
 			    eval_addlist(tv1, tv2);
 		    }
@@ -6342,6 +6426,7 @@ exec_instructions(ectx_T *ectx)
 			    && dict_tv->vval.v_dict != NULL
 			    && (tv->v_type == VAR_FUNC
 				|| (tv->v_type == VAR_PARTIAL
+				    && tv->vval.v_partial != NULL
 				    && (tv->vval.v_partial->pt_auto
 				     || tv->vval.v_partial->pt_dict == NULL))))
 		    dict_tv->vval.v_dict =
@@ -6744,6 +6829,7 @@ call_def_function(
     int		defcount = ufunc->uf_args.ga_len - total_argc;
     sctx_T	save_current_sctx = current_sctx;
     int		did_emsg_before = did_emsg_cumul + did_emsg;
+    int		did_emsg_silent_before = did_emsg_silent;
     int		save_suppress_errthrow = suppress_errthrow;
     msglist_T	**saved_msg_list = NULL;
     msglist_T	*private_msg_list = NULL;
@@ -7113,8 +7199,10 @@ failed_early:
     // Not sure if this is necessary.
     suppress_errthrow = save_suppress_errthrow;
 
+    // Give a generic error only when no error was given, also not when
+    // ":silent!" was used.
     if (ret != OK && did_emsg_cumul + did_emsg == did_emsg_before
-							      && !need_rethrow)
+		    && did_emsg_silent == did_emsg_silent_before && !need_rethrow)
 	semsg(_(e_unknown_error_while_executing_str),
 						   printable_func_name(ufunc));
     funcdepth_restore(orig_funcdepth);

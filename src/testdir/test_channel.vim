@@ -2554,6 +2554,11 @@ func LspCb(chan, msg)
   call add(g:lspNotif, a:msg)
   if a:msg->has_key('method')
     call LspProcessServerRequests(a:chan, a:msg)
+  elseif get(a:msg, 'result') is# 'rpc-resp-in-cb-notif'
+    " Let the server send the response to the request that is waited for,
+    " and wait until it is received
+    call ch_sendexpr(a:chan, #{method: 'rpc-resp-in-cb-send'})
+    call WaitFor({-> ch_canread(a:chan)})
   endif
 endfunc
 
@@ -2820,6 +2825,16 @@ func LspTests(port)
         \ #{method: 'echo', jsonrpc: '2.0', id: 'e8a1-4c2f',
         \ params: #{s: 'msg-with-string-id'}}}], g:lspNotif)
 
+  " Test for receiving the response to a request that ch_evalexpr() waits for
+  " while the callback for a notification is running.  The response is not
+  " passed to the callback.
+  let g:lspNotif = []
+  let resp = ch_evalexpr(ch, #{method: 'rpc-resp-in-cb', params: {}})
+  call assert_equal(#{id: 39, jsonrpc: '2.0', result: 'rpc-resp-in-cb-resp'},
+        \ resp)
+  call assert_equal([#{jsonrpc: '2.0', result: 'rpc-resp-in-cb-notif'}],
+        \ g:lspNotif)
+
   " Invalid arguments to ch_evalexpr() and ch_sendexpr()
   call assert_fails('call ch_sendexpr(ch, #{method: "cookie", id: "cookie"},'
         \ .. ' #{callback: "LspOtCb"})', 'E475:')
@@ -2977,6 +2992,35 @@ func Test_stdio_channel()
   call job_stop(job)
 endfunc
 
+" A Vim started with --stdio-channel is not a client-server server, not even
+" with --servername.
+func Test_stdio_channel_no_server()
+  CheckFeature clientserver
+  if has('win32') && has('gui_running')
+    throw 'Skipped: gvim.exe cannot run without the GUI'
+  endif
+  let lines =<< trim END
+    func OnMessage(ch, msg)
+      call ch_sendexpr(a:ch, #{id: a:msg.id, result: v:servername})
+    endfunc
+    call ch_open('stdio', #{mode: 'lsp', callback: 'OnMessage'})
+  END
+  call writefile(lines, 'Xstdio_noserver.vim', 'D')
+
+  let job = job_start([GetVimProg(), '--clean', '--stdio-channel',
+        \ '--servername', 'XSTDIO', '-S', 'Xstdio_noserver.vim'],
+        \ #{in_mode: 'lsp', out_mode: 'lsp'})
+  call assert_equal('run', job_status(job))
+
+  let resp = ch_evalexpr(job, #{method: 'servername'}, #{timeout: 5000})
+  call assert_equal('', resp->get('result', resp))
+  call assert_notmatch('XSTDIO', serverlist())
+
+  call ch_close(job)
+  call WaitForAssert({-> assert_equal('dead', job_status(job))})
+  call job_stop(job)
+endfunc
+
 " A message that is only partly read when Vim gets busy with blocking reads
 " on another channel is not dropped: the rest of it was there to be read.
 func Test_lsp_incomplete_message_while_blocked()
@@ -3065,10 +3109,103 @@ func Test_lsp_incomplete_message_while_blocked()
   call job_stop(job)
 endfunc
 
+" Messages that arrive together are handled without a wait in between, also
+" when handling them takes longer than one round of parsing is allowed.
+func Test_stdio_channel_queued_messages()
+  if has('win32') && has('gui_running')
+    throw 'Skipped: gvim.exe cannot run without the GUI'
+  endif
+  let lines =<< trim END
+    func OnMessage(ch, msg)
+      if a:msg.method == 'slow'
+        " Not :sleep, which handles the next message meanwhile.
+        let start = reltime()
+        while reltimefloat(reltime(start)) < 0.06
+        endwhile
+      elseif a:msg.method == 'ping'
+        call ch_sendexpr(a:ch, #{id: a:msg.id, result: 'pong'})
+      endif
+    endfunc
+    call ch_open('stdio', #{mode: 'lsp', callback: 'OnMessage'})
+  END
+  call writefile(lines, 'Xstdio_queued.vim', 'D')
+  let g:stdio_answer = ''
+  func! StdioAnswer(ch, msg)
+    let g:stdio_answer = a:msg->get('result', '')
+  endfunc
+  let job = job_start([GetVimProg(), '--clean', '--stdio-channel',
+        \ '-S', 'Xstdio_queued.vim'], #{in_mode: 'lsp', out_mode: 'lsp',
+        \ callback: 'StdioAnswer'})
+  call assert_equal('run', job_status(job))
+
+  let msgs = repeat([#{jsonrpc: '2.0', method: 'slow'}], 10)
+        \ + [#{jsonrpc: '2.0', id: 1, method: 'ping'}]
+  let raw = msgs->mapnew({_, m -> json_encode(m)})
+        \ ->map({_, b -> 'Content-Length: ' .. strlen(b) .. "\r\n\r\n" .. b})
+        \ ->join('')
+  let start = reltime()
+  call ch_sendraw(job, raw)
+  call WaitForAssert({-> assert_equal('pong', g:stdio_answer)}, 10000)
+  " Ten messages take 0.6 seconds, waiting a second after each round of two
+  " of them took about five seconds.
+  call assert_inrange(0, 3.5, reltimefloat(reltime(start)), 'elapsed seconds')
+
+  call ch_close(job)
+  call WaitForAssert({-> assert_equal('dead', job_status(job))})
+  call job_stop(job)
+  delfunc StdioAnswer
+  unlet g:stdio_answer
+endfunc
+
+" A line in NL mode that arrives in parts is handled once it is complete.
+func Test_stdio_channel_incomplete_nl_message()
+  if has('win32') && has('gui_running')
+    throw 'Skipped: gvim.exe cannot run without the GUI'
+  endif
+  let lines =<< trim END
+    func OnMessage(ch, msg)
+      call ch_sendraw(a:ch, 'got ' .. a:msg .. "\n")
+    endfunc
+    call ch_open('stdio', #{mode: 'nl', callback: 'OnMessage'})
+  END
+  call writefile(lines, 'Xstdio_incomplete.vim', 'D')
+  let g:stdio_answer = []
+  func! StdioAnswer(ch, msg)
+    call add(g:stdio_answer, a:msg)
+  endfunc
+  let job = job_start([GetVimProg(), '--clean', '--stdio-channel',
+        \ '-S', 'Xstdio_incomplete.vim'], #{mode: 'nl',
+        \ callback: 'StdioAnswer'})
+  call assert_equal('run', job_status(job))
+
+  call ch_sendraw(job, 'hel')
+  sleep 200m
+  call assert_equal([], g:stdio_answer)
+  call ch_sendraw(job, "lo\n")
+  call WaitForAssert({-> assert_equal(['got hello'], g:stdio_answer)})
+
+  call ch_close(job)
+  call WaitForAssert({-> assert_equal('dead', job_status(job))})
+  call job_stop(job)
+  delfunc StdioAnswer
+  unlet g:stdio_answer
+endfunc
+
 func Test_channel_lsp_mode()
   " The channel lsp mode test is flaky and gives the same error.
   let g:giveup_same_error = 0
   call RunServer('test_channel_lsp.py', 'LspTests', [])
+endfunc
+
+" DAP channel message callback function
+func DapCb(chan, msg)
+  call add(g:dapMsgs, a:msg)
+  if get(a:msg, 'event') is# 'resp-in-cb'
+    " Let the server send the response to the request that is waited for,
+    " and wait until it is received
+    call ch_sendexpr(a:chan, #{type: 'request', command: 'resp-in-cb-send'})
+    call WaitFor({-> ch_canread(a:chan)})
+  endif
 endfunc
 
 " Test for the 'dap' channel mode. Don't need to test much since most of the
@@ -3122,6 +3259,27 @@ func DapTests(port)
         \ 'body': {},
         \ 'command': 'test'
         \ }, resp)
+
+  " Test for receiving the response to a request that ch_evalexpr() waits for
+  " while the callback for an event is running.  The response is not passed
+  " to the callback.
+  let g:dapMsgs = []
+  call ch_setoptions(ch, #{callback: 'DapCb'})
+  let resp = ch_evalexpr(ch, #{type: 'request', command: 'resp-in-cb'})
+  call assert_equal({
+        \ 'seq': 5,
+        \ 'request_seq': 3,
+        \ 'type': 'response',
+        \ 'success': v:true,
+        \ 'body': {},
+        \ 'command': 'resp-in-cb'
+        \ }, resp)
+  call assert_equal([{
+        \ 'seq': 4,
+        \ 'type': 'event',
+        \ 'event': 'resp-in-cb',
+        \ 'body': {}
+        \ }], g:dapMsgs)
 endfunc
 
 func Test_channel_dap_mode()

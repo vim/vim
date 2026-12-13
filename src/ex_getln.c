@@ -389,6 +389,10 @@ finish_incsearch_highlighting(
 	incsearch_state_T *is_state,
 	int call_update_screen)
 {
+    // The command name may have overruled 'magic' also when no search was
+    // done, e.g. when typeahead caused the highlighting to be skipped.
+    magic_overruled = is_state->magic_overruled_save;
+
     if (!is_state->did_incsearch)
 	return;
 
@@ -411,8 +415,6 @@ finish_incsearch_highlighting(
     // by default search all lines
     search_first_line = 0;
     search_last_line = MAXLNUM;
-
-    magic_overruled = is_state->magic_overruled_save;
 
     validate_cursor();	// needed for TAB
     status_redraw_all();
@@ -1037,7 +1039,8 @@ cmdline_wildchar_complete(
 	    if (wim_longest)
 	    {
 		int found_longest_prefix = (ccline.cmdpos != cmdpos_before);
-		int show_menu = p_wmnu && wim_full;
+		int show_menu = p_wmnu && (wim_full || wim_noselect
+							    || wim_noinsert);
 
 		if (wim_list || show_menu)
 		    (void)showmatches(xp, show_menu, wim_list, WIM_NOSELECT);
@@ -4023,8 +4026,12 @@ cmdline_paste(
     if (got_int)
 	return FAIL;
 
+#ifdef FEAT_CLIPBOARD_PROVIDER
+    call_clip_provider_request(regname);
+#endif
 #ifdef FEAT_CLIPBOARD
-    regname = may_get_selection(regname);
+    if (clipmethod != CLIPMETHOD_PROVIDER)
+	regname = may_get_selection(regname);
 #endif
 
     // Need to set "textlock" to avoid nasty things like going to another

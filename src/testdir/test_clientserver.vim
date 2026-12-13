@@ -33,7 +33,8 @@ func Test_client_server()
   endif
   call Check_X11_Connection()
 
-  let name = 'XVIMTEST'
+  " The gvim and vim tests may run in parallel.
+  let name = 'XVIMTEST' .. getpid()
   let cmd .= ' --servername ' . name
   let job = job_start(cmd, {'stoponexit': 'kill', 'out_io': 'null'})
   call WaitForAssert({-> assert_equal("run", job_status(job))})
@@ -45,7 +46,7 @@ func Test_client_server()
   if !has('win32')
     if RunVim([], [], '--serverlist >Xtest_serverlist')
       let lines = readfile('Xtest_serverlist')
-      call assert_true(index(lines, 'XVIMTEST') >= 0)
+      call assert_true(index(lines, name) >= 0)
     endif
     call delete('Xtest_serverlist')
   endif
@@ -373,6 +374,47 @@ func Test_client_server_socketserver_custom_path()
       endif
     endtry
   endfor
+endfunc
+
+" A socket directory that is a symlink or owned by another user must not be
+" used, one accessible by others is fixed.  The socket itself must not be
+" accessible by others.
+func Test_client_server_socketserver_unsafe_dir()
+  CheckFeature socketserver
+  CheckNotMSWindows
+
+  let save_tmpdir = getenv('TMPDIR')
+  let save_xdg = getenv('XDG_RUNTIME_DIR')
+  unlet $XDG_RUNTIME_DIR
+  let $TMPDIR = getcwd() .. '/Xsockdir'
+  let dir = $TMPDIR .. '/vim-' .. system('id -u')->trim()
+  call mkdir(dir, 'pR', 0700)
+
+  let cmd = GetVimCommand() .. ' --clientserver socket --servername XSOCK'
+  let server = cmd .. ' -es -c "call writefile([v:servername,'
+        \ .. ' getfperm(v:servername)], \"Xsockout\")" -c qa'
+
+  " symlink to a safe directory
+  call delete(dir, 'd')
+  call mkdir('Xsockreal', 'R', 0700)
+  call system('ln -s ' .. getcwd() .. '/Xsockreal ' .. dir)
+  call assert_match('E1589:', system(cmd .. ' --remote-expr 1'))
+  call system(server)
+  call assert_equal(['', ''], readfile('Xsockout'))
+  call assert_equal([], glob('Xsockreal/*', 0, 1))
+  call delete(dir)
+
+  " directory accessible by others is fixed, the socket is only accessible by
+  " the user
+  call mkdir(dir, '', 0700)
+  call setfperm(dir, 'rwxrwxrwx')
+  call system(server)
+  call assert_equal('rwx------', getfperm(dir))
+  call assert_equal([dir .. '/XSOCK', 'rwx------'], readfile('Xsockout'))
+
+  call delete('Xsockout')
+  call setenv('TMPDIR', save_tmpdir)
+  call setenv('XDG_RUNTIME_DIR', save_xdg)
 endfunc
 
 " Test if "channel:" prefix works correctly to use channel address for

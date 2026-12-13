@@ -884,7 +884,8 @@ func Test_write_backup_symlink()
   CheckUnix
   call mkdir('Xbackup')
   let save_backupdir = &backupdir
-  set backupdir=.,./Xbackup
+  let save_backupskip = &backupskip
+  set backupdir=.,./Xbackup backupskip=
   call writefile(['1111'], 'Xwbsfile', 'D')
   silent !ln -s Xwbsfile Xwbsfile.bak
 
@@ -904,6 +905,7 @@ func Test_write_backup_symlink()
   call delete('Xwbsfile.bak')
   call delete('Xbackup', 'rf')
   let &backupdir = save_backupdir
+  let &backupskip = save_backupskip
 endfunc
 
 " Test for ':write ++bin' and ':write ++nobin'

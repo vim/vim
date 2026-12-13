@@ -145,6 +145,7 @@ runtime/ftplugin/algol68.vim				@dkearns
 runtime/ftplugin/antlr4.vim				@jiangyinzuo
 runtime/ftplugin/apache.vim				@dubgeiser
 runtime/ftplugin/arduino.vim				@k-takata
+runtime/ftplugin/ascendc.vim				@jiangyinzuo
 runtime/ftplugin/astro.vim				@romainl
 runtime/ftplugin/asy.vim				@avidseeker
 runtime/ftplugin/autohotkey.vim				@telemachus
@@ -170,6 +171,7 @@ runtime/ftplugin/cmakecache.vim				@ribru17
 runtime/ftplugin/codeowners.vim				@jparise
 runtime/ftplugin/context.vim				@lifepillar
 runtime/ftplugin/cook.vim				@ribru17
+runtime/ftplugin/crontab.vim				@keith
 runtime/ftplugin/cs.vim					@nickspoons
 runtime/ftplugin/csh.vim				@dkearns
 runtime/ftplugin/css.vim				@dkearns
@@ -346,6 +348,7 @@ runtime/ftplugin/sshdconfig.vim				@jiangyinzuo
 runtime/ftplugin/svelte.vim				@igorlfs
 runtime/ftplugin/sway.vim				@ribru17
 runtime/ftplugin/swayconfig.vim				@jamespeapen
+runtime/ftplugin/swift.vim				@bitigchi
 runtime/ftplugin/sysml.vim				@daumantas-kavolis-sensmetry
 runtime/ftplugin/systemverilog.vim			@Kocha
 runtime/ftplugin/swig.vim				@jmarrec
@@ -380,6 +383,7 @@ runtime/ftplugin/yacc.vim				@ribru17
 runtime/ftplugin/zsh.vim				@chrisbra
 runtime/import/dist/vimhighlight.vim			@lacygoill
 runtime/indent/arduino.vim				@k-takata
+runtime/indent/ascendc.vim				@jiangyinzuo
 runtime/indent/astro.vim				@wuelnerdotexe
 runtime/indent/basic.vim				@dkearns
 runtime/indent/bats.vim					@nertzy
@@ -470,6 +474,7 @@ runtime/indent/scss.vim					@tpope
 runtime/indent/sh.vim					@chrisbra
 runtime/indent/solidity.vim				@coti-z
 runtime/indent/spajson.vim				@dseomn
+runtime/indent/swift.vim				@bitigchi
 runtime/indent/systemverilog.vim			@Kocha
 runtime/indent/tcl.vim					@dkearns
 runtime/indent/tcsh.vim					@dkearns
@@ -507,6 +512,7 @@ runtime/syntax/amiga.vim				@sodero
 runtime/syntax/ant.vim					@dkearns
 runtime/syntax/antlr4.vim				@jiangyinzuo
 runtime/syntax/arduino.vim				@johshoff
+runtime/syntax/ascendc.vim				@jiangyinzuo
 runtime/syntax/asciidoc.vim				@aerostitch
 runtime/syntax/asm.vim					@dkearns
 runtime/syntax/asmh8300.vim				@dkearns
@@ -736,6 +742,7 @@ runtime/syntax/sudoers.vim				@e-kwsm
 runtime/syntax/svelte.vim				@231tr0n
 runtime/syntax/svn.vim					@hdima
 runtime/syntax/swayconfig.vim				@jamespeapen
+runtime/syntax/swift.vim				@bitigchi
 runtime/syntax/swig.vim					@jmarrec
 runtime/syntax/systemverilog.vim			@Kocha
 runtime/syntax/tap.vim					@petdance

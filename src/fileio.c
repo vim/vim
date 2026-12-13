@@ -151,6 +151,7 @@ readfile(
     linenr_T	lnum = from;
     char_u	*ptr = NULL;		// pointer into read buffer
     char_u	*buffer = NULL;		// read buffer
+    long_u	buffer_size = 0;	// allocated size of "buffer"
     char_u	*new_buffer = NULL;	// init to shut up gcc
     char_u	*line_start = NULL;	// init to shut up gcc
     int		wasempty;		// buffer was empty before reading
@@ -1164,9 +1165,8 @@ retry:
 #if defined(SSIZE_MAX) && (SSIZE_MAX < 0x10000L)
 		size = SSIZE_MAX;		    // use max I/O size, 52K
 #else
-		// Use buffer >= 64K.  Add linerest to double the size if the
-		// line gets very long, to avoid a lot of copying. But don't
-		// read more than 1 Mbyte at a time, so we can be interrupted.
+		// Read at least 64K plus the partial line length, but not more
+		// than 1 Mbyte at a time, so we can be interrupted.
 		size = 0x10000L + linerest;
 		if (size > 0x100000L)
 		    size = 0x100000L;
@@ -1189,22 +1189,37 @@ retry:
 	{
 	    if (!skip_read)
 	    {
-		for ( ; size >= 10; size = (long)((long_u)size >> 1))
+		long_u	need = (long_u)(size + linerest + 1);
+
+		if (need > buffer_size)
 		{
-		    if ((new_buffer = lalloc(size + linerest + 1,
-							      FALSE)) != NULL)
+		    long_u	alloc_size = MAX(need, buffer_size * 2);
+
+		    new_buffer = lalloc(alloc_size, FALSE);
+		    if (new_buffer == NULL)
+		    {
+			for ( ; size >= 10; size = (long)((long_u)size >> 1))
+			{
+			    alloc_size = (long_u)(size + linerest + 1);
+			    if ((new_buffer = lalloc(alloc_size, FALSE)) != NULL)
+				break;
+			}
+		    }
+		    if (new_buffer == NULL)
+		    {
+			do_outofmem_msg((long_u)(size * 2 + linerest + 1));
+			error = TRUE;
 			break;
+		    }
+		    if (linerest)	// copy characters from the previous buffer
+			mch_memmove(new_buffer, ptr - linerest,
+							    (size_t)linerest);
+		    vim_free(buffer);
+		    buffer = new_buffer;
+		    buffer_size = alloc_size;
 		}
-		if (new_buffer == NULL)
-		{
-		    do_outofmem_msg((long_u)(size * 2 + linerest + 1));
-		    error = TRUE;
-		    break;
-		}
-		if (linerest)	// copy characters from the previous buffer
-		    mch_memmove(new_buffer, ptr - linerest, (size_t)linerest);
-		vim_free(buffer);
-		buffer = new_buffer;
+		else if (linerest && ptr - linerest != buffer)
+		    mch_memmove(buffer, ptr - linerest, (size_t)linerest);
 		ptr = buffer + linerest;
 		line_start = buffer;
 
@@ -1447,6 +1462,7 @@ retry:
 			{
 			    vim_free(buffer);
 			    buffer = new_buffer;
+			    buffer_size = 0;
 			    new_buffer = NULL;
 			    line_start = buffer;
 			    ptr = buffer + linerest + conv_restlen;
@@ -3580,10 +3596,91 @@ shorten_buf_fname(buf_T *buf, char_u *dirname, int force)
 }
 
 /*
- * Shorten filenames for all buffers.
+ * Update the short file name of "buf" after the current directory changed
+ * from "old_dir" to "new_dir", without resolving symbolic links.  Used when
+ * 'cpoptions' contains '~'.
+ *
+ * A relative b_sfname is relative to "old_dir".  It is made relative to
+ * "new_dir", or absolute when the file is not below "new_dir", so that it
+ * keeps referring to the same file.  An absolute b_sfname is made relative to
+ * "new_dir" when possible.
+ *
+ * The new name is built from b_sfname and not from b_ffname, because
+ * b_ffname has symbolic links resolved, while b_sfname is the name as the
+ * user typed it.
  */
-    void
-shorten_fnames(int force)
+    static void
+rebase_buf_sfname(buf_T *buf, char_u *old_dir, char_u *new_dir)
+{
+    string_T	full;
+    char_u	*p;
+
+    // Buffers without a file name, and names that are not file paths, are
+    // not changed, like in shorten_buf_fname().
+    if (buf->b_fname == NULL
+	    || bt_nofilename(buf)
+	    || path_with_url(buf->b_fname))
+	return;
+
+    // When b_sfname is NULL, or points to the same string as b_ffname, there
+    // is no separately typed name with symbolic links to preserve.  Deriving
+    // the short name from b_ffname is then correct.
+    if (buf->b_sfname == NULL || buf->b_sfname == buf->b_ffname)
+    {
+	shorten_buf_fname(buf, new_dir, FALSE);
+	return;
+    }
+
+    // Get the absolute name of the file.  A relative name is relative to
+    // "old_dir".  Don't use fix_fname(), it would resolve symbolic links.
+    if (mch_isFullName(buf->b_sfname))
+	full.string = vim_strsave(buf->b_sfname);
+    else
+	concat_fnames(old_dir, STRLEN(old_dir),
+			buf->b_sfname, STRLEN(buf->b_sfname), TRUE, &full);
+    if (full.string == NULL)
+    {
+	// Out of memory: fall back to the name derived from b_ffname, a
+	// relative b_sfname would be wrong now.
+	shorten_buf_fname(buf, new_dir, TRUE);
+	return;
+    }
+#ifdef BACKSLASH_IN_FILENAME
+    // "old_dir" comes from mch_dirname(), which uses backslashes, while the
+    // separator added above and b_sfname follow 'shellslash'.  Avoid mixed
+    // slashes and backslashes, like for other buffer names.
+    slash_adjust(full.string);
+#endif
+    // Remove "./" and "dir/../" that joining the names may produce.
+    // "dir/.." is only removed when "dir" is not a symbolic link.
+    simplify_filename(full.string);
+
+    // b_sfname is not the same string as b_ffname (checked above), it can be
+    // freed.  shorten_fname() returns a pointer into "full" after "new_dir/",
+    // or NULL when "full" is not below "new_dir".
+    // On MS-Windows it may also return "full" without the drive letter, e.g.
+    // "\dir\file".  Don't use that, it would not match a directory with a
+    // drive letter when the directory is changed again.
+    vim_free(buf->b_sfname);
+    p = shorten_fname(full.string, new_dir);
+    if (p != NULL && *p != NUL && !mch_isFullName(p))
+    {
+	buf->b_sfname = vim_strsave(p);
+	vim_free(full.string);
+    }
+    else
+	buf->b_sfname = full.string;
+    buf->b_fname = buf->b_sfname != NULL ? buf->b_sfname : buf->b_ffname;
+}
+
+/*
+ * Shorten filenames for all buffers.
+ * When "old_dir" is not NULL the current directory was changed from
+ * "old_dir" and relative file names are kept relative to the new directory
+ * without resolving symbolic links ('cpoptions' contains '~').
+ */
+    static void
+shorten_fnames_ex(int force, char_u *old_dir)
 {
     char_u	dirname[MAXPATHL];
     buf_T	*buf;
@@ -3591,7 +3688,10 @@ shorten_fnames(int force)
     mch_dirname(dirname, MAXPATHL);
     FOR_ALL_BUFFERS(buf)
     {
-	shorten_buf_fname(buf, dirname, force);
+	if (old_dir != NULL)
+	    rebase_buf_sfname(buf, old_dir, dirname);
+	else
+	    shorten_buf_fname(buf, dirname, force);
 
 	// Always make the swap file name a full path, a "nofile" buffer may
 	// also have a swap file.
@@ -3605,6 +3705,26 @@ shorten_fnames(int force)
 #if defined(FEAT_PROP_POPUP) && defined(FEAT_QUICKFIX)
     popup_update_preview_title();
 #endif
+}
+
+/*
+ * Shorten filenames for all buffers.
+ */
+    void
+shorten_fnames(int force)
+{
+    shorten_fnames_ex(force, NULL);
+}
+
+/*
+ * Shorten filenames for all buffers after the current directory was changed
+ * from "old_dir" with 'cpoptions' including '~': symbolic links in relative
+ * file names are not resolved.
+ */
+    void
+shorten_fnames_keep_symlinks(char_u *old_dir)
+{
+    shorten_fnames_ex(FALSE, old_dir);
 }
 
 #if (defined(FEAT_DND) && defined(FEAT_GUI_GTK)) \
@@ -4723,6 +4843,7 @@ buf_reload(buf_T *buf, int orig_mode, int reload_options)
 	curwin->w_cursor = old_cursor;
 	check_cursor();
 	update_topline();
+	check_lnums(FALSE);
 	curbuf->b_keep_filetype = false;
 #ifdef FEAT_FOLDING
 	{
@@ -4911,8 +5032,108 @@ theend:
     return NULL;
 }
 # else
+typedef struct
+{
+    long	id;
+    string_T	name;
+} id_name_entry_T;
+
+// Only kept for one readdir_core() call: a longer lived cache would hide
+// changes to the user and group databases.
+typedef struct
+{
+    garray_T	users;
+    garray_T	groups;
+} id_name_cache_T;
+
+    static void
+id_name_cache_init(id_name_cache_T *cache)
+{
+    ga_init2(&cache->users, sizeof(id_name_entry_T), 4);
+    ga_init2(&cache->groups, sizeof(id_name_entry_T), 4);
+}
+
+    static void
+id_name_entries_clear(garray_T *gap)
+{
+    for (int i = 0; i < gap->ga_len; ++i)
+	vim_free(((id_name_entry_T *)gap->ga_data)[i].name.string);
+    ga_clear(gap);
+}
+
+    static void
+id_name_cache_clear(id_name_cache_T *cache)
+{
+    id_name_entries_clear(&cache->users);
+    id_name_entries_clear(&cache->groups);
+}
+
+    static char_u *
+lookup_user_name(long id)
+{
+    struct passwd *pw = getpwuid((uid_t)id);
+
+    return pw == NULL ? (char_u *)"" : (char_u *)pw->pw_name;
+}
+
+#  if !defined(VMS) || (defined(VMS) && defined(HAVE_XOS_R_H))
+    static char_u *
+lookup_group_name(long id)
+{
+    struct group *gr = getgrgid((gid_t)id);
+
+    return gr == NULL ? (char_u *)"" : (char_u *)gr->gr_name;
+}
+#  endif
+
+/*
+ * Look up the name for "id" unless it was seen before.
+ * The name is copied because the result of getpwuid() and getgrgid() is
+ * overwritten by the next call.
+ * Returns FAIL when out of memory.
+ */
+    static int
+get_cached_id_name(
+    garray_T	*gap,
+    long	id,
+    char_u	*(*lookup)(long id),
+    string_T	*ret)
+{
+    id_name_entry_T	*entry;
+    char_u		*name;
+
+    for (int i = 0; i < gap->ga_len; ++i)
+    {
+	entry = (id_name_entry_T *)gap->ga_data + i;
+	if (entry->id == id)
+	{
+	    *ret = entry->name;
+	    return OK;
+	}
+    }
+
+    // Keep the linear search above short when there are many different ids.
+    if (gap->ga_len >= 1000)
+	id_name_entries_clear(gap);
+    if (ga_grow(gap, 1) == FAIL)
+	return FAIL;
+    entry = (id_name_entry_T *)gap->ga_data + gap->ga_len;
+    name = lookup(id);
+    entry->id = id;
+    entry->name.length = STRLEN(name);
+    entry->name.string = vim_strnsave(name, entry->name.length);
+    if (entry->name.string == NULL)
+	return FAIL;
+    ++gap->ga_len;
+    *ret = entry->name;
+    return OK;
+}
+
     static dict_T *
-create_readdirex_item(char_u *path, char_u *name)
+create_readdirex_item(
+    char_u		*path,
+    char_u		*name,
+    id_name_cache_T	*id_name_cache)
 {
     dict_T	*item;
     char	*p;
@@ -4923,8 +5144,6 @@ create_readdirex_item(char_u *path, char_u *name)
     varnumber_T	size;
     char_u	permbuf[] = "---------";
     string_T	q = {NULL, 0};
-    struct passwd *pw;
-    struct group  *gr;
 
     item = dict_alloc();
     if (item == NULL)
@@ -4984,25 +5203,15 @@ create_readdirex_item(char_u *path, char_u *name)
 	if (dict_add_string(item, "perm", getfpermst(&st, permbuf)) == FAIL)
 	    goto theend;
 
-	pw = getpwuid(st.st_uid);
-	if (pw == NULL)
-	    STR_LITERAL_SET(q, "");
-	else
-	{
-	    q.string = (char_u *)pw->pw_name;
-	    q.length = STRLEN(q.string);
-	}
+	if (get_cached_id_name(&id_name_cache->users, (long)st.st_uid,
+					    lookup_user_name, &q) == FAIL)
+	    goto theend;
 	if (dict_add_string_len(item, "user", q.string, (int)q.length) == FAIL)
 	    goto theend;
 #  if !defined(VMS) || (defined(VMS) && defined(HAVE_XOS_R_H))
-	gr = getgrgid(st.st_gid);
-	if (gr == NULL)
-	    STR_LITERAL_SET(q, "");
-	else
-	{
-	    q.string = (char_u *)gr->gr_name;
-	    q.length = STRLEN(q.string);
-	}
+	if (get_cached_id_name(&id_name_cache->groups, (long)st.st_gid,
+					    lookup_group_name, &q) == FAIL)
+	    goto theend;
 #  endif
 	if (dict_add_string_len(item, "group", q.string, (int)q.length) == FAIL)
 	    goto theend;
@@ -5091,6 +5300,7 @@ readdir_core(
     WIN32_FIND_DATAW    wfd;
     WCHAR		*wn = NULL;	// UTF-16 name, NULL when not used.
     char_u		*p_end;
+    size_t		len;
 # else
     DIR			*dirp;
     struct dirent	*dp;
@@ -5112,14 +5322,18 @@ readdir_core(
 # endif
 
 # ifdef MSWIN
-    buf = alloc(MAXPATHL);
+    len = STRLEN(path);
+    buf = alloc(len + 3);	// room for "\\*" and NUL
     if (buf == NULL)
 	return FAIL;
-    STRNCPY(buf, path, MAXPATHL-5);
-    p = p_end = buf + STRLEN(buf);
-    MB_PTR_BACK(buf, p);
-    if (*p == '\\' || *p == '/')
-	p_end = p;
+    STRCPY(buf, path);
+    p = p_end = buf + len;
+    if (p > buf)
+    {
+	MB_PTR_BACK(buf, p);
+	if (*p == '\\' || *p == '/')
+	    p_end = p;
+    }
     STRCPY(p_end, "\\*");
 
     wn = enc_to_utf16(buf, NULL);
@@ -5203,6 +5417,11 @@ readdir_core(
     }
     else
     {
+#  ifdef FEAT_EVAL
+	id_name_cache_T	id_name_cache;
+
+	id_name_cache_init(&id_name_cache);
+#  endif
 	for (;;)
 	{
 	    int	    ignore;
@@ -5220,7 +5439,7 @@ readdir_core(
 		continue;
 #  ifdef FEAT_EVAL
 	    if (withattr)
-		item = (void*)create_readdirex_item(path, p);
+		item = (void*)create_readdirex_item(path, p, &id_name_cache);
 	    else
 #  endif
 		item = (void*)vim_strsave(p);
@@ -5257,6 +5476,9 @@ readdir_core(
 	    else
 		FREE_ITEM(item);
 	}
+#  ifdef FEAT_EVAL
+	id_name_cache_clear(&id_name_cache);
+#  endif
 
 	closedir(dirp);
     }
@@ -5636,6 +5858,7 @@ vim_tempname(
     p = tmpnam((char *)itmp);
     if (p == NULL || *p == NUL)
 	return NULL;
+    itmplen = (int)STRLEN(itmp);
 #  else
 
 #   ifdef VMS_TEMPNAM

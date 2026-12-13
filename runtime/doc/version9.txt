@@ -1,4 +1,4 @@
-*version9.txt*	For Vim version 9.2.  Last change: 2026 Oct 25
+*version9.txt*	For Vim version 9.2.  Last change: 2026 Dec 09
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -52664,6 +52664,8 @@ Other ~
 - 'tagfunc' is now also used for :tag completion.
 - 'completeopt' takes the new value "pathopt" to make the file name completion
   consult the 'path' option |i_CTRL-X_CTRL-F|.
+- Completion for |:find| and |:cd| now handles the "**N" depth limiter in
+  'path' and 'cdpath'.
 
 Platform specific ~
 -----------------
@@ -52719,6 +52721,13 @@ Changed ~
 - The highlighting groups |hl-CursorLineFold| and |hl-CursorLineSign| are
   always used when 'cursorline' is set.
 - Virtual text above a line is now counted by |screenpos()| and |virtcol()|.
+- The default values of |t_AU| and |t_8u| use colons to separate the
+  parameters of the color for |underline| and |undercurl|.
+- Joining lines with |fo-j| keeps a comment string with the 'f' flag in
+  'comments'.
+- |:delete| accepts |ex-flags| after the register and count also without
+  white space.
+- Amiga: Removed arp support as of 9.2.1505.
 
 							*added-9.3*
 Added ~
@@ -52753,6 +52762,7 @@ Options: ~
 't_BS'			Begin synchronized update.
 't_ES'			End synchronized update.
 'tagsecure'		Do not open remote files using tag commands
+'termbackgroundwait'	time to wait for background detection at startup
 'termresize'		Method for handling terminal resize events.
 'termsync'		Enable support for terminal DEC 2026 sync mode.
 'winhighlight'		Window-local highlight group mappings.

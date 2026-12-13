@@ -1242,11 +1242,13 @@ $quote	eval.txt	/*$quote*
 'tbidi'	options.txt	/*'tbidi'*
 'tbis'	options.txt	/*'tbis'*
 'tbs'	options.txt	/*'tbs'*
+'tbw'	options.txt	/*'tbw'*
 'tc'	options.txt	/*'tc'*
 'tcl'	options.txt	/*'tcl'*
 'tcldll'	options.txt	/*'tcldll'*
 'tenc'	options.txt	/*'tenc'*
 'term'	options.txt	/*'term'*
+'termbackgroundwait'	options.txt	/*'termbackgroundwait'*
 'termbidi'	options.txt	/*'termbidi'*
 'termencoding'	options.txt	/*'termencoding'*
 'termguicolors'	options.txt	/*'termguicolors'*
@@ -3462,8 +3464,10 @@ $quote	eval.txt	/*$quote*
 :star-compatible	repeat.txt	/*:star-compatible*
 :star-visual-range	cmdline.txt	/*:star-visual-range*
 :start	insert.txt	/*:start*
+:startg	insert.txt	/*:startg*
 :startgreplace	insert.txt	/*:startgreplace*
 :startinsert	insert.txt	/*:startinsert*
+:startr	insert.txt	/*:startr*
 :startreplace	insert.txt	/*:startreplace*
 :static	vim9class.txt	/*:static*
 :stj	tagsrch.txt	/*:stj*
@@ -4699,6 +4703,7 @@ E1437	eval.txt	/*E1437*
 E1438	vim9.txt	/*E1438*
 E1439	vim9.txt	/*E1439*
 E144	various.txt	/*E144*
+E1440	vim9class.txt	/*E1440*
 E145	starting.txt	/*E145*
 E146	change.txt	/*E146*
 E147	repeat.txt	/*E147*
@@ -4798,6 +4803,8 @@ E1584	builtin.txt	/*E1584*
 E1585	options.txt	/*E1585*
 E1586	options.txt	/*E1586*
 E1587	builtin.txt	/*E1587*
+E1588	eval.txt	/*E1588*
+E1589	remote.txt	/*E1589*
 E159	sign.txt	/*E159*
 E16	cmdline.txt	/*E16*
 E160	sign.txt	/*E160*
@@ -6379,6 +6386,7 @@ b:yaml_schema	syntax.txt	/*b:yaml_schema*
 baan-folding	syntax.txt	/*baan-folding*
 baan-syntax	syntax.txt	/*baan-syntax*
 baan.vim	syntax.txt	/*baan.vim*
+background-flash	options.txt	/*background-flash*
 backslash	intro.txt	/*backslash*
 backspace	intro.txt	/*backspace*
 backspace-delete	version4.txt	/*backspace-delete*
@@ -7214,8 +7222,10 @@ end-of-file	pattern.txt	/*end-of-file*
 enlightened-terminal	syntax.txt	/*enlightened-terminal*
 enum	vim9class.txt	/*enum*
 enum-constructor	vim9class.txt	/*enum-constructor*
+enum-export	vim9class.txt	/*enum-export*
 enum-name	vim9class.txt	/*enum-name*
 enum-ordinal	vim9class.txt	/*enum-ordinal*
+enum-type	vim9class.txt	/*enum-type*
 enum-values	vim9class.txt	/*enum-values*
 enumvalue	vim9class.txt	/*enumvalue*
 environ()	builtin.txt	/*environ()*
@@ -7267,6 +7277,7 @@ ex	starting.txt	/*ex*
 ex-cmd-index	index.txt	/*ex-cmd-index*
 ex-edit-index	index.txt	/*ex-edit-index*
 ex-flags	cmdline.txt	/*ex-flags*
+ex-text-input	insert.txt	/*ex-text-input*
 ex:	options.txt	/*ex:*
 except-autocmd	eval.txt	/*except-autocmd*
 except-autocmd-Cmd	eval.txt	/*except-autocmd-Cmd*
@@ -10432,6 +10443,7 @@ socketserver-address	remote.txt	/*socketserver-address*
 socketserver-clientserver	remote.txt	/*socketserver-clientserver*
 socketserver-differences	remote.txt	/*socketserver-differences*
 socketserver-name	remote.txt	/*socketserver-name*
+socketserver-security	remote.txt	/*socketserver-security*
 socketserver-x11	remote.txt	/*socketserver-x11*
 sort()	builtin.txt	/*sort()*
 sorting	change.txt	/*sorting*
@@ -12009,6 +12021,7 @@ x	change.txt	/*x*
 x-input-method	mbyte.txt	/*x-input-method*
 x-resources	version5.txt	/*x-resources*
 x11-clientserver	remote.txt	/*x11-clientserver*
+x11-clientserver-gtk4	remote.txt	/*x11-clientserver-gtk4*
 x11-cut-buffer	gui_x11.txt	/*x11-cut-buffer*
 x11-selection	gui_x11.txt	/*x11-selection*
 xattr	editing.txt	/*xattr*

@@ -1,4 +1,4 @@
-*options.txt*	For Vim version 9.2.  Last change: 2026 Oct 25
+*options.txt*	For Vim version 9.2.  Last change: 2026 Nov 24
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -685,7 +685,8 @@ normally not have any).
 The 'modelinestrict' option restricts which options can be set via a
 modeline to a fixed whitelist.  This is enabled by default, for security
 reasons: it avoids unexpected or harmful side effects when opening files
-from unknown or untrustworthy locations.
+from unknown or untrustworthy locations.  When 'verbose' is non-zero a message
+is given for each option that is ignored.
 
 							*modeline-local*
 The options are set like with ":setlocal": The new value only applies to the
@@ -1093,6 +1094,14 @@ A jump table for the options with a short description can be found at |Q_op|.
 	screen is redrawn.  This may have side effects, make |t_RB| empty in
 	your .vimrc if you suspect this problem.  The response to |t_RB| can
 	be found in |v:termrbgresp|.
+							*background-flash*
+	By default Vim does not wait for this response during startup.  If you
+	see a light-background flash in a dark terminal, set 'termbackgroundwait'
+	in your vimrc to wait briefly before the first screen clear.  For
+	example: >
+		set termbackgroundwait=100
+<	This may delay startup by up to 100 ms.  If the response arrives later,
+	the colors are adjusted then, so a flash may still occur.
 
 	When starting the GUI, the default value for 'background' will be
 	"light".  When the value is not set in the .gvimrc, and Vim detects
@@ -6263,6 +6272,7 @@ A jump table for the options with a short description can be found at |Q_op|.
 	The following options are allowed:
 		'autoindent'
 		'cindent'
+		'colorcolumn'
 		'commentstring'
 		'expandtab'
 		'filetype'
@@ -9337,6 +9347,25 @@ A jump table for the options with a short description can be found at |Q_op|.
 		:set term=$TERM
 <	See |termcap|.
 
+					*'termbackgroundwait'* *'tbw'*
+'termbackgroundwait' 'tbw' number (default 0)
+			global
+			{only available when compiled with the |+termresponse|
+			feature}
+	Maximum time in milliseconds to wait for the terminal background color
+	response during interactive startup, before the first screen clear.
+	Zero (the default) defers the query until after startup commands and
+	disables waiting.  A positive value sends the query before the first
+	screen clear.  The value must not be negative.  See |background-flash|
+	for an example.
+
+	Vim only waits when 'background' has not been explicitly set, |t_RB| is
+	not empty, and both input and output are terminals.  Waiting ends early
+	when a response, typed input, or an interrupt is received.  Responses
+	arriving after the timeout are still used to adjust 'background', so
+	this option cannot prevent every flash.  It has no effect in the GUI
+	or after startup.
+
 						*'termbidi'* *'tbidi'*
 						*'notermbidi'* *'notbidi'*
 'termbidi' 'tbidi'	boolean (default off, on for "mlterm")
@@ -10509,12 +10538,13 @@ A jump table for the options with a short description can be found at |Q_op|.
 			line.  If both "noinsert" and "noselect" are present,
 			"noselect" takes precedence.
 	If only one match exists, it is completed fully, unless "noselect" or
-	"noinsert" is specified.
+	"noinsert" is specified without "longest".
 
 	Some useful combinations of colon-separated values:
 	"longest:full"		Start with the longest common string and show
 				'wildmenu' (if enabled).  Does not cycle
-				through full matches.
+				through full matches, "longest:noselect"
+				and "longest:noinsert" work the same.
 	"list:full"		List all matches and complete first match.
 	"list:longest"		List all matches and complete till the longest
 				common prefix.

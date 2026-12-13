@@ -847,6 +847,10 @@ ex_breakdel(exarg_T *eap)
 	    }
 	}
 	vim_free(bp->dbg_name);
+#ifdef FEAT_EVAL
+	if (bp->dbg_type == DBG_EXPR)
+	    free_tv(bp->dbg_val);
+#endif
     }
 
     if (todel < 0)
@@ -859,8 +863,7 @@ ex_breakdel(exarg_T *eap)
     {
 	vim_free(DEBUGGY(gap, todel).dbg_name);
 #ifdef FEAT_EVAL
-	if (DEBUGGY(gap, todel).dbg_type == DBG_EXPR
-		&& DEBUGGY(gap, todel).dbg_val != NULL)
+	if (DEBUGGY(gap, todel).dbg_type == DBG_EXPR)
 	    free_tv(DEBUGGY(gap, todel).dbg_val);
 #endif
 	vim_regfree(DEBUGGY(gap, todel).dbg_prog);

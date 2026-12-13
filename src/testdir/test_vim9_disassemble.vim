@@ -124,22 +124,38 @@ def Test_disassemble_exec_expr()
         res)
 enddef
 
-if has('python3')
-  def s:PyHeredoc()
-    python3 << EOF
-      print('hello')
-EOF
-  enddef
-
-  def Test_disassemble_python_heredoc()
-    var res = execute('disass s:PyHeredoc')
-    assert_match('<SNR>\d*_PyHeredoc.*' ..
-          "    python3 << EOF^@      print('hello')^@EOF\\_s*" ..
-          '\d EXEC_SPLIT     python3 << EOF^@      print(''hello'')^@EOF\_s*' ..
+def Test_disassemble_script_heredoc()
+  var cmds =<< trim END
+    lua
+    mzscheme
+    perl
+    python
+    py3
+    python3
+    pyx
+    pythonx
+    ruby
+    tcl
+  END
+  for cmd in cmds
+    var lines =<< eval trim END
+      def g:ScriptHeredoc()
+        {cmd} << trim EOF
+          text
+        EOF
+      enddef
+    END
+    writefile(lines, 'Xscript', 'D')
+    source Xscript
+    var res = execute('disass g:ScriptHeredoc')
+    assert_match("ScriptHeredoc\n" ..
+          $'  {cmd} << trim EOF^@    text^@  EOF\_s*' ..
+          $'\d EXEC_SPLIT   {cmd} << trim EOF^@    text^@  EOF\_s*' ..
           '\d RETURN void',
-          res)
-  enddef
-endif
+          res, cmd)
+    delfunc g:ScriptHeredoc
+  endfor
+enddef
 
 def s:Substitute()
   var expr = "abc"
@@ -817,6 +833,146 @@ def Test_disassemble_unlet()
         '\d\+ LOAD $0\_s*' ..
         '\d\+ UNLETRANGE\_s*',
         res)
+enddef
+
+def s:DictStoreUnlet(): dict<number>
+  var d: dict<number> = {a: 5}
+  d[7] = 1
+  var k: any = 'b'
+  d[k] = 2
+  var r = d[7] + d[k]
+  unlet d['a']
+  unlet d[7]
+  unlet d.b
+  d.r = r
+  return d
+enddef
+
+" A number key for a dict is converted to a string, a key of type any is
+" checked at runtime, for storing, reading and unlet.
+def Test_disassemble_dict_store_unlet()
+  var res = execute('disass s:DictStoreUnlet')
+  assert_match('<SNR>\d*_DictStoreUnlet\_s*' ..
+        'var d: dict<number> = {a: 5}\_s*' ..
+        '\d\+ PUSHS "a"\_s*' ..
+        '\d\+ PUSHNR 5\_s*' ..
+        '\d\+ NEWDICT size 1\_s*' ..
+        '\d\+ SETTYPE dict<number>\_s*' ..
+        '\d\+ STORE $0\_s*' ..
+        'd\[7\] = 1\_s*' ..
+        '\d\+ PUSHNR 1\_s*' ..
+        '\d\+ PUSHNR 7\_s*' ..
+        '\d\+ 2STRING stack\[-1\]\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ STOREINDEX dict\_s*' ..
+        'var k: any = ''b''\_s*' ..
+        '\d\+ PUSHS "b"\_s*' ..
+        '\d\+ STORE $1\_s*' ..
+        'd\[k\] = 2\_s*' ..
+        '\d\+ PUSHNR 2\_s*' ..
+        '\d\+ LOAD $1\_s*' ..
+        '\d\+ 2STRING_ANY stack\[-1\]\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ STOREINDEX dict\_s*' ..
+        'var r = d\[7\] + d\[k\]\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ PUSHNR 7\_s*' ..
+        '\d\+ 2STRING stack\[-1\]\_s*' ..
+        '\d\+ MEMBER\_s*' ..
+        '\d\+ USEDICT\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ LOAD $1\_s*' ..
+        '\d\+ 2STRING_ANY stack\[-1\]\_s*' ..
+        '\d\+ MEMBER\_s*' ..
+        '\d\+ USEDICT\_s*' ..
+        '\d\+ OPNR +\_s*' ..
+        '\d\+ STORE $2\_s*' ..
+        'unlet d\[''a''\]\_s*' ..
+        '\d\+ PUSHS "a"\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ UNLETINDEX\_s*' ..
+        'unlet d\[7\]\_s*' ..
+        '\d\+ PUSHNR 7\_s*' ..
+        '\d\+ 2STRING stack\[-1\]\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ UNLETINDEX\_s*' ..
+        'unlet d.b\_s*' ..
+        '\d\+ PUSHS "b"\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ UNLETINDEX\_s*',
+        res)
+  assert_equal({r: 3}, s:DictStoreUnlet())
+enddef
+
+def s:TakeNumberDict(td: dict<number>): number
+  return len(td)
+enddef
+
+def s:DictTypedNested(): list<any>
+  var d: dict<any> = {a: {}}
+  d.a.b = 1
+  var k = 'a'
+  d[k]['c'] = 2
+  var ad: any = {x: 1}
+  var nd: dict<number> = ad
+  var e: dict<string>
+  return [d, nd, e, s:TakeNumberDict(ad)]
+enddef
+
+" A nested dict item is stored with the member type not known at compile
+" time.  A dict<any> does not get a type set, a dict<number> does.  A value of
+" type any is checked when assigned to a dict<number> or passed as an argument.
+def Test_disassemble_dict_typed_nested()
+  var res = execute('disass s:DictTypedNested')
+  assert_match('<SNR>\d*_DictTypedNested\_s*' ..
+        'var d: dict<any> = {a: {}}\_s*' ..
+        '\d\+ PUSHS "a"\_s*' ..
+        '\d\+ NEWDICT size 0\_s*' ..
+        '\d\+ NEWDICT size 1\_s*' ..
+        '\d\+ STORE $0\_s*' ..
+        'd.a.b = 1\_s*' ..
+        '\d\+ PUSHNR 1\_s*' ..
+        '\d\+ PUSHS "b"\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ MEMBER a\_s*' ..
+        '\d\+ USEDICT\_s*' ..
+        '\d\+ STOREINDEX any\_s*' ..
+        'var k = ''a''\_s*' ..
+        '\d\+ PUSHS "a"\_s*' ..
+        '\d\+ STORE $1\_s*' ..
+        'd\[k\]\[''c''\] = 2\_s*' ..
+        '\d\+ PUSHNR 2\_s*' ..
+        '\d\+ PUSHS "c"\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ LOAD $1\_s*' ..
+        '\d\+ MEMBER\_s*' ..
+        '\d\+ USEDICT\_s*' ..
+        '\d\+ STOREINDEX any\_s*' ..
+        'var ad: any = {x: 1}\_s*' ..
+        '\d\+ PUSHS "x"\_s*' ..
+        '\d\+ PUSHNR 1\_s*' ..
+        '\d\+ NEWDICT size 1\_s*' ..
+        '\d\+ STORE $2\_s*' ..
+        'var nd: dict<number> = ad\_s*' ..
+        '\d\+ LOAD $2\_s*' ..
+        '\d\+ CHECKTYPE dict<number> stack\[-1\]\_s*' ..
+        '\d\+ SETTYPE dict<number>\_s*' ..
+        '\d\+ STORE $3\_s*' ..
+        'var e: dict<string>\_s*' ..
+        '\d\+ NEWDICT size 0\_s*' ..
+        '\d\+ SETTYPE dict<string>\_s*' ..
+        '\d\+ STORE $4\_s*' ..
+        'return \[d, nd, e, s:TakeNumberDict(ad)\]\_s*' ..
+        '\d\+ LOAD $0\_s*' ..
+        '\d\+ LOAD $3\_s*' ..
+        '\d\+ LOAD $4\_s*' ..
+        '\d\+ LOAD $2\_s*' ..
+        '\d\+ CHECKTYPE dict<number> stack\[-1\] arg 1\_s*' ..
+        '\d\+ DCALL <SNR>\d\+_TakeNumberDict(argc 1)\_s*' ..
+        '\d\+ NEWLIST size 4\_s*' ..
+        '\d\+ RETURN',
+        res)
+  assert_equal([{a: {b: 1, c: 2}}, {x: 1}, {}, 1], s:DictTypedNested())
 enddef
 
 def s:LockLocal()
@@ -2021,6 +2177,31 @@ def Test_disassemble_object_cast()
         g:instr)
 enddef
 
+" Disassemble instructions for a type alias for "object<any>"
+def Test_disassemble_typealias_object_any()
+  var lines =<< trim END
+    vim9script
+    type AnyObj = object<any>
+    def Foo()
+      var o: AnyObj = g:val
+      var l: list<AnyObj> = []
+    enddef
+    g:instr = execute('disassemble Foo')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d\+_Foo\_s*' ..
+    'var o: AnyObj = g:val\_s*' ..
+    '0 LOADG g:val\_s*' ..
+    '1 CHECKTYPE object<any> stack\[-1\]\_s*' ..
+    '2 STORE $0\_s*' ..
+    'var l: list<AnyObj> = \[\]\_s*' ..
+    '3 NEWLIST size 0\_s*' ..
+    '4 SETTYPE list<object<any>>\_s*' ..
+    '5 STORE $1\_s*' ..
+    '6 RETURN void', g:instr)
+  unlet g:instr
+enddef
+
 def s:Computing()
   var nr = 3
   var nrres = nr + 7
@@ -3166,6 +3347,78 @@ def Test_disassemble_dict_stack()
         res)
 enddef
 
+" A dict member or object method that is called, indexed, used with "->" or
+" followed by another member in a skipped part of an expression does not
+" generate instructions.
+def Test_disassemble_skipped_member_call()
+  var lines =<< trim END
+    vim9script
+    class A
+      def True(): bool
+        return true
+      enddef
+    endclass
+    def SkippedMember(): list<bool>
+      var d = {Fn: () => true, l: [1], sub: {x: 1}}
+      var o = A.new()
+      return [true || d.Fn(),
+          true || d.l->len() > 0,
+          true || d.l[0] == 1,
+          true || d.sub.x == 1,
+          false && d.Fn(),
+          true || o.True()]
+    enddef
+    def SkippedIf(): string
+      var o = A.new()
+      if has('eval') || o.True()
+        return 'works'
+      endif
+      return 'no'
+    enddef
+    assert_equal([true, true, true, true, false, true], SkippedMember())
+    assert_equal('works', SkippedIf())
+    g:instr = execute('disassemble SkippedMember')
+    g:instr_if = execute('disassemble SkippedIf')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d\+_SkippedMember\_s*' ..
+    'var d = {Fn: () => true, l: \[1\], sub: {x: 1}}\_s*' ..
+    '.*' ..
+    '\d\+ STORE $0\_s*' ..
+    'var o = A.new()\_s*' ..
+    '\d\+ DCALL new(argc 0)\_s*' ..
+    '\d\+ STORE $1\_s*' ..
+    'return \[true || d.Fn(),\_s*' ..
+    '\d\+ PUSH true\_s*' ..
+    'true || d.l->len() > 0,\_s*' ..
+    '\d\+ PUSH true\_s*' ..
+    'true || d.l\[0\] == 1,\_s*' ..
+    '\d\+ PUSH true\_s*' ..
+    'true || d.sub.x == 1,\_s*' ..
+    '\d\+ PUSH true\_s*' ..
+    'false && d.Fn(),\_s*' ..
+    '\d\+ PUSH false\_s*' ..
+    'true || o.True()\]\_s*' ..
+    '\d\+ PUSH true\_s*' ..
+    '\d\+ NEWLIST size 6\_s*' ..
+    '\d\+ RETURN', g:instr)
+  assert_match('<SNR>\d\+_SkippedIf\_s*' ..
+    'var o = A.new()\_s*' ..
+    '0 DCALL new(argc 0)\_s*' ..
+    '1 STORE $0\_s*' ..
+    'if has(''eval'') || o.True()\_s*' ..
+    '2 PUSH true\_s*' ..
+    '3 JUMP_IF_FALSE -> 6\_s*' ..
+    'return ''works''\_s*' ..
+    '4 PUSHS "works"\_s*' ..
+    '5 RETURN\_s*' ..
+    'endif\_s*' ..
+    'return ''no''\_s*' ..
+    '6 PUSHS "no"\_s*' ..
+    '7 RETURN', g:instr_if)
+  unlet g:instr g:instr_if
+enddef
+
 def s:RetLegacy(): string
   legacy return "yes"
 enddef
@@ -3531,6 +3784,39 @@ def Test_checktype_float()
     '5 OPANY +\_s*' ..
     '6 STORE $0\_s*' ..
     '7 RETURN void', g:instr)
+  unlet g:instr
+enddef
+
+" Disassemble instructions for a type alias for "bool" and "string", the
+" conversion must be the same as for the type itself
+def Test_disassemble_typealias_static_type()
+  var lines =<< trim END
+    vim9script
+    type MyBool = bool
+    type MyStr = string
+    def Foo()
+      var b: MyBool = 1
+      var s: MyStr = 'a'
+      s ..= 1
+    enddef
+    g:instr = execute('disassemble Foo')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d\+_Foo\_s*' ..
+    'var b: MyBool = 1\_s*' ..
+    '0 PUSHNR 1\_s*' ..
+    '1 2BOOL -1 (!!val)\_s*' ..
+    '2 STORE $0\_s*' ..
+    "var s: MyStr = 'a'\\_s*" ..
+    '3 PUSHS "a"\_s*' ..
+    '4 STORE $1\_s*' ..
+    's ..= 1\_s*' ..
+    '5 LOAD $1\_s*' ..
+    '6 PUSHNR 1\_s*' ..
+    '7 2STRING stack\[-1\]\_s*' ..
+    '8 CONCAT size 2\_s*' ..
+    '9 STORE $1\_s*' ..
+    '10 RETURN void', g:instr)
   unlet g:instr
 enddef
 
@@ -4208,6 +4494,53 @@ def Test_disassemble_tuple_unpack()
     '6 SLICE 2\_s*' ..
     '7 STORE $2\_s*' ..
     '8 RETURN void', g:instr)
+
+  # a compound operator with a tuple: the item type is known for a variadic
+  # tuple, a type check is needed for a tuple with more than one item
+  lines =<< trim END
+    vim9script
+    def Fn(v: tuple<...list<number>>)
+      var x = 1
+      var y = 2
+      [x, y] += (10, 20)
+      [x, y] -= v
+    enddef
+    g:instr = execute('disassemble Fn')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d\+_Fn\_s*' ..
+    'var x = 1\_s*' ..
+    '0 STORE 1 in $0\_s*' ..
+    'var y = 2\_s*' ..
+    '1 STORE 2 in $1\_s*' ..
+    '\[x, y\] += (10, 20)\_s*' ..
+    '2 PUSHNR 10\_s*' ..
+    '3 PUSHNR 20\_s*' ..
+    '4 NEWTUPLE size 2\_s*' ..
+    '5 LOAD $0\_s*' ..
+    '6 ITEM 0 with op\_s*' ..
+    '7 CHECKTYPE number stack\[-1\]\_s*' ..
+    '8 OPANY +\_s*' ..
+    '9 STORE $0\_s*' ..
+    '10 LOAD $1\_s*' ..
+    '11 ITEM 1 with op\_s*' ..
+    '12 CHECKTYPE number stack\[-1\]\_s*' ..
+    '13 OPANY +\_s*' ..
+    '14 STORE $1\_s*' ..
+    '15 DROP\_s*' ..
+    '\[x, y\] -= v\_s*' ..
+    '16 LOAD arg\[-1\]\_s*' ..
+    '17 CHECKLEN 2\_s*' ..
+    '18 LOAD $0\_s*' ..
+    '19 ITEM 0 with op\_s*' ..
+    '20 OPNR -\_s*' ..
+    '21 STORE $0\_s*' ..
+    '22 LOAD $1\_s*' ..
+    '23 ITEM 1 with op\_s*' ..
+    '24 OPNR -\_s*' ..
+    '25 STORE $1\_s*' ..
+    '26 DROP\_s*' ..
+    '27 RETURN void', g:instr)
   unlet g:instr
 enddef
 
@@ -4850,6 +5183,366 @@ def Test_disassemble_loop_with_closure_after_loop()
     '28 JUMP -> 22\_s*' ..
     '29 DROP\_s*' ..
     '30 RETURN void', g:instr)
+enddef
+
+" Disassemble instructions for accessing enum values, the "values" class
+" variable and the "name", "ordinal" and other object variables of an enum
+" value
+def Test_disassemble_enum_value()
+  var lines =<< trim END
+    vim9script
+    enum Color
+      Red(1), Green(2)
+      var val: number
+    endenum
+    def Foo(c: Color): list<any>
+      var r = Color.Red
+      var l = Color.values
+      var n = c.name
+      var o = c.ordinal
+      var v = c.val
+      var gl = [Color.Green.name, Color.Green.ordinal]
+      return [r, l, n, o, v, gl]
+    enddef
+    g:instr = execute('disassemble Foo')
+    g:result = Foo(Color.Green)
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d*_Foo\_s*' ..
+    'var r = Color.Red\_s*' ..
+    '0 LOAD CLASSMEMBER Color.Red\_s*' ..
+    '1 STORE $0\_s*' ..
+    'var l = Color.values\_s*' ..
+    '2 LOAD CLASSMEMBER Color.values\_s*' ..
+    '3 SETTYPE list<enum<Color>>\_s*' ..
+    '4 STORE $1\_s*' ..
+    'var n = c.name\_s*' ..
+    '5 LOAD arg\[-1\]\_s*' ..
+    '6 OBJ_MEMBER 0\_s*' ..
+    '7 STORE $2\_s*' ..
+    'var o = c.ordinal\_s*' ..
+    '8 LOAD arg\[-1\]\_s*' ..
+    '9 OBJ_MEMBER 1\_s*' ..
+    '10 STORE $3\_s*' ..
+    'var v = c.val\_s*' ..
+    '11 LOAD arg\[-1\]\_s*' ..
+    '12 OBJ_MEMBER 2\_s*' ..
+    '13 STORE $4\_s*' ..
+    'var gl = \[Color.Green.name, Color.Green.ordinal\]\_s*' ..
+    '14 LOAD CLASSMEMBER Color.Green\_s*' ..
+    '15 OBJ_MEMBER 0\_s*' ..
+    '16 LOAD CLASSMEMBER Color.Green\_s*' ..
+    '17 OBJ_MEMBER 1\_s*' ..
+    '18 NEWLIST size 2\_s*' ..
+    '19 STORE $5\_s*' ..
+    'return \[r, l, n, o, v, gl\]\_s*' ..
+    '20 LOAD $0\_s*' ..
+    '21 LOAD $1\_s*' ..
+    '22 LOAD $2\_s*' ..
+    '23 LOAD $3\_s*' ..
+    '24 LOAD $4\_s*' ..
+    '25 LOAD $5\_s*' ..
+    '26 NEWLIST size 6\_s*' ..
+    '27 RETURN', g:instr)
+  # the OBJ_MEMBER indexes above select these values
+  assert_equal('enum Color.Red {name: ''Red'', ordinal: 0, val: 1}',
+    string(g:result[0]))
+  assert_equal(2, len(g:result[1]))
+  assert_equal(['Green', 1, 2, ['Green', 1]], g:result[2 : ])
+
+  unlet g:instr g:result
+enddef
+
+" Disassemble instructions for comparing enum values
+def Test_disassemble_enum_compare()
+  var lines =<< trim END
+    vim9script
+    enum Color
+      Red, Green
+    endenum
+    def Foo(a: Color, b: Color): list<bool>
+      return [a == b, a != b, a is b, a isnot b, a == Color.Red]
+    enddef
+    g:instr = execute('disassemble Foo')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d*_Foo\_s*' ..
+    'return \[a == b, a != b, a is b, a isnot b, a == Color.Red\]\_s*' ..
+    '0 LOAD arg\[-2\]\_s*' ..
+    '1 LOAD arg\[-1\]\_s*' ..
+    '2 COMPAREOBJECT ==\_s*' ..
+    '3 LOAD arg\[-2\]\_s*' ..
+    '4 LOAD arg\[-1\]\_s*' ..
+    '5 COMPAREOBJECT !=\_s*' ..
+    '6 LOAD arg\[-2\]\_s*' ..
+    '7 LOAD arg\[-1\]\_s*' ..
+    '8 COMPAREOBJECT is\_s*' ..
+    '9 LOAD arg\[-2\]\_s*' ..
+    '10 LOAD arg\[-1\]\_s*' ..
+    '11 COMPAREOBJECT isnot\_s*' ..
+    '12 LOAD arg\[-2\]\_s*' ..
+    '13 LOAD CLASSMEMBER Color.Red\_s*' ..
+    '14 COMPAREOBJECT ==\_s*' ..
+    '15 NEWLIST size 5\_s*' ..
+    '16 RETURN', g:instr)
+
+  unlet g:instr
+enddef
+
+" Disassemble instructions for an enum constructor.  The "name" and "ordinal"
+" object variables (index 0 and 1) are set when the object is created, the
+" constructor only initializes the other object variables.  The constructor can
+" only be used while the enum values are initialized, so it is disassembled in
+" a class variable initializer.
+def Test_disassemble_enum_constructor()
+  # default constructor
+  var lines =<< trim END
+    vim9script
+    enum Shape
+      Circle, Square
+      var sides: number = 4
+      static var instr = execute('disassemble Shape.new')
+    endenum
+    g:instr = Shape.instr
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('new\_s*' ..
+    '0 NEW Shape size \d\+\_s*' ..
+    '1 PUSHNR 4\_s*' ..
+    '2 STORE_THIS 2\_s*' ..
+    'ifargisset 0 this.sides = sides\_s*' ..
+    '3 JUMP_IF_ARG_NOT_SET arg\[-1\] -> 8\_s*' ..
+    '4 LOAD arg\[-1\]\_s*' ..
+    '5 PUSHNR 2\_s*' ..
+    '6 LOAD $0\_s*' ..
+    '7 STOREINDEX object\_s*' ..
+    '8 RETURN object', g:instr)
+
+  # custom constructor
+  lines =<< trim END
+    vim9script
+    enum Color
+      Red(1, 'r'), Green(2, 'g')
+      var val: number
+      var tag: string
+      def new(this.val, t: string)
+        this.tag = t .. '!'
+      enddef
+      static var instr = execute('disassemble Color.new')
+    endenum
+    g:instr = Color.instr
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('new\_s*' ..
+    '0 NEW Color size \d\+\_s*' ..
+    '1 PUSHNR 0\_s*' ..
+    '2 STORE_THIS 2\_s*' ..
+    '3 PUSHS "\[NULL\]"\_s*' ..
+    '4 STORE_THIS 3\_s*' ..
+    'this.val = val\_s*' ..
+    '5 LOAD arg\[-2\]\_s*' ..
+    '6 PUSHNR 2\_s*' ..
+    '7 LOAD $0\_s*' ..
+    '8 STOREINDEX object\_s*' ..
+    'this.tag = t .. ''!''\_s*' ..
+    '9 LOAD arg\[-1\]\_s*' ..
+    '10 PUSHS "!"\_s*' ..
+    '11 CONCAT size 2\_s*' ..
+    '12 PUSHNR 3\_s*' ..
+    '13 LOAD $0\_s*' ..
+    '14 STOREINDEX object\_s*' ..
+    '15 RETURN object', g:instr)
+
+  unlet g:instr
+enddef
+
+" Disassemble instructions for enum object methods and class methods, and for
+" calling them
+def Test_disassemble_enum_method()
+  var lines =<< trim END
+    vim9script
+    enum Color
+      Red(1), Green(2)
+      var val: number
+      static var count: number = 0
+      def Get(): number
+        return this.val + this.ordinal
+      enddef
+      def Name(): string
+        return this.name
+      enddef
+      static def Inc(): number
+        count += 1
+        return count
+      enddef
+      def All(): list<any>
+        return [values, Red, Color.Red.Get()]
+      enddef
+    endenum
+    def Foo(c: Color): number
+      return c.Get() + Color.Inc()
+    enddef
+    g:instr1 = execute('disassemble Color.Get')
+    g:instr2 = execute('disassemble Color.Name')
+    g:instr3 = execute('disassemble Color.Inc')
+    g:instr4 = execute('disassemble Foo')
+    g:instr5 = execute('disassemble Color.All')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('Get\_s*' ..
+    'return this.val + this.ordinal\_s*' ..
+    '0 LOAD $0\_s*' ..
+    '1 OBJ_MEMBER 2\_s*' ..
+    '2 LOAD $0\_s*' ..
+    '3 OBJ_MEMBER 1\_s*' ..
+    '4 OPNR +\_s*' ..
+    '5 RETURN', g:instr1)
+  assert_match('Name\_s*' ..
+    'return this.name\_s*' ..
+    '0 LOAD $0\_s*' ..
+    '1 OBJ_MEMBER 0\_s*' ..
+    '2 RETURN', g:instr2)
+  assert_match('Inc\_s*' ..
+    'count += 1\_s*' ..
+    '0 LOAD CLASSMEMBER Color.count\_s*' ..
+    '1 PUSHNR 1\_s*' ..
+    '2 OPNR +\_s*' ..
+    '3 STORE CLASSMEMBER Color.count\_s*' ..
+    'return count\_s*' ..
+    '4 LOAD CLASSMEMBER Color.count\_s*' ..
+    '5 RETURN', g:instr3)
+  assert_match('<SNR>\d*_Foo\_s*' ..
+    'return c.Get() + Color.Inc()\_s*' ..
+    '0 LOAD arg\[-1\]\_s*' ..
+    '1 DCALL Get(argc 0)\_s*' ..
+    '2 DCALL Inc(argc 0)\_s*' ..
+    '3 OPNR +\_s*' ..
+    '4 RETURN', g:instr4)
+  # "values" and an enum value without the enum name inside an enum method
+  assert_match('All\_s*' ..
+    'return \[values, Red, Color.Red.Get()\]\_s*' ..
+    '0 LOAD CLASSMEMBER Color.values\_s*' ..
+    '1 LOAD CLASSMEMBER Color.Red\_s*' ..
+    '2 LOAD CLASSMEMBER Color.Red\_s*' ..
+    '3 DCALL Get(argc 0)\_s*' ..
+    '4 NEWLIST size 3\_s*' ..
+    '5 RETURN', g:instr5)
+
+  unlet g:instr1 g:instr2 g:instr3 g:instr4 g:instr5
+enddef
+
+" Disassemble instructions for using an interface implemented by an enum.  The
+" "name" and "ordinal" object variables come first in an enum, so the interface
+" variable index differs from the enum object variable index.
+def Test_disassemble_enum_interface()
+  var lines =<< trim END
+    vim9script
+    interface I
+      var val: number
+      def Get(): number
+    endinterface
+    enum Color implements I
+      Red(1), Green(2)
+      var val: number
+      def Get(): number
+        return this.val
+      enddef
+    endenum
+    def Foo(i: I, c: Color): list<number>
+      return [i.val + i.Get(), c.val]
+    enddef
+    g:instr = execute('disassemble Foo')
+    g:result = Foo(Color.Green, Color.Red)
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d*_Foo\_s*' ..
+    'return \[i.val + i.Get(), c.val\]\_s*' ..
+    '0 LOAD arg\[-2\]\_s*' ..
+    '1 ITF_MEMBER 0 on I\_s*' ..
+    '2 LOAD arg\[-2\]\_s*' ..
+    '3 METHODCALL I.Get(argc 0)\_s*' ..
+    '4 OPNR +\_s*' ..
+    '5 LOAD arg\[-1\]\_s*' ..
+    '6 OBJ_MEMBER 2\_s*' ..
+    '7 NEWLIST size 2\_s*' ..
+    '8 RETURN', g:instr)
+  # ITF_MEMBER 0 must get the enum object variable at index 2
+  assert_equal([4, 1], g:result)
+
+  unlet g:instr g:result
+enddef
+
+" Disassemble instructions for an enum type check and an enum default argument
+def Test_disassemble_enum_type()
+  var lines =<< trim END
+    vim9script
+    enum Color
+      Red, Green
+    endenum
+    def Foo(a: any): Color
+      var c: Color = a
+      return c
+    enddef
+    def Bar(c: Color = Color.Green): Color
+      return c
+    enddef
+    g:instr1 = execute('disassemble Foo')
+    g:instr2 = execute('disassemble Bar')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d*_Foo\_s*' ..
+    'var c: Color = a\_s*' ..
+    '0 LOAD arg\[-1\]\_s*' ..
+    '1 CHECKTYPE enum<Color> stack\[-1\]\_s*' ..
+    '2 STORE $0\_s*' ..
+    'return c\_s*' ..
+    '3 LOAD $0\_s*' ..
+    '4 RETURN', g:instr1)
+  assert_match('<SNR>\d*_Bar\_s*' ..
+    'c = Color.Green\_s*' ..
+    '0 JUMP_IF_ARG_SET arg\[-1\] -> 3\_s*' ..
+    '1 LOAD CLASSMEMBER Color.Green\_s*' ..
+    '2 STORE arg\[-1\]\_s*' ..
+    'return c\_s*' ..
+    '3 LOAD arg\[-1\]\_s*' ..
+    '4 RETURN', g:instr2)
+
+  unlet g:instr1 g:instr2
+enddef
+
+" Disassemble instructions for using an imported enum
+def Test_disassemble_enum_import()
+  var lines =<< trim END
+    vim9script
+    export enum Color
+      Red, Green
+    endenum
+  END
+  writefile(lines, 'Xdisassemble_enum.vim', 'D')
+
+  lines =<< trim END
+    vim9script
+    import './Xdisassemble_enum.vim' as m
+    def Foo(): list<m.Color>
+      var c: m.Color = m.Color.Green
+      return m.Color.values
+    enddef
+    g:instr = execute('disassemble Foo')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d*_Foo\_s*' ..
+    'var c: m.Color = m.Color.Green\_s*' ..
+    '0 LOAD CLASSMEMBER Color.Green\_s*' ..
+    '1 STORE $0\_s*' ..
+    'return m.Color.values\_s*' ..
+    '2 LOAD CLASSMEMBER Color.values\_s*' ..
+    '3 RETURN', g:instr)
+
+  unlet g:instr
+enddef
+
+def Test_disassemble_bang()
+  assert_fails(":disassemble!", "E477:")
 enddef
 
 " vim: ts=8 sw=2 sts=2 expandtab tw=80 fdm=marker

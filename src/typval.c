@@ -1124,8 +1124,9 @@ check_for_object_arg(typval_T *args, int idx)
     static int
 tv_class_alias(typval_T *tv)
 {
-    return tv->v_type == VAR_TYPEALIAS &&
-			tv->vval.v_typealias->ta_type->tt_type == VAR_OBJECT;
+    return tv->v_type == VAR_TYPEALIAS
+		&& tv->vval.v_typealias->ta_type->tt_type == VAR_OBJECT
+		&& tv->vval.v_typealias->ta_type->tt_class != NULL;
 }
 
 /*
@@ -1881,6 +1882,16 @@ typval_compare_object(
 	int	    *res)
 {
     int res_match = type == EXPR_EQUAL || type == EXPR_IS ? TRUE : FALSE;
+
+    // Objects can only be compared for being equal or the same.  The check
+    // for an expression is done when compiling and evaluating it, this is
+    // for other callers, e.g. max() and min(), and in a legacy script.
+    if (type != EXPR_EQUAL && type != EXPR_NEQUAL
+	    && type != EXPR_IS && type != EXPR_ISNOT)
+    {
+	semsg(_(e_invalid_operation_for_str), vartype_name(VAR_OBJECT));
+	return FAIL;
+    }
 
     if (tv1->vval.v_object == NULL && tv2->vval.v_object == NULL)
     {
