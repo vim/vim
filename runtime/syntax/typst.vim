@@ -258,9 +258,11 @@ syntax cluster typstMath
       \ ,typstMathFunction
       \ ,typstMathNumber
       \ ,typstMathSymbol
+      \ ,typstMathAlignPoint
       \ ,typstMathBold
       \ ,typstMathScripts
       \ ,typstMathQuote
+      \ ,typstMarkupLinebreak
       \ ,@typstComment
 
 syntax match typstMathIdentifier
@@ -272,6 +274,9 @@ syntax match typstMathFunction
 syntax match typstMathNumber
       \ contained
       \ /\v\d+%(\.\d+)?/
+syntax match typstMathAlignPoint
+      \ contained
+      \ /\\\@<!&/
 syntax region typstMathQuote
       \ matchgroup=String start=/"/ skip=/\\"/ end=/"/
       \ contained
@@ -297,6 +302,7 @@ hi def link typstMathIdentifier Identifier
 hi def link typstMathFunction Statement
 hi def link typstMathNumber Number
 hi def link typstMathSymbol Statement
+hi def link typstMathAlignPoint Special
 hi def link typstMathDollar Special
 
 hi def link typstExprStart Special
