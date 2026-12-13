@@ -27,9 +27,12 @@ syntax cluster typstExpr
       \ ,typstExprVar
       \ ,typstExprOpSym
       \ ,typstExprOp
+      \ ,typstMathBlock
       \ ,@typstComment
 
+" hash expr
 syntax match typstExprStart /#/ nextgroup=@typstExpr,typstExprBareVar
+
 syntax match typstExprDot /\./
       \ contained
       \ nextgroup=@typstExpr
@@ -47,7 +50,7 @@ syntax match typstExprVar /\k\+/
 syntax region typstExprCollection
       \ skipwhite
       \ contained
-      \ contains=@typstExpr,typstMarkupMath
+      \ contains=@typstExpr
       \ nextgroup=typstExprOp,typstExprOpSym,@typstExpr
       \ matchgroup=typstExprParen
       \ start=/(/
@@ -83,7 +86,7 @@ syntax region typstExprContentBlock
       \ skipwhite
       \ contained
       \ extend
-      \ contains=@typstMarkup,typstExprStart,typstMarkupMath
+      \ contains=@typstMarkup,typstExprStart
       \ nextgroup=@typstExpr
       \ matchgroup=typstExprBracket
       \ start=/\[/
@@ -124,10 +127,6 @@ syntax match typstExprLabel
       \ contained
       \ /\v\<\K%(\k*-*)*\>/
 
-syntax region typstMarkupDollar
-      \ matchgroup=typstMarkupDollar start=/\\\@1<!\$/ end=/\\\@1<!\$/
-      \ contains=@typstMath
-
 
 syntax cluster typstMarkup
       \ contains=typstMarkupRawInline
@@ -145,12 +144,12 @@ syntax cluster typstMarkup
       \ ,typstMarkupBackslash
       \ ,typstMarkupLinebreak
       \ ,typstMarkupNonbreakingSpace
-      \ ,@typstMarkupDollar
       \ ,typstMarkupShy
       \ ,typstMarkupDash
       \ ,typstMarkupEllipsis
       \ ,typstMarkupBackslash
       \ ,typstMarkupEscape
+      \ ,typstMathBlock
 
 syntax region typstMarkupRawInline
       \ matchgroup=typstMarkupRawDelimiter
@@ -246,13 +245,15 @@ syntax match typstMarkupDash /-\{2,3}/
 syntax match typstMarkupEllipsis /\.\.\./
 syntax match typstMarkupEscape /\\./
 
-syntax region typstMarkupMath
-      \ matchgroup=typstMarkupDollar start=/\\\@1<!\$/ end=/\\\@1<!\$/
-      \ contains=@typstMath
 
 " Math
+syntax region typstMathBlock
+      \ matchgroup=typstMathDollar
+      \ start=/\\\@1<!\$/ end=/\\\@1<!\$/
+      \ contains=@typstMath
+
 syntax cluster typstMath
-      \ contains=@typstHashtag
+      \ contains=typstExprStart
       \ ,typstMathIdentifier
       \ ,typstMathFunction
       \ ,typstMathNumber
@@ -296,6 +297,7 @@ hi def link typstMathIdentifier Identifier
 hi def link typstMathFunction Statement
 hi def link typstMathNumber Number
 hi def link typstMathSymbol Statement
+hi def link typstMathDollar Special
 
 hi def link typstExprStart Special
 hi def link typstExprOp Statement
@@ -310,7 +312,6 @@ hi def link typstExprString String
 hi def link typstExprLabel Structure
 
 hi def link typstMarkupRawDelimiter Special
-hi def link typstMarkupDollar Special
 hi def link typstMarkupLabel PreProc
 hi def link typstMarkupReference Special
 hi def link typstMarkupBulletList PreProc
