@@ -567,7 +567,7 @@ Usually thee best time to see thee flowers is in thee spring.
  1. `<C-g>`{normal}     displays your location and the file status.
     `G`{normal}         moves to the end of the file.
      number `G`{normal} moves to that line number.
-    `gg`{normal}        moves to the first line.
+    `gg`{normal}        moves to the beginning of the file.
 
  2. Typing `/`{normal} followed by a phrase searches FORWARD for the phrase.
     Typing `?`{normal} followed by a phrase searches BACKWARD for the phrase.
