@@ -749,9 +749,8 @@ other extensions such as .for.
 
 Program units ~
 Indenting of program units (subroutines, functions, modules, and program
-blocks) can be increased by setting the variable fortran_indent_more and can
-be decreased by setting the variable fortran_indent_less.  These variables
-can be set for all fortran files in your .vimrc as follows >
+blocks) can be prevented by setting the variable fortran_indent_less.  These
+variables can be set for all fortran files in your .vimrc as follows >
 
   let fortran_indent_less=1
 
