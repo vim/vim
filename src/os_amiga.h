@@ -208,6 +208,7 @@ int setenv(const char *, const char *);
 #endif
 
 #define mch_remove(x) remove((char *)(x))
+#define mch_rmdir(x) rmdir((char *)(x))
 #define mch_rename(src, dst) rename(src, dst)
 #define mch_chdir(s) chdir(s)
 #define vim_mkdir(x, y) mch_mkdir(x)
