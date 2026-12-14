@@ -130,7 +130,7 @@ jobs:
           update: true
           install: tar
           pacboy: >-
-            make:p ${{ matrix.msystem == 'CLANG64' && 'clang:p' || 'gcc:p' }}
+            make:p ${{ matrix.msystem == 'CLANG64' && 'clang:p' || 'gcc:p' }} libxpm:p
           msystem: ${{ env.MSYSTEM }}
           release: false
 
@@ -258,17 +258,19 @@ jobs:
             mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++' || '' }} \
               FEATURES=${{ matrix.features }} \
               GUI=$GUI IME=yes ICONV=yes VIMDLL=${{ matrix.VIMDLL }} \
+              XPM="${MINGW_PREFIX}" \
               DYNAMIC_LUA=yes LUA=${LUA_DIR_SLASH} \
               DYNAMIC_PYTHON=yes PYTHON=${PYTHON_DIR} \
               DYNAMIC_PYTHON3=yes PYTHON3=${PYTHON3_DIR} \
               DYNAMIC_PYTHON3_STABLE_ABI=${PYTHON3_STABLE} \
               DYNAMIC_SODIUM=yes SODIUM=${SODIUM_DIR_SLASH} \
-              STATIC_STDCPLUS=no COVERAGE=${{ matrix.coverage }}
+              STATIC_STDCPLUS=yes COVERAGE=${{ matrix.coverage }}
           else
             mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++' || '' }} \
               FEATURES=${{ matrix.features }} \
               GUI=$GUI IME=yes ICONV=yes VIMDLL=${{ matrix.VIMDLL }} \
-              STATIC_STDCPLUS=no
+              XPM="${MINGW_PREFIX}" \
+              STATIC_STDCPLUS=yes
           fi
 
       - name: Check version
