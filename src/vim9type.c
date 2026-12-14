@@ -1316,6 +1316,10 @@ check_tuple_type_maybe(
 	else
 	    actual_type = actual->tt_args[i];
 
+	// A tuple item is not converted.  It must be a bool (like a list item).
+	if (exp_type->tt_type == VAR_BOOL && actual_type->tt_type == VAR_NUMBER)
+	    return FAIL;
+
 	// An item with type "any" is checked at runtime
 	int r = check_type_maybe(exp_type, actual_type, FALSE, where);
 	if (r == FAIL)
