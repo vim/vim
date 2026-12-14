@@ -5128,6 +5128,9 @@ compile_dfunc_ufunc_cleanup(
 	emsg(_(e_compiling_def_function_failed));
 }
 
+// Nesting of compiling generic functions, see compile_def_function().
+static int generic_compile_depth = 0;
+
 /*
  * After ex_function() has collected all the function lines: parse and compile
  * the lines into instructions.
@@ -5160,6 +5163,20 @@ compile_def_function(
     int		save_cmod_flags = cmdmod.cmod_flags;
     int		do_estack_push;
     int		new_def_function = FALSE;
+    int		is_generic = IS_GENERIC_FUNC(ufunc);
+
+    // Compiling a generic function instance may compile another one, e.g.
+    // with a type argument that is nested deeper each time.  Limit this
+    // like a recursive function call.
+    if (is_generic)
+    {
+	if (generic_compile_depth >= p_mfd)
+	{
+	    emsg(_(e_function_call_depth_is_higher_than_maxfuncdepth));
+	    return FAIL;
+	}
+	++generic_compile_depth;
+    }
 
     // allocated lines are freed at the end
     ga_init2(&lines_to_free, sizeof(char_u *), 50);
@@ -5167,7 +5184,11 @@ compile_def_function(
     // Initialize the ufunc and the compilation context
     if (compile_dfunc_ufunc_init(ufunc, outer_cctx, compile_type,
 						&new_def_function) == FAIL)
+    {
+	if (is_generic)
+	    --generic_compile_depth;
 	return FAIL;
+    }
 
     compile_dfunc_cctx_init(&cctx, outer_cctx, ufunc, compile_type);
 
@@ -5261,6 +5282,8 @@ erret:
     ga_clear_strings(&lines_to_free);
     free_locals(&cctx);
     ga_clear(&cctx.ctx_type_stack);
+    if (is_generic)
+	--generic_compile_depth;
     return ret;
 }
 
