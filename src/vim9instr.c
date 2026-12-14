@@ -1931,6 +1931,7 @@ generate_LISTAPPEND(cctx_T *cctx)
     type_T	*list_type;
     type_T	*item_type;
     type_T	*expected;
+    type2_T	*typep;
 
     // Caller already checked that list_type is a list.
     // For checking the item type we use the declared type of the list and the
@@ -1942,11 +1943,29 @@ generate_LISTAPPEND(cctx_T *cctx)
     expected = list_type->tt_member;
     if (need_type(item_type, expected, 0, -1, 0, cctx, FALSE, FALSE) == FAIL)
 	return FAIL;
+    // a runtime type check changes the type
+    item_type = get_type_on_stack(cctx, 0);
 
     if (generate_instr(cctx, ISN_LISTAPPEND) == NULL)
 	return FAIL;
 
     --cctx->ctx_type_stack.ga_len;	    // drop the argument
+
+    // Appending an item to a List variable may change the variable type.
+    // e.g. after adding a string to [1, 2] the current type is no longer
+    // list<number>.  Update the type if it changed.
+    typep = ((type2_T *)cctx->ctx_type_stack.ga_data)
+					    + cctx->ctx_type_stack.ga_len - 1;
+    if (typep->type_curr->tt_type == VAR_LIST
+	    && typep->type_curr->tt_member != NULL
+	    && !equal_type(typep->type_curr->tt_member, item_type, 0))
+    {
+	type_T	*member;
+
+	common_type(typep->type_curr->tt_member, item_type, &member,
+							cctx->ctx_type_list);
+	typep->type_curr = get_list_type(member, cctx->ctx_type_list);
+    }
     return OK;
 }
 
