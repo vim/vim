@@ -1780,7 +1780,8 @@ enum_parse_values(
 	char_u *eni_name_start = p;
 	char_u *eni_name_end = to_name_end(p, FALSE);
 
-	if (is_duplicate_enum(gap, eni_name_start, eni_name_end))
+	if (is_duplicate_enum(gap, eni_name_start, eni_name_end)
+		|| is_reserved_varname(eni_name_start, eni_name_end))
 	    break;
 
 	// "values" is the class variable with the List of enum values

@@ -301,6 +301,12 @@ def Test_enum_parse()
   END
   v9.CheckSourceFailure(lines, 'E1418: Invalid enum value declaration: _Apple, Orange', 3)
 
+  # enum value with a reserved name
+  for name in ['this', 'super', 'true', 'null_list']
+    lines = ['vim9script', 'enum Fruit', $'  Apple, {name}', 'endenum']
+    v9.CheckSourceFailure(lines, $'E1034: Cannot use reserved name {name}', 3)
+  endfor
+
   # Additional command after "enumvalue"
   lines =<< trim END
     vim9script
