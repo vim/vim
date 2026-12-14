@@ -2032,6 +2032,29 @@ def Test_generic_function_call_nested()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" A global generic function defined in a :def function can be called, also
+" after the script is sourced again (its types were freed, ASan only).
+func Test_generic_global_func_defined_in_def()
+  let lines =<< trim END
+    vim9script
+    def Outer()
+      def g:NGen<T>(a: T): T
+        return a
+      enddef
+    enddef
+    if !exists('*g:NGen')
+      Outer()
+    endif
+  END
+  call writefile(lines, 'XngenScript.vim', 'D')
+  source XngenScript.vim
+  vim9cmd assert_equal(5, g:NGen<number>(5))
+  source XngenScript.vim
+  vim9cmd assert_equal('func(string): string', typename(g:NGen<string>))
+  vim9cmd assert_equal('a', g:NGen<string>('a'))
+  delfunction g:NGen
+endfunc
+
 " Test for an imported generic function foo#MyFunc<T>
 def Test_generic_import()
   var lines =<< trim END
