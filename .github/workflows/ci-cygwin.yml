@@ -75,6 +75,7 @@ jobs:
             libncurses-devel
             libtool
             make
+            perl
 
       - name: Set up environment
         run: |
