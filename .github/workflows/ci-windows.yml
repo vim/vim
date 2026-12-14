@@ -263,12 +263,12 @@ jobs:
               DYNAMIC_PYTHON3=yes PYTHON3=${PYTHON3_DIR} \
               DYNAMIC_PYTHON3_STABLE_ABI=${PYTHON3_STABLE} \
               DYNAMIC_SODIUM=yes SODIUM=${SODIUM_DIR_SLASH} \
-              STATIC_STDCPLUS=yes COVERAGE=${{ matrix.coverage }}
+              STATIC_STDCPLUS=no COVERAGE=${{ matrix.coverage }}
           else
             mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++' || '' }} \
               FEATURES=${{ matrix.features }} \
               GUI=$GUI IME=yes ICONV=yes VIMDLL=${{ matrix.VIMDLL }} \
-              STATIC_STDCPLUS=yes
+              STATIC_STDCPLUS=no
           fi
 
       - name: Check version
