@@ -130,7 +130,7 @@ jobs:
           update: true
           install: tar
           pacboy: >-
-            make:p ${{ matrix.msystem == 'CLANG64' && 'clang:p' || 'gcc:p' }} libxpm:p
+            make:p ${{ matrix.msystem == 'CLANG64' && 'clang:p' || 'gcc:p' }} xpm-nox:p
           msystem: ${{ env.MSYSTEM }}
           release: false
 
