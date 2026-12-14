@@ -1707,6 +1707,34 @@ def Test_assignment_vim9script()
   v9.CheckScriptFailure(lines, 'E1012: Type mismatch; expected number but got string')
 enddef
 
+" An assignment that gives an error for missing white space is not done.
+def Test_assignment_white_space_error_not_done()
+  var lines =<< trim END
+    vim9script
+    g:wsvar = 0
+    try
+      g:wsvar =1
+    catch /E1004:/
+    endtry
+    assert_equal(0, g:wsvar)
+    silent! g:wsvar =2
+    assert_equal(0, g:wsvar)
+    silent! var wsdecl =3
+    assert_false(exists('wsdecl'))
+    unlet g:wsvar
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    func LegacyWhiteSpace()
+      silent! vim9cmd var x =1
+      return exists('x')
+    endfunc
+    call assert_equal(0, LegacyWhiteSpace())
+  END
+  v9.CheckSourceScriptSuccess(lines)
+enddef
+
 def Mess(): string
   v:foldstart = 123
   return 'xxx'
