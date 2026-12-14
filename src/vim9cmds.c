@@ -314,8 +314,8 @@ compile_lock_unlock(
 	    ret = generate_EXEC_copy(cctx, isn, buf);
 
 	vim_free(buf);
-	*name_end = cc;
     }
+    *name_end = cc;
     return ret;
 }
 
