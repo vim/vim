@@ -7667,10 +7667,11 @@ A jump table for the options with a short description can be found at |Q_op|.
 						*'scrolloffpad'* *'sop'*
 'scrolloffpad' 'sop'	number	(default 0)
 			global or local to window |global-local|
-	When 'scrolloff' and 'scrolloffpad' are greater than zero, allow
-	the cursor to remain centered when at the end of the file.
-	Normally, 'scrolloff' will not keep the cursor centered at the
-	end of the file.
+	When 'scrolloffpad' is enabled, empty screen lines past the end of the
+	file count towards the 'scrolloff' margin below the cursor.  For
+	example, with 'scrolloff' set to 5, moving down to the last line can
+	leave five empty lines below it.  A large 'scrolloff' value keeps the
+	cursor near the middle of the window even at the end of the file.
 
 	A value of 0 disables this feature.  Any value above 0 enables it.
 	For a window-local value, -1 means to use the global value.

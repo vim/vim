@@ -21,7 +21,8 @@
 
 static void redraw_for_cursorline(win_T *wp);
 static int scrolljump_value(void);
-static int check_top_offset(void);
+static int check_top_offset(bool eof_pressure);
+static void scroll_cursor_center(int atend, int prefer_above, long off);
 static void curs_rows(win_T *wp);
 
 typedef struct
@@ -346,8 +347,8 @@ use_scrolloffpad(void)
 }
 
 /*
- * Return TRUE when there are not enough real buffer lines below "lnum" to
- * satisfy the requested "so" context.
+ * Return TRUE when fewer than "so" lines remain below "lnum", counting
+ * each closed fold as one line.  Wrapping is handled when placing the cursor.
  */
     static bool
 scrolloffpad_eof_pressure(linenr_T lnum, long so)
@@ -355,8 +356,26 @@ scrolloffpad_eof_pressure(linenr_T lnum, long so)
     if (!use_scrolloffpad() || so <= 0)
 	return false;
 
+    linenr_T last = curbuf->b_ml.ml_line_count;
+
     // Use subtraction to avoid signed overflow in "lnum + so".
-    return lnum > curbuf->b_ml.ml_line_count - so;
+    if (lnum > last - so)
+	return true;
+#ifdef FEAT_FOLDING
+    // Only look ahead as far as one window, even for a very large 'so'.
+    if (hasAnyFolding(curwin))
+    {
+	long count = MIN(so, curwin->w_height);
+	while (count-- > 0)
+	{
+	    (void)hasFolding(lnum, NULL, &lnum);
+	    if (lnum >= last)
+		return true;
+	    ++lnum;
+	}
+    }
+#endif
+    return false;
 }
 
 /*
@@ -433,7 +452,7 @@ update_topline(void)
 	    // scrolling down is never needed.
 	    if (curwin->w_cursor.lnum < curwin->w_topline)
 		check_topline = TRUE;
-	    else if (check_top_offset())
+	    else if (check_top_offset(eof_pressure))
 		check_topline = TRUE;
 	    else if (curwin->w_skipcol > 0
 				 && curwin->w_cursor.lnum == curwin->w_topline)
@@ -487,10 +506,8 @@ update_topline(void)
 	    // cursor in the middle of the window.  Otherwise put the cursor
 	    // near the top of the window.
 	    int min_scroll = scrolljump_value();
-	    if (eof_pressure)
-		scroll_cursor_halfway(TRUE, TRUE);
-	    else if (n >= halfheight && min_scroll < halfheight)
-		scroll_cursor_halfway(FALSE, FALSE);
+	    if (n >= halfheight && min_scroll < halfheight)
+		scroll_cursor_center(eof_pressure, eof_pressure, *so_ptr);
 	    else
 	    {
 		scroll_cursor_top(min_scroll, FALSE);
@@ -518,7 +535,8 @@ update_topline(void)
      */
     if (check_botline)
     {
-	if (!(curwin->w_valid & VALID_BOTLINE_AP))
+	// EOF padding depends on the exact number of empty rows.
+	if (eof_pressure || !(curwin->w_valid & VALID_BOTLINE_AP))
 	    validate_botline();
 
 	if (curwin->w_botline <= curbuf->b_ml.ml_line_count || use_scrolloffpad())
@@ -537,7 +555,7 @@ update_topline(void)
 		    // Cursor is (a few lines) above botline, check if there
 		    // are 'scrolloff' window lines below the cursor.
 		    // If not, need to scroll.
-		    n = eof_pressure ? 0 : curwin->w_empty_rows;
+		    n = curwin->w_empty_rows;
 		    loff.lnum = curwin->w_cursor.lnum;
 #ifdef FEAT_FOLDING
 		    // In a fold go to its last line.
@@ -560,7 +578,7 @@ update_topline(void)
 			    break;
 			botline_forw(&loff);
 		    }
-		    if (n >= *so_ptr && !eof_pressure)
+		    if (n >= *so_ptr)
 			// sufficient context, no need to scroll
 			check_botline = FALSE;
 		}
@@ -568,7 +586,9 @@ update_topline(void)
 		    // sufficient context, no need to scroll
 		    check_botline = FALSE;
 	    }
-	    if (check_botline)
+	    if (check_botline && eof_pressure)
+		scroll_cursor_center(TRUE, TRUE, *so_ptr);
+	    else if (check_botline)
 	    {
 #ifdef FEAT_FOLDING
 		if (hasAnyFolding(curwin))
@@ -592,14 +612,9 @@ update_topline(void)
 		    line_count = curwin->w_cursor.lnum - curwin->w_botline
 								 + 1 + *so_ptr;
 		if (line_count <= curwin->w_height + 1)
-		{
-		    if (eof_pressure)
-			scroll_cursor_halfway(TRUE, TRUE);
-		    else
-			scroll_cursor_bot(scrolljump_value(), FALSE);
-		}
+		    scroll_cursor_bot(scrolljump_value(), FALSE);
 		else
-		    scroll_cursor_halfway(eof_pressure, eof_pressure);
+		    scroll_cursor_center(FALSE, FALSE, *so_ptr);
 	    }
 	}
     }
@@ -649,7 +664,7 @@ scrolljump_value(void)
  * current window.
  */
     static int
-check_top_offset(void)
+check_top_offset(bool eof_pressure)
 {
     lineoff_T	loff;
     int		n;
@@ -679,7 +694,13 @@ check_top_offset(void)
 #endif
 		    )
 		break;
-	    n += loff.height;
+	    // The first line may be partly hidden by 'smoothscroll'.
+	    if (eof_pressure && loff.lnum == curwin->w_topline
+		    && curwin->w_skipcol > 0)
+		n += PLINES_WIN_NOFILL(curwin, loff.lnum, FALSE)
+					- adjust_plines_for_skipcol(curwin);
+	    else
+		n += loff.height;
 	}
 	if (n < so)
 	    return TRUE;
@@ -741,6 +762,15 @@ check_cursor_moved(win_T *wp)
 	     || wp->w_cursor.coladd != wp->w_valid_cursor.coladd)
     {
 	wp->w_valid &= ~(VALID_WROW|VALID_WCOL|VALID_VIRTCOL);
+	// Moving within a partially visible wrapped line can move the
+	// cursor past the bottom of the window without changing its lnum.
+	if (wp->w_p_wrap && wp->w_p_sms && (dy_flags & DY_LASTLINE)
+		&& (wp->w_cursor.lnum == wp->w_botline
+		    || (!(wp->w_valid & VALID_BOTLINE)
+			&& (wp->w_valid & VALID_CROW)
+			&& (wp->w_valid & VALID_CHEIGHT)
+			&& wp->w_cline_height > wp->w_height - wp->w_cline_row)))
+	    wp->w_valid &= ~(VALID_TOPLINE | VALID_BOTLINE_AP);
 	wp->w_valid_cursor.col = wp->w_cursor.col;
 	wp->w_valid_leftcol = wp->w_leftcol;
 	wp->w_valid_cursor.coladd = wp->w_cursor.coladd;
@@ -2578,7 +2608,7 @@ scroll_cursor_top(int min_scroll, int always)
      * in a small window.
      */
     if (used > curwin->w_height)
-	scroll_cursor_halfway(FALSE, FALSE);
+	scroll_cursor_center(FALSE, FALSE, always ? 0 : off);
     else
     {
 	/*
@@ -2601,6 +2631,19 @@ scroll_cursor_top(int min_scroll, int always)
 #endif
 	if (curwin->w_topline != old_topline)
 	    reset_skipcol();
+	else if (!always && curwin->w_skipcol > 0 && new_topline == old_topline
+		&& new_topline < curwin->w_cursor.lnum
+		&& scrolloffpad_eof_pressure(curwin->w_cursor.lnum, off))
+	{
+	    // Reveal only the rows needed above the cursor.
+	    int skipcol = skipcol_from_plines(curwin, MAX(0, extra - off));
+
+	    if (skipcol < curwin->w_skipcol)
+	    {
+		curwin->w_skipcol = skipcol;
+		redraw_later(UPD_SOME_VALID);
+	    }
+	}
 	else if (curwin->w_topline == curwin->w_cursor.lnum)
 	{
 	    validate_virtcol();
@@ -2664,6 +2707,18 @@ set_empty_rows(win_T *wp, int used)
 	}
 #endif
     }
+}
+
+/*
+ * Rows below a centered cursor line.  Match the rounding used for the
+ * number of rows above it in scroll_cursor_halfway().
+ */
+    static int
+center_rows_below(int height)
+{
+    int available = curwin->w_height - height;
+
+    return available > 0 ? available - available / 2 : 0;
 }
 
 /*
@@ -2768,6 +2823,10 @@ scroll_cursor_bot(int min_scroll, int set_topbot)
     validate_cheight();
     used = curwin->w_cline_height;
 #endif
+
+    // Use the whole cursor line to balance the margins, even when
+    // 'display' allows the end of this line to be clipped.
+    int below_limit = center_rows_below(used);
 
     if (do_sms && (dy_flags & DY_LASTLINE))
     {
@@ -2938,13 +2997,29 @@ scroll_cursor_bot(int min_scroll, int set_topbot)
      * Scroll up if the cursor is off the bottom of the screen a bit.
      * Otherwise put it at 1/2 of the screen.
      */
-    bool eof_pressure = scrolloffpad_eof_pressure(cln, so);
     if (line_count >= curwin->w_height && line_count > min_scroll)
-	scroll_cursor_halfway(eof_pressure, TRUE);
+    {
+	if (!set_topbot && scrolloffpad_eof_pressure(cln, so))
+	    scroll_cursor_center(TRUE, TRUE, so);
+	else
+	    scroll_cursor_center(FALSE, TRUE, set_topbot ? 0 : so);
+    }
     else if (line_count > 0)
     {
 	if (do_sms)
-	    scrollup(scrolled, TRUE);  // TODO
+	{
+	    // A wrapped line can extend past the margin.  Do not reduce
+	    // the distance needed to bring an off-screen cursor into view.
+	    if (!set_topbot && mouse_dragging == 0 && so > 0
+		    && cln < curwin->w_botline && scrolled > min_scroll)
+	    {
+		int excess = extra - (int)MIN(so, below_limit);
+
+		if (excess > 0)
+		    scrolled -= MIN(excess, scrolled - min_scroll);
+	    }
+	    scrollup(scrolled, TRUE);
+	}
 	else
 	    scrollup(line_count, TRUE);
     }
@@ -2976,6 +3051,17 @@ scroll_cursor_bot(int min_scroll, int set_topbot)
     void
 scroll_cursor_halfway(int atend, int prefer_above)
 {
+    scroll_cursor_center(atend, prefer_above, 0);
+}
+
+/*
+ * "off" is the margin for automatic scrolling.  Explicit commands pass
+ * zero to leave the requested placement alone.
+ */
+    static void
+scroll_cursor_center(int atend, int prefer_above, long off)
+{
+    long	max_below = atend && off > 0 ? off : MAXCOL;
     int		above = 0;
     linenr_T	topline;
     colnr_T	skipcol = 0;
@@ -3008,17 +3094,24 @@ scroll_cursor_halfway(int atend, int prefer_above)
     topline = loff.lnum;
 
     int want_height;
+    int below_remaining = 0;
     int do_sms = curwin->w_p_wrap && curwin->w_p_sms;
     if (do_sms)
     {
 	// 'smoothscroll' and 'wrap' are set
 	if (atend)
 	{
-	    want_height = (curwin->w_height - used) / 2;
+	    int margin = center_rows_below(used);
+
+	    want_height = curwin->w_height - used - (int)MIN(max_below, margin);
 	    used = 0;
 	}
 	else
+	{
 	    want_height = curwin->w_height;
+	    // A wrapped line below the cursor may only fit in part.
+	    below_remaining = off > 0 ? center_rows_below(used) : want_height;
+	}
     }
 
     while (topline > 1)
@@ -3031,10 +3124,12 @@ scroll_cursor_halfway(int atend, int prefer_above)
 	    if (loff.height == MAXCOL)
 		break;
 	    used += loff.height;
-	    if (!atend && boff.lnum < curbuf->b_ml.ml_line_count)
+	    if (below_remaining > 0 && boff.lnum < curbuf->b_ml.ml_line_count)
 	    {
 		botline_forw(&boff);
-		used += boff.height;
+		int h = MIN(boff.height, below_remaining);
+		used += h;
+		below_remaining -= h;
 	    }
 	    if (used > want_height)
 	    {
@@ -3065,20 +3160,29 @@ scroll_cursor_halfway(int atend, int prefer_above)
 	int done = FALSE;
 	for (int round = 1; round <= 2; ++round)
 	{
-	    if (prefer_above ? (round == 2 && below < above)
-			     : (round == 1 && below <= above))
+	    bool enough_below = below >= max_below;
+
+	    if (!enough_below
+		    && (prefer_above ? (round == 2 && below < above)
+				     : (round == 1 && below <= above)))
 	    {
 		// add a line below the cursor
 		if (boff.lnum < curbuf->b_ml.ml_line_count)
 		{
 		    botline_forw(&boff);
-		    used += boff.height;
+		    // A wrapped line can extend past the requested margin.
+		    // Only reserve the rows still needed below the cursor.
+		    int height = boff.height;
+		    if (max_below <= (curwin->w_height - 1) / 2
+			    && height > max_below - below)
+			height = (int)(max_below - below);
+		    used += height;
 		    if (used > curwin->w_height)
 		    {
 			done = TRUE;
 			break;
 		    }
-		    below += boff.height;
+		    below += height;
 		}
 		else
 		{
@@ -3088,8 +3192,8 @@ scroll_cursor_halfway(int atend, int prefer_above)
 		}
 	    }
 
-	    if (prefer_above ? (round == 1 && below >= above)
-			     : (round == 1 && below > above))
+	    if (round == 1 && (enough_below
+			|| (prefer_above ? below >= above : below > above)))
 	    {
 		// add a line above the cursor
 		topline_back(&loff);
@@ -3182,7 +3286,7 @@ cursor_correct(void)
 	    && mouse_dragging == 0)
     {
 	// Missing context below EOF must not move the cursor up.  Automatic
-	// scrolling handles the centering for 'scrolloffpad'.
+	// scrolling handles the padding for 'scrolloffpad'.
 	below_wanted = 0;
 	max_off = (curwin->w_height - 1) / 2;
 	if (above_wanted > max_off)
