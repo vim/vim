@@ -60,14 +60,18 @@ jobs:
       matrix:
         include:
           - { features: HUGE,   toolchain: msvc,  VIMDLL: no,  GUI: no,  arch: x64, python3: stable }
-          - { features: HUGE,   toolchain: mingw, VIMDLL: yes, GUI: yes, arch: x64, python3: stable, coverage: yes }
+          - { features: HUGE,   toolchain: mingw, msystem: UCRT64, VIMDLL: yes, GUI: yes, arch: x64, python3: stable, coverage: yes }
+          - { features: HUGE,   toolchain: mingw, msystem: CLANG64, VIMDLL: yes, GUI: yes, arch: x64, python3: stable }
           - { features: HUGE,   toolchain: msvc,  VIMDLL: no,  GUI: yes, arch: x86 }
-          - { features: HUGE,   toolchain: mingw, VIMDLL: yes, GUI: no,  arch: x64, coverage: yes }
+          - { features: HUGE,   toolchain: mingw, msystem: UCRT64, VIMDLL: yes, GUI: no,  arch: x64, coverage: yes }
+          - { features: HUGE,   toolchain: mingw, msystem: CLANG64, VIMDLL: yes, GUI: no,  arch: x64 }
           - { features: HUGE,   toolchain: msvc,  VIMDLL: no,  GUI: no,  arch: x64, ttytype: conpty }
           - { features: NORMAL, toolchain: msvc,  VIMDLL: yes, GUI: no,  arch: x86 }
-          - { features: NORMAL, toolchain: mingw, VIMDLL: no,  GUI: yes, arch: x64 }
+          - { features: NORMAL, toolchain: mingw, msystem: UCRT64, VIMDLL: no,  GUI: yes, arch: x64 }
+          - { features: NORMAL, toolchain: mingw, msystem: CLANG64, VIMDLL: no,  GUI: yes, arch: x64 }
           - { features: TINY,   toolchain: msvc,  VIMDLL: yes, GUI: yes, arch: x64 }
-          - { features: TINY,   toolchain: mingw, VIMDLL: no,  GUI: no,  arch: x64 }
+          - { features: TINY,   toolchain: mingw, msystem: UCRT64, VIMDLL: no,  GUI: no,  arch: x64 }
+          - { features: TINY,   toolchain: mingw, msystem: CLANG64, VIMDLL: no,  GUI: no,  arch: x64 }
 
     steps:
       - name: Initialize
@@ -83,7 +87,7 @@ jobs:
             echo "VCARCH=amd64" >> $GITHUB_ENV
             echo "WARCH=x64" >> $GITHUB_ENV
             echo "BITS=64" >> $GITHUB_ENV
-            echo "MSYSTEM=MINGW64" >> $GITHUB_ENV
+            echo "MSYSTEM=${{ matrix.msystem || 'UCRT64' }}" >> $GITHUB_ENV
           else
             cygreg=registry32
             pyreg=-32
@@ -126,7 +130,7 @@ jobs:
           update: true
           install: tar
           pacboy: >-
-            make:p gcc:p
+            make:p ${{ matrix.msystem == 'CLANG64' && 'clang:p' || 'gcc:p' }}
           msystem: ${{ env.MSYSTEM }}
           release: false
 
@@ -251,7 +255,7 @@ jobs:
             PYTHON3_STABLE=no
           fi
           if [ "${{ matrix.features }}" = "HUGE" ]; then
-            mingw32-make -f Make_ming.mak -j2 \
+            mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++' || '' }} \
               FEATURES=${{ matrix.features }} \
               GUI=$GUI IME=yes ICONV=yes VIMDLL=${{ matrix.VIMDLL }} \
               DYNAMIC_LUA=yes LUA=${LUA_DIR_SLASH} \
@@ -261,7 +265,7 @@ jobs:
               DYNAMIC_SODIUM=yes SODIUM=${SODIUM_DIR_SLASH} \
               STATIC_STDCPLUS=yes COVERAGE=${{ matrix.coverage }}
           else
-            mingw32-make -f Make_ming.mak -j2 \
+            mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++' || '' }} \
               FEATURES=${{ matrix.features }} \
               GUI=$GUI IME=yes ICONV=yes VIMDLL=${{ matrix.VIMDLL }} \
               STATIC_STDCPLUS=yes
