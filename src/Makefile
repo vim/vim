@@ -1589,6 +1589,7 @@ BASIC_SRC = \
 	quickfix.c \
 	regexp.c \
 	register.c \
+	render.c \
 	screen.c \
 	scriptfile.c \
 	search.c \
@@ -1773,6 +1774,7 @@ OBJ_COMMON = \
 	objects/quickfix.o \
 	objects/regexp.o \
 	objects/register.o \
+	objects/render.o \
 	objects/screen.o \
 	objects/scriptfile.o \
 	objects/search.o \
@@ -1980,6 +1982,7 @@ PROTO_FILES = \
 	proto/quickfix.pro \
 	proto/regexp.pro \
 	proto/register.pro \
+	proto/render.pro \
 	proto/screen.pro \
 	proto/scriptfile.pro \
 	proto/search.pro \
@@ -3634,6 +3637,9 @@ objects/regexp.o: regexp.c regexp_bt.c regexp_nfa.c
 objects/register.o: register.c
 	$(CCC) -o $@ register.c
 
+objects/render.o: render.c
+	$(CCC) -o $@ render.c
+
 objects/scriptfile.o: scriptfile.c
 	$(CCC) -o $@ scriptfile.c
 
@@ -4325,6 +4331,11 @@ objects/register.o: auto/osdef.h register.c vim.h protodef.h auto/config.h featu
  structs.h regexp.h gui.h libvterm/include/vterm.h \
  libvterm/include/vterm_keycodes.h alloc.h ex_cmds.h spell.h proto.h \
  globals.h errors.h
+objects/render.o: auto/osdef.h render.c vim.h protodef.h auto/config.h feature.h os_unix.h \
+ ascii.h keymap.h termdefs.h macros.h option.h beval.h \
+ structs.h regexp.h gui.h libvterm/include/vterm.h \
+ libvterm/include/vterm_keycodes.h alloc.h ex_cmds.h spell.h proto.h \
+ globals.h errors.h
 objects/screen.o: auto/osdef.h screen.c vim.h protodef.h auto/config.h feature.h os_unix.h \
  ascii.h keymap.h termdefs.h macros.h option.h beval.h \
  structs.h regexp.h gui.h libvterm/include/vterm.h \
@@ -4906,6 +4917,7 @@ proto/pty.pro: pty.c
 proto/quickfix.pro: quickfix.c
 proto/regexp.pro: regexp.c
 proto/register.pro: register.c
+proto/render.pro: render.c
 proto/screen.pro: screen.c
 proto/scriptfile.pro: scriptfile.c
 proto/search.pro: search.c
