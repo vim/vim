@@ -255,7 +255,7 @@ jobs:
             PYTHON3_STABLE=no
           fi
           if [ "${{ matrix.features }}" = "HUGE" ]; then
-            mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++' || '' }} \
+            mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++ HAS_GCC_EH=no STATIC_WINPTHREAD=no' || '' }} \
               FEATURES=${{ matrix.features }} \
               GUI=$GUI IME=yes ICONV=yes VIMDLL=${{ matrix.VIMDLL }} \
               XPM="${MINGW_PREFIX}" \
@@ -264,13 +264,13 @@ jobs:
               DYNAMIC_PYTHON3=yes PYTHON3=${PYTHON3_DIR} \
               DYNAMIC_PYTHON3_STABLE_ABI=${PYTHON3_STABLE} \
               DYNAMIC_SODIUM=yes SODIUM=${SODIUM_DIR_SLASH} \
-              STATIC_STDCPLUS=yes COVERAGE=${{ matrix.coverage }}
+              STATIC_STDCPLUS=${{ matrix.msystem == 'CLANG64' && 'no' || 'yes' }} COVERAGE=${{ matrix.coverage }}
           else
-            mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++' || '' }} \
+            mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++ HAS_GCC_EH=no STATIC_WINPTHREAD=no' || '' }} \
               FEATURES=${{ matrix.features }} \
               GUI=$GUI IME=yes ICONV=yes VIMDLL=${{ matrix.VIMDLL }} \
               XPM="${MINGW_PREFIX}" \
-              STATIC_STDCPLUS=yes
+              STATIC_STDCPLUS=${{ matrix.msystem == 'CLANG64' && 'no' || 'yes' }}
           fi
 
       - name: Check version
