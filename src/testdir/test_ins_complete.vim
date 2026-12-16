@@ -2215,6 +2215,40 @@ func Test_cpt_multi_func_refresh_always()
   delfunc CompleteItems2
 endfunc
 
+" Changing 'complete' while completion is active must not refresh the wrong
+" source or give an error
+func Test_cpt_func_refresh_always_change_complete()
+  func CompleteA(findstart, base)
+    return a:findstart ? 0 : ['alpha']
+  endfunc
+  func CompleteB(findstart, base)
+    return a:findstart ? 0 : #{words: ['alpine'], refresh: 'always'}
+  endfunc
+  func GetMatches()
+    let g:matches = complete_info(['matches']).matches->map('v:val.word')
+    return ''
+  endfunc
+
+  new
+  set complete=FCompleteA,FCompleteB completeopt=menuone,noselect
+  inoremap <buffer> <F2> <Cmd>setlocal complete=FCompleteB,FCompleteA<CR>
+  inoremap <buffer> <F3> <Cmd>setlocal complete+=.<CR>
+
+  call feedkeys("Sa\<C-N>\<F2>l\<C-R>=GetMatches()\<CR>\<Esc>", 'tx')
+  call assert_equal(['alpha', 'alpine'], g:matches)
+
+  setlocal complete=FCompleteA,FCompleteB
+  call feedkeys("Sa\<C-N>\<F3>l\<C-R>=GetMatches()\<CR>\<Esc>", 'tx')
+  call assert_equal(['alpha', 'alpine'], g:matches)
+
+  bw!
+  set complete& completeopt&
+  delfunc CompleteA
+  delfunc CompleteB
+  delfunc GetMatches
+  unlet g:matches
+endfunc
+
 " Test for completing from a thesaurus file without read permission
 func Test_complete_unreadable_thesaurus_file()
   CheckUnix
