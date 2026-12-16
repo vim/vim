@@ -1442,7 +1442,8 @@ retry:
 			    long_u	new_size;
 
 			    // Need new buffer to add bytes carried over.
-			    new_size = (long_u)(decrypted_size + linerest + 1);
+			    new_size = (long_u)(decrypted_size + linerest
+							    + conv_restlen + 1);
 			    new_buffer = lalloc(new_size, FALSE);
 			    if (new_buffer == NULL)
 			    {
