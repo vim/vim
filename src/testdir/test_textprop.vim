@@ -5959,4 +5959,142 @@ func Test_prop_clear_virtual_text_cursor()
   bwipe!
 endfunc
 
+func s:PropCols(lnum, type)
+  return map(filter(prop_list(a:lnum), {_, p -> p.type == a:type}),
+        \ {_, p -> [p.col, p.length]})
+endfunc
+
+func s:SetupCompl(lines, lnum, type)
+  silent %delete _
+  call setline(1, a:lines)
+  call prop_add(a:lnum, 1, {'type': a:type, 'length': 3})
+endfunc
+
+func s:ComplModifyProps(findstart, base)
+  if a:findstart
+    return 0
+  endif
+  call prop_clear(1)
+  call prop_add(1, 2, {'type': 'p', 'length': 1})
+  return ['alphabet']
+endfunc
+
+func s:ComplMultiLine(findstart, base)
+  if a:findstart
+    return col('.') - 1
+        \ - len(matchstr(strpart(getline('.'), 0, col('.') - 1), '\k*$'))
+  endif
+  return [{'word': "alpha\nbeta"}, {'word': 'alphabet'}, {'word': "alp\nine\nx"},
+        \ {'word': 'al'}, {'word': 'alphabetical'}]
+endfunc
+
+" Text properties on the text being completed are kept when the completed text
+" replaces it.
+func Test_prop_insert_completion()
+  new
+  setlocal complete=.
+  call prop_type_add('p', {})
+  call prop_type_add('pincl', {'end_incl': 1})
+  call prop_type_add('pstart', {'start_incl': 1})
+  call prop_type_add('vt', {})
+
+  " properties before and after the cursor, and virtual text
+  call setline(1, ['alphabet', 'alp end'])
+  call prop_add(2, 1, {'type': 'p', 'length': 3})
+  call prop_add(2, 5, {'type': 'p', 'length': 3})
+  call prop_add(2, 0, {'type': 'vt', 'text': ' hint'})
+  call cursor(2, 3)
+  call feedkeys("a\<C-N>\<Esc>", 'tx')
+  call assert_equal('alphabet end', getline(2))
+  call assert_equal([[1, 3], [10, 3]], s:PropCols(2, 'p'))
+  call assert_equal(1, len(filter(prop_list(2), {_, p -> has_key(p, 'text')})))
+
+  " cycling through matches, cancelling and undo behave like typed text
+  call s:SetupCompl(['alphabet', 'alpine', 'alp'], 3, 'pincl')
+  call feedkeys("GA\<C-N>\<Esc>", 'tx')
+  call assert_equal([[1, 8]], s:PropCols(3, 'pincl'))
+  call feedkeys("u", 'tx')
+  call assert_equal([[1, 3]], s:PropCols(3, 'pincl'))
+  call feedkeys("GA\<C-N>\<C-N>\<Esc>", 'tx')
+  call assert_equal(['alpine', [[1, 6]]], [getline(3), s:PropCols(3, 'pincl')])
+  call s:SetupCompl(['alphabet', 'alpine', 'alp'], 3, 'pincl')
+  call feedkeys("GA\<C-N>\<C-E>\<Esc>", 'tx')
+  call assert_equal(['alp', [[1, 3]]], [getline(3), s:PropCols(3, 'pincl')])
+
+  " a continued property keeps its link when an unrelated property of the same
+  " type touches the boundary
+  call s:SetupCompl(['alphabet', 'alp', 'zzz'], 2, 'p')
+  call prop_clear(2)
+  call prop_add(2, 1, {'type': 'p', 'end_lnum': 3, 'end_col': 4})
+  call prop_add(3, 1, {'type': 'p', 'length': 1})
+  call feedkeys("2GA\<C-N>\<Esc>", 'tx')
+  call assert_equal(0, prop_list(2)[0].end)
+  call assert_equal([1, 1, 0, 3],
+        \ [prop_list(3)[0].start, prop_list(3)[0].length,
+        \  prop_list(3)[1].start, prop_list(3)[1].length])
+  call s:SetupCompl(['alphabet', 'zzz', 'alp'], 2, 'p')
+  call prop_clear(2)
+  call prop_add(2, 1, {'type': 'p', 'end_lnum': 3, 'end_col': 4})
+  call prop_add(2, 1, {'type': 'p', 'length': 3})
+  call feedkeys("GA\<C-N>\<Esc>", 'tx')
+  call assert_equal([1, 0], [prop_list(2)[0].end, prop_list(2)[1].end])
+  call assert_equal(0, prop_list(3)[0].start)
+
+  " properties changed by the completion function are not overwritten
+  setlocal completefunc=s:ComplModifyProps
+  call s:SetupCompl(['alp end'], 1, 'p')
+  call feedkeys("1G3|a\<C-X>\<C-U>\<Esc>", 'tx')
+  call assert_equal('alphabet end', getline(1))
+  call assert_equal([[10, 1]], s:PropCols(1, 'p'))
+
+  " a snapshot is not restored after a multi-line completion changed the text
+  setlocal completefunc=s:ComplMultiLine
+  silent %delete _
+  call setline(1, ['a', 'al_x alpha', 'a'])
+  call prop_add(1, 1, {'type': 'pstart', 'end_lnum': 3, 'end_col': 3})
+  call feedkeys("1Gi\<C-X>\<C-U>\<C-P>\<C-P>\<Esc>", 'tx')
+  call assert_equal('alphabeticala', getline(1))
+  call assert_equal([], prop_list(1))
+
+  " in Replace mode the properties must stay inside the text
+  setlocal completefunc=
+  silent %delete _
+  call setline(1, ['longword', 'alpine', 'alp end', 'alp'])
+  call prop_add(3, 1, {'type': 'p', 'length': 3})
+  call prop_add(4, 1, {'type': 'p', 'length': 3})
+  for lnum in [3, 4]
+    call cursor(lnum, 1)
+    call feedkeys("Rl\<C-N>\<Esc>", 'tx')
+    call assert_equal('longword', getline(lnum))
+    for p in prop_list(lnum)
+      call assert_inrange(1, len(getline(lnum)), p.col - 1 + p.length)
+    endfor
+  endfor
+
+  " the property after the completed text follows it with 'delcombine'
+  if &encoding == 'utf-8'
+    for dc in [0, 1]
+      let &delcombine = dc
+      silent %delete _
+      call setline(1, ["a\u0301bc", "a\u0301 end"])
+      call prop_add(2, 5, {'type': 'p', 'length': 3})
+      call cursor(2, 1)
+      call feedkeys("a\<C-N>\<Esc>", 'tx')
+      let col = prop_list(2)[0].col
+      call assert_equal('end', strpart(getline(2), col - 1, 3))
+    endfor
+    set delcombine&
+  endif
+
+  delfunc s:PropCols
+  delfunc s:SetupCompl
+  delfunc s:ComplModifyProps
+  delfunc s:ComplMultiLine
+  call prop_type_delete('p')
+  call prop_type_delete('pincl')
+  call prop_type_delete('pstart')
+  call prop_type_delete('vt')
+  bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
