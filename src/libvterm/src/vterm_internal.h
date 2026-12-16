@@ -143,7 +143,8 @@ struct VTermState
   VTermColor default_bg;
   VTermColor colors[16]; // Store the 8 ANSI and the 8 ANSI high-brights only
 
-  int bold_is_highbright;
+  unsigned int bold_is_highbright_enabled : 1; // has the embedding enabled this generally?
+  unsigned int bold_is_highbright_valid   : 1; // enabled and currently on a basic ANSI colour
 
   unsigned int protected_cell : 1;
 
