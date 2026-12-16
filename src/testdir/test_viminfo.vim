@@ -685,6 +685,25 @@ func Test_viminfo_bad_syntax3()
   call delete('Xvbs3.result')
 endfunc
 
+" Test for issue #22152: a register bar line with a non-string line used to
+" crash Vim
+func Test_viminfo_bad_syntax4()
+  call setreg('0', 'keep')
+  call writefile(['|1,4', '|3,0,0,0,2,0,0,0,"a"'], 'Xviminfo', 'D')
+  rviminfo! Xviminfo
+  call assert_equal('', getreg('0'))
+
+  call writefile(['|3,0,0,0,1,0,0,0', "\"0\tCHAR\t1", "\ta"], 'Xviminfo')
+  rviminfo! Xviminfo
+  call assert_equal('a', getreg('0'))
+
+  " a string line before the bad one must be freed, a leak is only found with
+  " valgrind or ASan
+  call writefile(['|1,4', '|3,0,0,0,2,0,0,"a",1'], 'Xviminfo')
+  rviminfo! Xviminfo
+  call assert_equal('', getreg('0'))
+endfunc
+
 func Test_viminfo_file_marks()
   silent! bwipe test_viminfo.vim
   silent! bwipe Xviminfo
