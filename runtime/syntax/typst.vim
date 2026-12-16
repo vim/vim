@@ -27,6 +27,7 @@ syntax cluster typstExpr
       \ ,typstExprVar
       \ ,typstExprOpSym
       \ ,typstExprOp
+      \ ,typstMarkupMath
       \ ,@typstComment
 
 " hash expr
@@ -49,7 +50,7 @@ syntax match typstExprVar /\k\+/
 syntax region typstExprBraces
       \ skipwhite
       \ contained
-      \ contains=@typstExpr,typstMarkupMath
+      \ contains=@typstExpr
       \ nextgroup=typstExprOp,typstExprOpSym,@typstExpr
       \ start=/(/
       \ end=/)/
