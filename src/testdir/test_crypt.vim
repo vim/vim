@@ -91,8 +91,9 @@ func Test_crypt_sodium_v2_startup()
   CheckFeature sodium
   CheckRunVimInTerminal
 
-  let buf = RunVimInTerminal('--cmd "set cm=xchacha20v2" -x Xfoo', #{wait_for_ruler: 0, rows: 6})
-  call g:TermWait(buf, g:RunningWithValgrind() ? 1000 : 50)
+  let rows = 6
+  let buf = RunVimInTerminal('--cmd "set cm=xchacha20v2" -x Xfoo', #{wait_for_ruler: 0, rows: rows})
+  call WaitForAssert({-> assert_match('^Enter encryption key:', term_getline(buf, rows))})
   call term_sendkeys(buf, "foo\<CR>foo\<CR>")
   call term_sendkeys(buf, "ifoo\<Esc>")
   call term_sendkeys(buf, "ZZ")
@@ -103,8 +104,9 @@ func Test_crypt_sodium_v2_startup()
   exe buf .. 'bwipe!'
   call assert_true(filereadable('Xfoo'))
 
-  let buf = RunVimInTerminal('--cmd "set ch=3 cm=xchacha20v2 key=foo" Xfoo', #{wait_for_ruler: 0, rows: 10})
-  call g:TermWait(buf, g:RunningWithValgrind() ? 1000 : 50)
+  let rows = 10
+  let buf = RunVimInTerminal('--cmd "set ch=3 cm=xchacha20v2 key=foo" Xfoo', #{wait_for_ruler: 0, rows: rows})
+  call WaitForAssert({-> assert_match('\[xchacha20v2\] 1L, 4B', term_getline(buf, 10))})
   call StopVimInTerminal(buf)
 
   call delete('Xfoo')
