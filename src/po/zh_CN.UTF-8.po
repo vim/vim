@@ -256,7 +256,7 @@ msgid ": Send failed.\n"
 msgstr ": 发送失败。\n"
 
 msgid ": Send failed. Trying to execute locally\n"
-msgstr ": 发送失败。请尝试本地执行\n"
+msgstr ": 发送失败。将尝试在本地执行\n"
 
 #, c-format
 msgid "%d of %d edited"
