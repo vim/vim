@@ -188,6 +188,15 @@ didset_string_options(void)
     (void)opt_strings_flags(p_jop, p_jop_values, &jop_flags, TRUE);
     (void)opt_strings_flags(p_tc, p_tc_values, &tc_flags, FALSE);
     (void)opt_strings_flags(p_ve, p_ve_values, &ve_flags, TRUE);
+    // Local flags of global-local options, zero when the local value is empty.
+    (void)opt_strings_flags(curbuf->b_p_bkc, p_bkc_values,
+						&curbuf->b_bkc_flags, TRUE);
+    (void)opt_strings_flags(curbuf->b_p_cot, p_cot_values,
+						&curbuf->b_cot_flags, TRUE);
+    (void)opt_strings_flags(curbuf->b_p_tc, p_tc_values,
+						&curbuf->b_tc_flags, FALSE);
+    (void)opt_strings_flags(curwin->w_p_ve, p_ve_values,
+						&curwin->w_ve_flags, TRUE);
 #if defined(UNIX) || defined(VMS)
     (void)opt_strings_flags(p_ttym, p_ttym_values, &ttym_flags, FALSE);
 #endif
@@ -4778,6 +4787,9 @@ did_set_tagcase(optset_T *args)
     else if (*p == NUL
 	    || opt_strings_flags(p, p_tc_values, flags, FALSE) != OK)
 	return e_invalid_argument;
+    else if (!(args->os_flags & (OPT_LOCAL | OPT_GLOBAL)))
+	// ":set" also makes the local value empty, clear its flags
+	curbuf->b_tc_flags = 0;
 
     return NULL;
 }
@@ -5278,7 +5290,14 @@ did_set_virtualedit(optset_T *args)
     {
 	if (opt_strings_flags(ve, p_ve_values, flags, TRUE) != OK)
 	    return e_invalid_argument;
-	else if (STRCMP(ve, args->os_oldval.string) != 0)
+
+	// ":set" also makes the local value empty, clear its flags
+	int unset_local = !(args->os_flags & (OPT_LOCAL | OPT_GLOBAL))
+						  && curwin->w_ve_flags != 0;
+	if (unset_local)
+	    curwin->w_ve_flags = 0;
+
+	if (unset_local || STRCMP(ve, args->os_oldval.string) != 0)
 	{
 	    // Recompute cursor position in case the new 've' setting
 	    // changes something.

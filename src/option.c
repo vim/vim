@@ -1046,6 +1046,7 @@ set_local_options_default(win_T *wp, int do_buffer)
 		&& !optval_default(p, varp, FALSE))
 	    set_option_default(i, OPT_FREE|OPT_LOCAL, FALSE);
     }
+    didset_string_options();
 
     unblock_autocmds();
     curwin = save_curwin;
