@@ -15102,13 +15102,12 @@ printf %s "checking for libsodium... " >&6; }
   cat confdefs.h - <<_ACEOF >conftest.$ac_ext
 /* end confdefs.h.  */
 
-  # include <sodium.h>
-
+	# include <sodium.h>
 int
 main (void)
 {
 
-     printf("%d", sodium_init());
+	return sodium_init() == -1 ? 1 : 0;
   ;
   return 0;
 }
