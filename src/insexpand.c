@@ -924,6 +924,24 @@ ins_compl_is_match_selected(void)
 }
 
 /*
+ * TRUE if no match is selected and the text before the cursor is the leader,
+ * e.g. the longest common text inserted for "longest".  CTRL-Y then keeps the
+ * text instead of going back to the original text.
+ */
+    int
+ins_compl_keep_text(void)
+{
+    return compl_shown_match != NULL
+	&& match_at_original_text(compl_shown_match)
+	&& compl_leader.string != NULL
+	&& !ins_compl_preinsert_effect()
+	&& curwin->w_cursor.lnum == compl_lnum
+	&& curwin->w_cursor.col - compl_col == (colnr_T)compl_leader.length
+	&& STRNCMP(ml_get_curline() + compl_col, compl_leader.string,
+						     compl_leader.length) == 0;
+}
+
+/*
  * Returns TRUE if autocomplete is active and the pre-insert effect targets the
  * longest prefix.
  */
@@ -6194,6 +6212,19 @@ ins_compl_insert(int move_cursor, int insert_prefix)
 	    if ((preinsert || insert_prefix) && move_cursor)
 		curwin->w_cursor.col -= (colnr_T)(cp_str_len - leader_len);
 	}
+    }
+    // The longest common text was accepted, it is now the leader.
+    if (insert_prefix && !move_cursor && !compl_opt_refresh_always)
+    {
+	VIM_CLEAR_STRING(compl_leader);
+	compl_leader.length = (size_t)(curwin->w_cursor.col - compl_col);
+	compl_leader.string = vim_strnsave(ml_get_curline() + compl_col,
+							  compl_leader.length);
+	if (compl_leader.string == NULL)
+	    compl_leader.length = 0;
+	else
+	    ins_compl_set_original_text(compl_leader.string,
+							  compl_leader.length);
     }
     if (match_at_original_text(compl_shown_match)
 	    || (preinsert && !insert_prefix && !has_multiple))

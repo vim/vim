@@ -7132,4 +7132,47 @@ func Test_autocomplete_longest_func_startcol()
   unlet g:lines g:start g:matches
 endfunc
 
+" Issue #22249: CTRL-Y with no match selected keeps the longest common text
+func Test_longest_accept_redo()
+  func! Omni(findstart, base)
+    return a:findstart ? 0 : g:matches
+  endfunc
+  call test_override("char_avail", 1)
+  new
+  set omnifunc=Omni completeopt=menuone,longest
+
+  let g:matches = ['foobar']
+  call feedkeys("if\<C-X>\<C-O>\<C-Y>", 'tx')
+  call assert_equal('foobar', getline(1))
+  call feedkeys("u.", 'tx')
+  call assert_equal('foobar', getline(1))
+  let g:matches = ['foobar', 'foobaz']
+  call feedkeys("Sf\<C-X>\<C-O>\<C-Y>\<Esc>", 'tx')
+  call assert_equal('fooba', getline(1))
+  call feedkeys("u.", 'tx')
+  call assert_equal('fooba', getline(1))
+  " A selected match is still inserted
+  call feedkeys("Sf\<C-X>\<C-O>\<C-N>\<C-Y>\<Esc>u.", 'tx')
+  call assert_equal('foobar', getline(1))
+  " Back at the original text it is used
+  call feedkeys("Sf\<C-X>\<C-O>\<C-N>\<C-N>\<C-N>\<C-Y>", 'tx')
+  call assert_equal('f', getline(1))
+
+  set autocomplete complete=o completeopt=longest
+  let g:matches = ['foobar']
+  call feedkeys("Sf\<C-Y>\<Esc>", 'tx')
+  call assert_equal('foobar', getline(1))
+  call feedkeys("u.", 'tx')
+  call assert_equal('foobar', getline(1))
+  let g:matches = ['foobar', 'foobaz']
+  call feedkeys("Sf\<C-Y>\<C-Y>\<Esc>u.", 'tx')
+  call assert_equal('fooba', getline(1))
+
+  bw!
+  set omnifunc& completeopt& autocomplete& complete&
+  call test_override("char_avail", 0)
+  delfunc Omni
+  unlet g:matches
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab nofoldenable
