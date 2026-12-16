@@ -4,7 +4,7 @@ vim9script
 # Invoked from "scripts.vim" in 'runtimepath'
 #
 # Maintainer:	The Vim Project <https://github.com/vim/vim>
-# Last Change:	2026 Oct 12
+# Last Change:	2026 Dec 16
 # Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 
 export def DetectFiletype()
@@ -360,7 +360,7 @@ def DetectFromText(line1: string)
     setl ft=pdf
 
     # XXD output
-  elseif line1 =~ '^\x\{7}: \x\{2} \=\x\{2} \=\x\{2} \=\x\{2} '
+  elseif line1 =~ '^\x\{7,}: \x\{2} \=\x\{2} \=\x\{2} \=\x\{2} '
     setl ft=xxd
 
     # RCS/CVS log output
