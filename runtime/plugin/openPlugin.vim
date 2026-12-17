@@ -3,7 +3,7 @@ vim9script
 # Vim runtime support library
 #
 # Maintainer:   The Vim Project <https://github.com/vim/vim>
-# Last Change:  2025 Jun 22
+# Last Change:  2026 Dec 07
 
 if exists("g:loaded_openPlugin") || &cp
   finish
@@ -24,7 +24,12 @@ command -nargs=1 URLOpen vim9.Open(trim(<f-args>))
 const no_gx = get(g:, "nogx", get(g:, "netrw_nogx", false))
 if !no_gx
   def GetWordUnderCursor(): string
-    const url = matchstr(expand("<cWORD>"), '\%(\%(http\|ftp\|irc\)s\?\|file\)://\S\{-}\ze[^A-Za-z0-9/]*$')
+    const scheme = '\%(\%(http\|ftp\|irc\)s\?\|file\)://'
+    # Quotes and angle brackets can delimit a URL within a WORD.
+    const url = matchstr(expand('<cWORD>'),
+          '"\zs' .. scheme .. '[^"<>]*\ze"'
+          .. '\|''\zs' .. scheme .. '[^''<>]*\ze'''
+          .. '\|' .. scheme .. '[^"<>]\{-}\ze\%([<>"]\|[^A-Za-z0-9/"<>]*$\)')
     if !empty(url)
       return url
     endif
