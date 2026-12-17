@@ -3,6 +3,9 @@
 CheckFeature spell
 CheckFeature syntax
 
+" These tests load spell files by name from 'spelllang'.
+set nospellsecure
+
 func Test_spell_normal()
   new
   call append(0, ['1 good', '2 goood', '3 goood'])
@@ -1424,6 +1427,48 @@ func Test_spell_sug_tree_count_words_index_overflow()
 
   set spell& spelllang& runtimepath&
   bwipe!
+endfunc
+
+" 'spellsecure' stops 'spelllang' from loading a spell file by name.
+func Test_spellsecure()
+  let save_spsc = &spellsecure
+  let save_ml = &modeline
+  call writefile(['goodword'], 'XsecWords', 'D')
+  mkspell! XsecWords.spl XsecWords
+  defer delete('XsecWords.spl')
+
+  set spellsecure&
+  call assert_true(&spellsecure)
+  call assert_fails('sandbox set nospellsecure', 'E48:')
+  call assert_true(&spellsecure)
+
+  new
+  call assert_fails('set spell spelllang=XsecWords.spl', 'E1590:')
+  bw!
+
+  " A modeline cannot load a spell file by name.
+  set modeline
+  call writefile(['goodword badword',
+        \ 'vim: set spell spelllang=XsecWords.spl:'], 'XsecText', 'D')
+  call assert_fails('edit XsecText', 'E1590:')
+  bw!
+
+  " A modeline cannot switch the option off.
+  call writefile(['vim: set nospellsecure:'], 'XsecText2', 'D')
+  silent! edit XsecText2
+  call assert_true(&spellsecure)
+  bw!
+
+  " When off, the spell file is loaded.
+  set nospellsecure
+  new
+  set spell spelllang=XsecWords.spl
+  call assert_equal(['badword', 'bad'], spellbadword('goodword badword'))
+  bw!
+
+  set spell& spelllang&
+  let &spellsecure = save_spsc
+  let &modeline = save_ml
 endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab

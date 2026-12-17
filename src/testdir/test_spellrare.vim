@@ -2,6 +2,9 @@
 
 CheckFeature spell
 
+" These tests load spell files by name from 'spelllang'.
+set nospellsecure
+
 " Test spellbadword() with argument, specifically to move to "rare" words
 " in normal mode.
 func Test_spellrareword()

@@ -2130,6 +2130,13 @@ parse_spelllang(win_T *wp)
 	// from the name.
 	if (len > 4 && fnamecmp(lang + len - 4, ".spl") == 0)
 	{
+	    // Loading a spell file by name reads it from the current
+	    // directory, which may not be trusted.
+	    if (p_spsc)
+	    {
+		semsg(_(e_spell_file_name_not_allowed_str), lang);
+		continue;
+	    }
 	    filename = TRUE;
 
 	    // Locate a region and remove it from the file name.

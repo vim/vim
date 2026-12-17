@@ -3858,3 +3858,7 @@ EXTERN char e_comparison_operators_cannot_be_chained_str[]
 EXTERN char e_unsafe_socket_directory_str[]
 	INIT(= N_("E1589: Socket directory is not safe to use: %s"));
 #endif
+#ifdef FEAT_SPELL
+EXTERN char e_spell_file_name_not_allowed_str[]
+	INIT(= N_("E1590: Spell file name not allowed in 'spelllang' when 'spellsecure' is set: %s"));
+#endif

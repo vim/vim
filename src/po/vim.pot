@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Vim\n"
 "Report-Msgid-Bugs-To: vim-dev@vim.org\n"
-"POT-Creation-Date: 2026-11-25 20:39+0000\n"
+"POT-Creation-Date: 2026-12-17 18:48+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8938,6 +8938,12 @@ msgstr ""
 msgid "E1589: Socket directory is not safe to use: %s"
 msgstr ""
 
+#, c-format
+msgid ""
+"E1590: Spell file name not allowed in 'spelllang' when 'spellsecure' is set: "
+"%s"
+msgstr ""
+
 #. type of cmdline window or 0
 #. result of cmdline window or 0
 #. buffer of cmdline window or NULL
@@ -9616,6 +9622,9 @@ msgid "pattern to locate the end of a sentence"
 msgstr ""
 
 msgid "flags to change how spell checking works"
+msgstr ""
+
+msgid "do not load a spell file named in 'spelllang'"
 msgstr ""
 
 msgid "methods used to suggest corrections"

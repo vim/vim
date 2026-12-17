@@ -775,9 +775,11 @@ $quote	eval.txt	/*$quote*
 'nosn'	options.txt	/*'nosn'*
 'nosol'	options.txt	/*'nosol'*
 'nospell'	options.txt	/*'nospell'*
+'nospellsecure'	options.txt	/*'nospellsecure'*
 'nosplitbelow'	options.txt	/*'nosplitbelow'*
 'nosplitright'	options.txt	/*'nosplitright'*
 'nospr'	options.txt	/*'nospr'*
+'nospsc'	options.txt	/*'nospsc'*
 'nosr'	options.txt	/*'nosr'*
 'nossl'	options.txt	/*'nossl'*
 'nosta'	options.txt	/*'nosta'*
@@ -1026,6 +1028,7 @@ $quote	eval.txt	/*$quote*
 'spellfile'	options.txt	/*'spellfile'*
 'spelllang'	options.txt	/*'spelllang'*
 'spelloptions'	options.txt	/*'spelloptions'*
+'spellsecure'	options.txt	/*'spellsecure'*
 'spellsuggest'	options.txt	/*'spellsuggest'*
 'spf'	options.txt	/*'spf'*
 'spk'	options.txt	/*'spk'*
@@ -1036,6 +1039,7 @@ $quote	eval.txt	/*$quote*
 'spo'	options.txt	/*'spo'*
 'spr'	options.txt	/*'spr'*
 'sps'	options.txt	/*'sps'*
+'spsc'	options.txt	/*'spsc'*
 'sr'	options.txt	/*'sr'*
 'srr'	options.txt	/*'srr'*
 'ss'	options.txt	/*'ss'*
@@ -4806,6 +4810,7 @@ E1587	builtin.txt	/*E1587*
 E1588	eval.txt	/*E1588*
 E1589	remote.txt	/*E1589*
 E159	sign.txt	/*E159*
+E1590	options.txt	/*E1590*
 E16	cmdline.txt	/*E16*
 E160	sign.txt	/*E160*
 E161	repeat.txt	/*E161*

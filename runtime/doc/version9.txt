@@ -1,4 +1,4 @@
-*version9.txt*	For Vim version 9.2.  Last change: 2026 Dec 09
+*version9.txt*	For Vim version 9.2.  Last change: 2026 Dec 17
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -52700,6 +52700,8 @@ Changed ~
 - On Unix, filename completion for single-file Ex commands now treats embedded
   whitespace as part of the filename, like on other platforms.
 - Rewrite the clientserver socketserver backend to use channels and JSON.
+- A spell file name in 'spelllang' (e.g. "xx.utf-8.spl") is only loaded when
+  'spellsecure' is off.
 - During |complete()|-triggered completion, CTRL-N and CTRL-P are now subject
   to insert-mode mappings.
 - It is possible to clear the alternate file register |quote#|.
@@ -52757,6 +52759,7 @@ Options: ~
 'modelinestrict'	Only allow safe options to be set from a modeline.
 'pumopt'		Additional options for the popup menu.
 'scrolloffpad'		Vertically center cursor at end of file.
+'spellsecure'		Do not load spell files named in 'spelllang'.
 'statuslineopt'		Extra window-local options for the 'statusline', to
 			configure the height.
 't_BS'			Begin synchronized update.
