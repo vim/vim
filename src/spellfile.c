@@ -1856,6 +1856,8 @@ typedef struct afffile_S
     hashtab_T	af_pref;	// hashtable for prefixes, affheader_T
     hashtab_T	af_suff;	// hashtable for suffixes, affheader_T
     hashtab_T	af_comp;	// hashtable for compound flags, compitem_T
+    garray_T	af_pref_idx;	// af_pref headers sorted by flag
+    garray_T	af_suff_idx;	// af_suff headers sorted by flag
 } afffile_T;
 
 #define AFT_CHAR	0	// flags are one character
@@ -2309,6 +2311,8 @@ spell_read_aff(spellinfo_T *spin, char_u *fname)
     hash_init(&aff->af_pref);
     hash_init(&aff->af_suff);
     hash_init(&aff->af_comp);
+    ga_init(&aff->af_pref_idx);
+    ga_init(&aff->af_suff_idx);
 
     /*
      * Read all the lines in the file one by one.
@@ -3456,6 +3460,107 @@ flag_in_afflist(int flagtype, char_u *afflist, unsigned flag)
     return FALSE;
 }
 
+// Affix header together with its flag, used to find headers by flag.
+typedef struct
+{
+    unsigned	ai_flag;	// "ah_flag" of the header
+    affheader_T	*ai_ah;
+} affidx_T;
+
+    static int
+affidx_cmp(const void *a, const void *b)
+{
+    unsigned	fa = ((const affidx_T *)a)->ai_flag;
+    unsigned	fb = ((const affidx_T *)b)->ai_flag;
+
+    return fa < fb ? -1 : (fa > fb ? 1 : 0);
+}
+
+/*
+ * Fill "idx" with the affix headers in "ht", sorted by flag.  Headers with
+ * the same flag end up next to each other.
+ * Returns FAIL when out of memory.
+ */
+    static int
+aff_build_flag_index(hashtab_T *ht, garray_T *idx)
+{
+    int		todo;
+    hashitem_T	*hi;
+    affidx_T	*ai;
+
+    ga_clear(idx);
+    ga_init2(idx, sizeof(affidx_T), 64);
+    if (ga_grow(idx, (int)ht->ht_used) == FAIL)
+	return FAIL;
+    todo = (int)ht->ht_used;
+    for (hi = ht->ht_array; todo > 0; ++hi)
+    {
+	if (!HASHITEM_EMPTY(hi))
+	{
+	    --todo;
+	    ai = ((affidx_T *)idx->ga_data) + idx->ga_len;
+	    ai->ai_ah = HI2AH(hi);
+	    ai->ai_flag = ai->ai_ah->ah_flag;
+	    ++idx->ga_len;
+	}
+    }
+    if (idx->ga_len > 1)
+	qsort(idx->ga_data, (size_t)idx->ga_len, sizeof(affidx_T), affidx_cmp);
+    return OK;
+}
+
+/*
+ * Return the index in "idx" of the first entry with flag "flag", or the
+ * number of entries when there is none.
+ */
+    static int
+aff_idx_first(garray_T *idx, unsigned flag)
+{
+    affidx_T	*tab = (affidx_T *)idx->ga_data;
+    int		lo = 0;
+    int		hi = idx->ga_len;
+    int		mid;
+
+    while (lo < hi)
+    {
+	mid = (lo + hi) / 2;
+	if (tab[mid].ai_flag < flag)
+	    lo = mid + 1;
+	else
+	    hi = mid;
+    }
+    return lo;
+}
+
+/*
+ * Get the next flag from the affix list "*pp" and advance "*pp".  Matches the
+ * tokenizing done by flag_in_afflist(): for AFT_NUM an empty field (e.g. the
+ * middle one in "1,,2") is the zero flag.  Only call when "**pp" is not NUL.
+ */
+    static unsigned
+aff_next_flag(int flagtype, char_u **pp)
+{
+    unsigned	n;
+
+    if (flagtype != AFT_NUM)
+	return get_affitem(flagtype, pp);
+    n = getdigits(pp);
+    if (n == 0)
+	n = ZERO_FLAG;
+    if (**pp != NUL)	// skip over comma
+	++*pp;
+    return n;
+}
+
+    static int
+aff_flag_cmp(const void *a, const void *b)
+{
+    unsigned	fa = *(const unsigned *)a;
+    unsigned	fb = *(const unsigned *)b;
+
+    return fa < fb ? -1 : (fa > fb ? 1 : 0);
+}
+
 /*
  * Give a warning when "spinval" and "affval" numbers are set and not the same.
  */
@@ -3554,6 +3659,8 @@ spell_free_aff(afffile_T *aff)
 	    break;
     }
 
+    ga_clear(&aff->af_pref_idx);
+    ga_clear(&aff->af_suff_idx);
     hash_clear(&aff->af_pref);
     hash_clear(&aff->af_suff);
     hash_clear(&aff->af_comp);
@@ -3601,6 +3708,18 @@ spell_read_dic(spellinfo_T *spin, char_u *fname, afffile_T *affile)
 
     // The hashtable is only used to detect duplicated words.
     hash_init(&ht);
+
+    // Index the affix headers by flag, used by store_aff_word().  The affix
+    // hashtables must be complete, all headers read from the .aff file, before
+    // this is called: headers added later are not in the index.
+    if (aff_build_flag_index(&affile->af_pref, &affile->af_pref_idx) == FAIL
+	    || aff_build_flag_index(&affile->af_suff,
+						&affile->af_suff_idx) == FAIL)
+    {
+	hash_clear(&ht);
+	fclose(fd);
+	return FAIL;
+    }
 
     vim_snprintf((char *)IObuff, IOSIZE,
 				  _("Reading dictionary file %s..."), fname);
@@ -3928,8 +4047,6 @@ store_aff_word(
     int		pfxlen)		// nr of flags in "pfxlist" for prefixes, rest
 				// is compound flags
 {
-    int		todo;
-    hashitem_T	*hi;
     affheader_T	*ah;
     affentry_T	*ae;
     char_u	newword[MAXWLEN];
@@ -3944,20 +4061,49 @@ store_aff_word(
     char_u	pfx_pfxlist[MAXWLEN];
     size_t	wordlen = STRLEN(word);
     int		use_condit;
+    garray_T	*idx;
+    unsigned	*afffl;			// flags in "afflist", sorted
+    int		nflags = 0;
+    int		fi;
+    char_u	*fp;
+    unsigned	flag;
+    int		ii;
+    affidx_T	*ai;
 
-    todo = (int)ht->ht_used;
-    for (hi = ht->ht_array; todo > 0 && retval == OK; ++hi)
+    // Only the affix headers with a flag in "afflist" are of interest: look
+    // them up by flag instead of checking every header in "ht".  "ht" is
+    // always &affile->af_suff or &affile->af_pref.
+    idx = ht == &affile->af_suff ? &affile->af_suff_idx : &affile->af_pref_idx;
+    // Collect the flags in "afflist" and sort them, so that a flag listed more
+    // than once is handled once.  A flag takes at least one byte of "afflist",
+    // so there is room for all of them in "afffl".
+    afffl = ALLOC_MULT(unsigned, STRLEN(afflist) + 1);
+    if (afffl == NULL)
+	return FAIL;
+    for (fp = afflist; *fp != NUL; )
     {
-	if (!HASHITEM_EMPTY(hi))
-	{
-	    --todo;
-	    ah = HI2AH(hi);
+	flag = aff_next_flag(affile->af_flagtype, &fp);
+	if (flag != 0)
+	    afffl[nflags++] = flag;
+    }
+    if (nflags > 1)
+	qsort(afffl, (size_t)nflags, sizeof(unsigned), aff_flag_cmp);
 
-	    // Check that the affix combines, if required, and that the word
-	    // supports this affix.
-	    if (((condit & CONDIT_COMB) == 0 || ah->ah_combine)
-		    && flag_in_afflist(affile->af_flagtype, afflist,
-								 ah->ah_flag))
+    for (fi = 0; fi < nflags && retval == OK; ++fi)
+    {
+	if (fi > 0 && afffl[fi] == afffl[fi - 1])
+	    continue;
+	flag = afffl[fi];
+	for (ii = aff_idx_first(idx, flag);
+		ii < idx->ga_len && retval == OK; ++ii)
+	{
+	    ai = ((affidx_T *)idx->ga_data) + ii;
+	    if (ai->ai_flag != flag)
+		break;
+	    ah = ai->ai_ah;
+
+	    // Check that the affix combines, if required.
+	    if ((condit & CONDIT_COMB) == 0 || ah->ah_combine)
 	    {
 		// Loop over all affix entries with this name.
 		for (ae = ah->ah_first; ae != NULL; ae = ae->ae_next)
@@ -4206,6 +4352,7 @@ store_aff_word(
 	}
     }
 
+    vim_free(afffl);
     return retval;
 }
 
