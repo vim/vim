@@ -2,6 +2,9 @@
 
 CheckFeature spell
 
+" These tests load spell files by name from 'spelllang'.
+set nospellsecure
+
 scriptencoding utf-8
 
 func TearDown()

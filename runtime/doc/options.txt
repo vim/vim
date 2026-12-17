@@ -1,4 +1,4 @@
-*options.txt*	For Vim version 9.2.  Last change: 2026 Dec 15
+*options.txt*	For Vim version 9.2.  Last change: 2026 Dec 17
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -8494,6 +8494,8 @@ A jump table for the options with a short description can be found at |Q_op|.
 	(_xx is an underscore, two letters and followed by a non-letter).
 	This is mainly for testing purposes.  You must make sure the correct
 	encoding is used, Vim doesn't check it.
+	This only works when 'spellsecure' is off, otherwise error |E1590|
+	is given and the file is not loaded.
 	When 'encoding' is set the word lists are reloaded.  Thus it's a good
 	idea to set 'spelllang' after setting 'encoding' to avoid loading the
 	files twice.
@@ -8518,6 +8520,28 @@ A jump table for the options with a short description can be found at |Q_op|.
 			separate word: every upper-case character in a word
 			that comes after a lower case character indicates the
 			start of a new word.
+
+			*'spellsecure'* *'spsc'* *'nospellsecure'* *'nospsc'*
+'spellsecure' 'spsc'	boolean	(default on)
+			global
+			{not available when compiled without the |+spell|
+			feature}
+	When on, Vim refuses to load a spell file given by name in
+	'spelllang' (an entry ending in ".spl"), and gives error |E1590|.
+							*E1590*
+	Such a file is read relative to the current directory.  When working
+	in a directory you do not fully trust (e.g. a cloned Git repository),
+	a |modeline| could otherwise make Vim parse a spell file that came
+	with that directory.
+
+	Spell files found through 'runtimepath' for a language name, and the
+	files in 'spellfile', are not affected.
+
+	Only switch this option off if you trust the spell files in every
+	directory you edit files in.
+
+	This option cannot be set from a |modeline| or in the |sandbox|, for
+	security reasons.
 
 						*'spellsuggest'* *'sps'*
 'spellsuggest' 'sps'	string	(default "best")
