@@ -479,6 +479,8 @@ if has("syntax")
   call <SID>AddOption("colorcolumn", gettext("columns to highlight"))
   call append("$", "\t" .. s:local_to_window)
   call <SID>OptionL("cc")
+endif
+if has("spell")
   call <SID>AddOption("spell", gettext("highlight spelling mistakes"))
   call append("$", "\t" .. s:local_to_window)
   call <SID>BinOptionL("spell")
