@@ -1780,6 +1780,11 @@ def Test_assignment_failure()
   v9.CheckDefFailure(['var anr = 4', 'anr ..= "text"'], 'E1019:')
   v9.CheckDefFailure(['var xnr += 4'], 'E1020:', 1)
   v9.CheckScriptFailure(['vim9script', 'var xnr += 4'], 'E1020:')
+  # only one error, not E18 or E1004 and E15 after it
+  v9.CheckSourceFailureList(['vim9script', 'var xnr += 4'],
+      ['E1020:', 'E1020:'], 2)
+  v9.CheckSourceFailureList(['vim9script', 'final xstr ..= "a"'],
+      ['E1020:', 'E1020:'], 2)
   v9.CheckDefFailure(["var xnr = xnr + 1"], 'E1001:', 1)
   v9.CheckScriptFailure(['vim9script', 'var xnr = xnr + 4'], 'E121:')
 
