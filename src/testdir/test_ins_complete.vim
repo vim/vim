@@ -2102,6 +2102,35 @@ func Test_cpt_select_item_refresh_always()
   delfunc CompleteItemsSelect
 endfunc
 
+" Test that switching modes clears the previous completion state.
+func Test_cpt_refresh_switch_modes()
+  func SourceA(start, base)
+    if a:start
+      return 0
+    endif
+    let b:calls += 1
+    return #{words: ['alpha'], refresh: 'always'}
+  endfunc
+  func SourceB(start, base)
+    return a:start ? 0 : ['album']
+  endfunc
+
+  new
+  setlocal completeopt=menuone,noselect
+  setlocal complete=FSourceA completefunc=SourceB
+  inoremap <buffer> <F5> <Cmd>let b:words = complete_info(['matches']).matches->mapnew('v:val.word')<CR>
+  try
+    let b:calls = 0
+    call feedkeys("ia\<C-N>\<C-E>\<C-X>\<C-U>l\<F5>\<Esc>", 'xt')
+    call assert_equal(['album'], b:words)
+    call assert_equal(1, b:calls)
+  finally
+    bwipe!
+    delfunc SourceA
+    delfunc SourceB
+  endtry
+endfunc
+
 " Test two functions together, each returning refresh:always
 func Test_cpt_multi_func_refresh_always()
 

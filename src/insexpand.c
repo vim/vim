@@ -3216,6 +3216,7 @@ ins_compl_stop(int c, int prev_mode, int retval)
     }
 
     auto_format(FALSE, TRUE);
+    cpt_sources_clear();
 
     // Trigger the CompleteDonePre event to give scripts a chance to
     // act upon the completion before clearing the info, and restore
