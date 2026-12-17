@@ -400,7 +400,7 @@ string_state:
 
   if(string_start) {
     size_t string_len = bytes + pos - string_start;
-    if(vt->parser.in_esc)
+    if(vt->parser.in_esc && string_len > 0)
       string_len -= 1;
     string_fragment(vt, string_start, string_len, FALSE);
   }

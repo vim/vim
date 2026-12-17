@@ -1614,6 +1614,16 @@ func Test_terminal_restore_cursor_after_resize()
   call WaitForAssert({-> assert_equal('dead', job_status(term_getjob(buf)))})
   exe buf .. 'bwipe!'
 endfunc
- " vim: shiftwidth=2 sts=2 expandtab
+
+" An OSC string ending in ESC followed by a C0 control at the end of the
+" output must not produce a fragment with an underflowed length.
+func Test_terminal_osc_esc_c0_at_end()
+  CheckUnix
+  call writefile(0z1b5d35313b581b01, 'Xosc_esc_c0', 'bD')
+  let buf = term_start(['cat', 'Xosc_esc_c0'])
+  call WaitForAssert({-> assert_equal('finished', term_getstatus(buf))})
+  call TermWait(buf)
+  exe buf .. 'bwipe!'
+endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab
