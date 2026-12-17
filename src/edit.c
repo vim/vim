@@ -755,16 +755,8 @@ edit(
 				    && (c == CAR || c == K_KENTER || c == NL)))
 			&& stop_arrow() == OK)
 		{
-		    ins_compl_delete();
-		    if (ins_compl_preinsert_longest()
-			    && !ins_compl_is_match_selected())
-		    {
-			ins_compl_insert(FALSE, TRUE);
-			ins_compl_init_get_longest();
+		    if (ins_compl_accept())
 			continue;
-		    }
-		    else
-			ins_compl_insert(FALSE, FALSE);
 		}
 		// Delete preinserted text when typing special chars
 		else if (IS_WHITE_NL_OR_NUL(c) && ins_compl_preinsert_effect())
