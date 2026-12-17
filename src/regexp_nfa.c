@@ -5763,12 +5763,9 @@ nfa_get_firstset(nfa_state_T *p, char_u *set, int ic, int *budget)
 			c2 = s->val;
 			for (c = MAX(c1, 1); c <= MIN(c2, 0x7f); ++c)
 			    firstset_add_byte(set, c);
-			if (c2 >= 0x80)
-			{
-			    if (ic)
-				return FALSE;
-			    firstset_add_non_ascii(set);
-			}
+			// e.g. U+017F folds to "s"
+			if (c2 >= 0x80 && ic)
+			    return FALSE;
 		    }
 		    else if (s->c == NFA_CLASS_IDENT
 			    || s->c == NFA_CLASS_KEYWORD
@@ -5781,7 +5778,6 @@ nfa_get_firstset(nfa_state_T *p, char_u *set, int ic, int *budget)
 			for (c = 1; c < 0x80; ++c)
 			    if (check_char_class(s->c, c) == OK)
 				firstset_add_byte(set, c);
-			firstset_add_non_ascii(set);
 		    }
 		    else
 			firstset_add_char(set, s->c, ic);
@@ -5823,7 +5819,8 @@ nfa_set_firstset(nfa_regprog_T *prog)
     int		c;
 
     prog->has_firstset = FALSE;
-    if (prog->regstart != NUL || prog->reganch || (has_mbyte && !enc_utf8))
+    if (prog->regstart != NUL || prog->reganch || (has_mbyte && !enc_utf8)
+	    || nfa_nofirstset_for_testing)
 	return;
     vim_memset(prog->firstset, 0, sizeof(prog->firstset));
     for (ic = 0; ic < 2; ++ic)
@@ -5839,15 +5836,15 @@ nfa_set_firstset(nfa_regprog_T *prog)
 	if (!nfa_get_firstset(prog->start, set, ic, &budget))
 	    return;
 	if (ic)
-	{
 	    for (c = 'A'; c <= 'Z'; ++c)
 		if (firstset_has(set, c) || firstset_has(set, TOLOWER_ASC(c)))
 		{
 		    firstset_add_byte(set, c);
 		    firstset_add_byte(set, TOLOWER_ASC(c));
 		}
-	    firstset_add_non_ascii(set);
-	}
+	// Bytes >= 0x80 are never skipped: an illegal byte matches the
+	// character with the same value, e.g. 0xe9 matches "\u00e9".
+	firstset_add_non_ascii(set);
     }
     prog->has_firstset = TRUE;
 }

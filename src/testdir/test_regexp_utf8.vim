@@ -906,7 +906,6 @@ func s:AllSearches(pat)
 endfunc
 
 " NFA skips bytes that can't start a match, results must not change.
-" "\%(\)" in front of the pattern turns that off.
 func Test_regexp_nfa_first_bytes()
   new
   let lines = [
@@ -917,6 +916,7 @@ func Test_regexp_nfa_first_bytes()
         \ "\u65E5\u672C\u8A9E \u30C6\u30B9\u30C8 \u6F22\u5B57abc \u03B1\u03B2\u03B3 \u0391\u0392\u0393 \u01C5\u01C6\u01C4 \uFB00 \uFB03 \u0130stanbul \u0131i",
         \ "\t   [x] {y} <z> \"str\" 'c' /* comment */ // line",
         \ "ae\u0301x e\u0301\u0300y a\u0300b \u0301z",
+        \ "caf\xe9 x\xc3y \xff\x80 \xe2\x84 \xc3\xa9",
         \ ]
   let patterns = [
         \ '\(foo\|bar\)',
@@ -960,17 +960,25 @@ func Test_regexp_nfa_first_bytes()
         \ '\("\|''\)\a\+\1',
         \ '\(\/\*\|\/\/\)',
         \ '\(s\|t\)\_s*\(r\|t\)',
+        \ '\%(\%u00e9\|q\)',
+        \ '\%(\%d255\|\%x80\|q\)',
+        \ "[\u00e9q]",
+        \ "\\%(\u00c9\\|q\\)",
         \ ]
   call setline(1, lines)
   for pat in patterns
     for case in ['\c', '\C']
+      let p = '\%#=2' .. case .. pat
       for text in lines
-        call assert_equal(s:AllMatches(text, '\%#=2\%(\)' .. case .. pat),
-              \ s:AllMatches(text, '\%#=2' .. case .. pat),
-              \ case .. pat .. ' on ' .. text)
+        call test_override('nfa_nofirstset', 1)
+        let expected = s:AllMatches(text, p)
+        call test_override('nfa_nofirstset', 0)
+        call assert_equal(expected, s:AllMatches(text, p), p .. ' on ' .. text)
       endfor
-      call assert_equal(s:AllSearches('\%#=2\%(\)' .. case .. pat),
-            \ s:AllSearches('\%#=2' .. case .. pat), case .. pat)
+      call test_override('nfa_nofirstset', 1)
+      let expected = s:AllSearches(p)
+      call test_override('nfa_nofirstset', 0)
+      call assert_equal(expected, s:AllSearches(p), p)
     endfor
   endfor
   bwipe!
