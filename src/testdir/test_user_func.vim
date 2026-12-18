@@ -954,6 +954,38 @@ func Test_defer_partial_too_many_args()
   delfunc s:DeferPartial
 endfunc
 
+" A deferred function of a :def function that compiles many functions.  This
+" used to use freed memory, only detected with ASan or valgrind.
+func Test_defer_compiles_functions()
+  let lines =<< trim END
+    vim9script
+    g:defer_out = []
+    def g:DeferMany()
+      for i in range(200)
+        execute 'def g:DeferGen' .. i .. '(): number' .. "\n" .. 'return ' .. i .. "\n" .. 'enddef'
+        execute 'defcompile g:DeferGen' .. i
+      endfor
+      add(g:defer_out, 'compiled')
+    enddef
+    def Inner()
+      defer g:DeferMany()
+    enddef
+    def Outer()
+      Inner()
+      add(g:defer_out, 'after inner')
+    enddef
+    Outer()
+    assert_equal(['compiled', 'after inner'], g:defer_out)
+    assert_equal(199, g:DeferGen199())
+  END
+  call v9.CheckScriptSuccess(lines)
+  for i in range(200)
+    exe 'delfunc g:DeferGen' .. i
+  endfor
+  delfunc g:DeferMany
+  unlet g:defer_out
+endfunc
+
 " Test for calling a deferred function after an exception
 func Test_defer_after_exception()
   let g:callTrace = []
