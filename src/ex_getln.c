@@ -1618,6 +1618,7 @@ init_ccline(int firstc, int indent)
     // alloc initial ccline.cmdbuff
     alloc_cmdbuff(indent + 50);
     ccline.cmdlen = ccline.cmdpos = 0;
+    ccline.paste_end = 0;
     if (ccline.cmdbuff == NULL)
     {
 	ccline.cmdbufflen = 0;
@@ -1939,6 +1940,8 @@ getcmdline_int(
 	    wim_index = 0;
 	    wildmenu_cleanup(&ccline);
 	}
+	if (ccline.cmdpos < ccline.paste_end)
+	    ccline.paste_end = 0;
 	ccline.cmdbuff_replaced = FALSE;
 
 	// Skip wildmenu during history navigation via Up/Down keys
@@ -2740,6 +2743,11 @@ cmdline_not_changed:
 #endif
 
 cmdline_changed:
+	// A change to the text before the boundary invalidates it.
+	if (ccline.paste_end > 0 && c != K_PS && prev_cmdbuff != NULL
+		&& STRNCMP(prev_cmdbuff, ccline.cmdbuff, ccline.paste_end) != 0)
+	    ccline.paste_end = 0;
+
 #ifdef FEAT_SEARCH_EXTRA
 	// If the window changed incremental search state is not valid.
 	if (is_state.winid != curwin->w_id)
@@ -4305,6 +4313,9 @@ ccheck_abbr(int c)
 	// check abbreviation from the beginning of the commandline
 	spos = 0;
 
+    if (c != Ctrl_RSB && ccline.paste_end > spos)
+	spos = ccline.paste_end;
+
     return check_abbr(c, ccline.cmdbuff, ccline.cmdpos, spos);
 }
 
@@ -4625,6 +4636,7 @@ set_cmdline_str(char_u *str, int pos)
     STRCPY(p->cmdbuff, str);
 
     p->cmdpos = pos < 0 || pos > p->cmdlen ? p->cmdlen : pos;
+    p->paste_end = 0;
     new_cmdpos = p->cmdpos;
     p->cmdbuff_replaced = TRUE;
 

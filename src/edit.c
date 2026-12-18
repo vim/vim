@@ -22,6 +22,8 @@
 // which is not allowed.
 static int	compl_busy = FALSE;
 
+// Cursor position after the last bracketed paste in Insert mode.
+static pos_T	where_paste_ended;
 
 static void ins_ctrl_v(void);
 static void insert_special(int, int, int);
@@ -409,6 +411,7 @@ edit(
     ins_need_undo = TRUE;
 
     where_paste_started.lnum = 0;
+    where_paste_ended.lnum = 0;
     can_cindent = TRUE;
 #ifdef FEAT_FOLDING
     // The cursor line is not in a closed fold, unless 'insertmode' is set or
@@ -2560,6 +2563,7 @@ stop_arrow(void)
     if (arrow_used)
     {
 	Insstart = curwin->w_cursor;	// new insertion starts here
+	where_paste_ended.lnum = 0;
 	if (Insstart.col > Insstart_orig.col && !ins_need_undo)
 	    // Don't update the original insert position when moved to the
 	    // right, except when nothing was inserted yet.
@@ -3235,8 +3239,13 @@ echeck_abbr(int c)
     if (p_paste || no_abbr || arrow_used)
 	return FALSE;
 
-    return check_abbr(c, ml_get_curline(), curwin->w_cursor.col,
-		curwin->w_cursor.lnum == Insstart.lnum ? Insstart.col : 0);
+    int mincol = curwin->w_cursor.lnum == Insstart.lnum ? Insstart.col : 0;
+    if (c != Ctrl_RSB
+	    && where_paste_ended.lnum == curwin->w_cursor.lnum
+	    && where_paste_ended.col > mincol)
+	mincol = where_paste_ended.col;
+
+    return check_abbr(c, ml_get_curline(), curwin->w_cursor.col, mincol);
 }
 
 /*
@@ -4713,7 +4722,12 @@ bracketed_paste(paste_mode_T mode, int drop, garray_T *gap)
 	    switch (mode)
 	    {
 		case PASTE_CMDLINE:
-		    put_on_cmdline(buf, idx, TRUE);
+		    if (put_on_cmdline(buf, idx, TRUE) == OK)
+		    {
+			cmdline_info_T *cmdline = get_cmdline_info();
+
+			cmdline->paste_end = cmdline->cmdpos;
+		    }
 		    break;
 
 		case PASTE_EX:
@@ -4737,6 +4751,7 @@ bracketed_paste(paste_mode_T mode, int drop, garray_T *gap)
 			    ins_char_bytes(buf, idx);
 			    AppendToRedobuffLit(buf, idx);
 			}
+			where_paste_ended = curwin->w_cursor;
 		    }
 		    break;
 
