@@ -180,12 +180,39 @@ func Test_vim_function()
   delfunc s:foo
 endfunc
 
+" Converting a null partial to a Python object crashed.  It is converted like
+" a null function.
+func Test_python3_null_partial()
+  let g:NullF = test_null_function()
+  let g:NullP = test_null_partial()
+  let errors = []
+  for name in ['NullF', 'NullP']
+    try
+      call py3eval('vim.vars["' .. name .. '"]')
+      call add(errors, 'no error')
+    catch
+      call add(errors, substitute(v:exception, name, 'X', 'g'))
+    endtry
+  endfor
+  call assert_equal(errors[0], errors[1])
+  unlet g:NullF g:NullP
+endfunc
+
 func Test_skipped_python3_command_does_not_affect_pyxversion()
   set pyxversion=0
   if 0
     python3 import vim
   endif
   call assert_equal(0, &pyxversion)  " This assertion would have failed with Vim 8.0.0251. (pyxversion was introduced in 8.0.0251.)
+endfunc
+
+func Test_skipped_pythonx_command_does_not_affect_pyxversion()
+  CheckFeature python_compiled
+  set pyxversion=0
+  if 0
+    pythonx import vim
+  endif
+  call assert_equal(0, &pyxversion)
 endfunc
 
 func _SetUpHiddenBuffer()
@@ -1097,6 +1124,30 @@ func Test_python3_float()
   py3 l = vim.bindeval('l')
   py3 l.extend([0.0])
   call assert_equal([0.0, 0.0], l)
+endfunc
+
+" The "locked" attribute of a vim.Dictionary cannot remove VAR_FIXED, also
+" when the dict is locked as well
+func Test_python3_dict_locked_attr_fixed()
+  lockvar v:completed_item
+  try
+    py3 vim.bindeval('v:completed_item').locked = False
+    call assert_report('setting "locked" did not fail')
+  catch
+    call assert_match('TypeError: cannot modify fixed dictionary', v:exception)
+  endtry
+  call assert_fails("let v:completed_item.word = 'x'", 'E741:')
+  call assert_equal({}, v:completed_item)
+  unlockvar v:completed_item
+
+  " a dict that is only locked can be unlocked
+  let d = {'a': 1}
+  lockvar d
+  py3 vim.bindeval('d').locked = False
+  call assert_false(py3eval("vim.bindeval('d').locked"))
+  let d.b = 2
+  py3 vim.bindeval('d').locked = True
+  call assert_true(py3eval("vim.bindeval('d').locked"))
 endfunc
 
 " Test for Dict key errors

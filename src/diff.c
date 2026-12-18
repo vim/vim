@@ -943,13 +943,6 @@ diff_write(buf_T *buf, diffin_T *din, linenr_T start, linenr_T end)
     if (din->din_fname == NULL)
 	return diff_write_buffer(buf, din, start, end);
 
-    // Writing the diff buffers may trigger changes in the window structure
-    // via aucmd_prepbuf()/aucmd_restbuf() commands.
-    // This may cause recursively calling winframe_remove() which is not safe and causes
-    // use after free, so let's stop it here.
-    if (frames_locked())
-	return FAIL;
-
     if (end < 0)
 	end = buf->b_ml.ml_line_count;
 
@@ -1195,6 +1188,14 @@ ex_diffupdate(exarg_T *eap)	// "eap" can be NULL
     if (diff_busy)
     {
 	diff_need_update = TRUE;
+	return;
+    }
+
+    // Updating may run autocommands and 'diffexpr', which is not safe while
+    // a window is being removed.  Keep the diff invalid and update later.
+    if (frames_locked())
+    {
+	curtab->tp_diff_invalid = TRUE;
 	return;
     }
 
@@ -4013,6 +4014,8 @@ diff_find_change(
     int added = FALSE;
     if (num_changes == 1 && change_idx == dp->df_changes.ga_len)
     {
+	char_u	*line = ml_get_buf(wp->w_buffer, lnum, FALSE);
+
 	added = TRUE;
 	for (int i = 0; i < DB_COUNT; i++)
 	{
@@ -4027,6 +4030,11 @@ diff_find_change(
 		break;
 	    }
 	}
+	// Text appended to a line is not an added line.  Leading white space
+	// may not be a token when ignoring white space.
+	if (added && diffline->changes->dc_start_lnum_off[idx] == off
+		&& diffline->changes->dc_start[idx] > skipwhite(line) - line)
+	    added = FALSE;
     }
     return added;
 }

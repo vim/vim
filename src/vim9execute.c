@@ -924,10 +924,21 @@ handle_closure_in_use(ectx_T *ectx, int free_arguments)
 							- closure_count + idx];
 	    if (pt->pt_refcount > 1)
 	    {
+		int depth;
+
 		++funcstack->fs_refcount;
 		pt->pt_funcstack = funcstack;
 		pt->pt_outer.out_stack = &funcstack->fs_ga;
 		pt->pt_outer.out_frame_idx = ectx->ec_frame_idx - top;
+
+		// Loop variables not moved by ISN_ENDLOOP, because the loop was
+		// left by an exception, are now in the funcstack.
+		for (depth = 0; depth < pt->pt_outer.out_loop_size; ++depth)
+		    if (pt->pt_outer.out_loop[depth].stack == &ectx->ec_stack)
+		    {
+			pt->pt_outer.out_loop[depth].stack = &funcstack->fs_ga;
+			pt->pt_outer.out_loop[depth].var_idx -= top;
+		    }
 	    }
 	}
     }
@@ -1228,7 +1239,7 @@ invoke_defer_funcs(ectx_T *ectx)
 	    pt = functv->vval.v_partial;
 	    functv->vval.v_partial = NULL;
 
-	    name = pt->pt_func->uf_name;
+	    name = partial_name(pt);
 	    funcexe.fe_partial = pt;
 	    funcexe.fe_object = pt->pt_obj;
 	    if (funcexe.fe_object != NULL)
@@ -1655,6 +1666,13 @@ call_partial(
     int		called_emsg_before = called_emsg;
     int		res = FAIL;
     dict_T	*selfdict = NULL;
+
+    if ((tv->v_type == VAR_PARTIAL && tv->vval.v_partial == NULL)
+	    || (tv->v_type == VAR_FUNC && tv->vval.v_string == NULL))
+    {
+	emsg(_(e_empty_function_name));
+	return FAIL;
+    }
 
     if (tv->v_type == VAR_PARTIAL)
     {
@@ -5215,12 +5233,12 @@ exec_instructions(ectx_T *ectx)
 			    }
 
 			    cl = obj->obj_class;
-			    // drop the value from the stack
-			    clear_tv(tv);
-			    --ectx->ec_stack.ga_len;
-
+			    // Take a reference before dropping the value from the
+			    // stack, it may be the only one.
 			    pt->pt_obj = obj;
 			    ++obj->obj_refcount;
+			    clear_tv(tv);
+			    --ectx->ec_stack.ga_len;
 			}
 			else
 			    cl = extra->fre_class;
@@ -5643,12 +5661,27 @@ exec_instructions(ectx_T *ectx)
 		{
 		    typval_T	*tv1 = STACK_TV_BOT(-2);
 		    typval_T	*tv2 = STACK_TV_BOT(-1);
+		    exprtype_T	exprtype = iptr->isn_arg.op.op_type;
 		    int		res;
+
+		    if (exprtype != EXPR_EQUAL && exprtype != EXPR_NEQUAL
+			    && exprtype != EXPR_IS && exprtype != EXPR_ISNOT)
+		    {
+			// "<", ">", etc. with null: compare as at script level
+			SOURCING_LNUM = iptr->isn_lnum;
+			res = typval_compare(tv1, tv2, exprtype,
+						      iptr->isn_arg.op.op_ic);
+			clear_tv(tv2);
+			--ectx->ec_stack.ga_len;
+			if (res == FAIL)
+			    goto on_error;
+			break;
+		    }
 
 		    res = typval_compare_null(tv1, tv2);
 		    if (res == MAYBE)
 			goto on_error;
-		    if (iptr->isn_arg.op.op_type == EXPR_NEQUAL)
+		    if (exprtype == EXPR_NEQUAL || exprtype == EXPR_ISNOT)
 			res = !res;
 		    clear_tv(tv1);
 		    clear_tv(tv2);
@@ -6408,6 +6441,7 @@ exec_instructions(ectx_T *ectx)
 			    && dict_tv->vval.v_dict != NULL
 			    && (tv->v_type == VAR_FUNC
 				|| (tv->v_type == VAR_PARTIAL
+				    && tv->vval.v_partial != NULL
 				    && (tv->vval.v_partial->pt_auto
 				     || tv->vval.v_partial->pt_dict == NULL))))
 		    dict_tv->vval.v_dict =

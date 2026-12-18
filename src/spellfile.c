@@ -313,6 +313,7 @@ static int set_sofo(slang_T *lp, char_u *from, char_u *to);
 static void set_sal_first(slang_T *lp);
 static int *mb_str2wide(char_u *s);
 static int spell_read_tree(FILE *fd, char_u **bytsp, long *bytsp_len, idx_T **idxsp, int prefixtree, int prefixcnt);
+static bool tree_node_refs_valid(char_u *byts, idx_T *idxs, long len);
 static idx_T read_tree_node(FILE *fd, char_u *byts, idx_T *idxs, int maxidx, idx_T startidx, int prefixtree, int maxprefcondnr, int depth);
 static void set_spell_charflags(char_u *flags, int cnt, char_u *upp);
 static int set_spell_chartab(char_u *fol, char_u *low, char_u *upp);
@@ -1637,9 +1638,38 @@ spell_read_tree(
     idx = read_tree_node(fd, bp, ip, len, 0, prefixtree, prefixcnt, 0);
     if (idx < 0)
 	return idx;
-    if (idx != len)
+    if (idx != len || !tree_node_refs_valid(bp, ip, len))
 	return SP_FORMERROR;
     return 0;
+}
+
+/*
+ * Return true if every child index in the tree, including shared references
+ * read as BY_INDEX, points to the start of a node.  Nodes are stored one after
+ * the other, so their starts are found by stepping over the sibling counts.
+ */
+    static bool
+tree_node_refs_valid(char_u *byts, idx_T *idxs, long len)
+{
+    char_u	*is_node = alloc_clear(len);
+    bool	ok = true;
+
+    if (is_node == NULL)
+	return false;
+    for (long i = 0; i < len; i += byts[i] + 1)
+	is_node[i] = true;
+
+    for (long i = 0; i < len && ok; i += byts[i] + 1)
+	for (long j = i + 1; j <= i + byts[i]; ++j)
+	    if (byts[j] != 0
+		    && (idxs[j] < 0 || idxs[j] >= len || !is_node[idxs[j]]))
+	    {
+		ok = false;
+		break;
+	    }
+
+    vim_free(is_node);
+    return ok;
 }
 
 /*
@@ -1770,6 +1800,8 @@ read_tree_node(
 		    return SP_FORMERROR;
 		idxs[idx] = n + SHARED_MASK;
 		c = getc(fd);				// <xbyte>
+		if (c <= 0)
+		    return c < 0 ? SP_TRUNCERROR : SP_FORMERROR;
 	    }
 	}
 	byts[idx++] = c;

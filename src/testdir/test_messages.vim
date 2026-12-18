@@ -885,6 +885,18 @@ func Test_echowin_showmode()
   call StopVimInTerminal(buf)
 endfunc
 
+func Test_echo_skipped()
+  " :echohl skipping is handled by EX_TRLBAR
+  let x = ''
+  if 0 | echo        execute("let x ..= '_'") | endif | let x ..= 'a'
+  if 0 | echoconsole execute("let x ..= '_'") | endif | let x ..= 'b'
+  if 0 | echoerr     execute("let x ..= '_'") | endif | let x ..= 'c'
+  if 0 | echomsg     execute("let x ..= '_'") | endif | let x ..= 'd'
+  if 0 | echon       execute("let x ..= '_'") | endif | let x ..= 'e'
+  if 0 | echowindow  execute("let x ..= '_'") | endif | let x ..= 'f'
+  call assert_equal('abcdef', x)
+endfunc
+
 func Test_messagesopt_history()
   " After setting 'messagesopt' "history" to 2 and outputting a message 4 times
   " with :echomsg, is the number of output lines of :messages 2?

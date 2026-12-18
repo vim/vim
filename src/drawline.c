@@ -1145,6 +1145,33 @@ apply_cursorline_highlight(
 }
 #endif
 
+#ifdef FEAT_PROP_POPUP
+/*
+ * Skip up to *cells columns of virtual text and update the counters.
+ */
+    static int
+skip_virt_text_cells(winlinevars_T *wlv, int *cells, int *skipped)
+{
+    while (*cells > 0 && wlv->n_extra > 0)
+    {
+	int len = mb_ptr2len(wlv->p_extra);
+	int width = ptr2cells(wlv->p_extra);
+
+	if (len > wlv->n_extra)
+	    len = wlv->n_extra;
+	wlv->p_extra += len;
+	wlv->n_extra -= len;
+	wlv->n_attr_skip -= width;
+	*cells -= width;
+	if (skipped != NULL)
+	    *skipped += width;
+    }
+    if (wlv->n_attr_skip < 0)
+	wlv->n_attr_skip = 0;
+    return wlv->n_extra == 0;
+}
+#endif
+
 /*
  * Display line "lnum" of window "wp" on the screen.
  * Start at row "startrow", stop when "endrow" is reached.
@@ -1192,6 +1219,11 @@ win_line(
 					// w_skipcol or concealing
     int		skipped_cells = 0;	// nr of skipped cells for virtual text
 					// to be added to wlv.vcol later
+#ifdef FEAT_PROP_POPUP
+    int		text_prop_skip_cells = 0; // nr of cells of virtual text after
+					// the line to skip when the line ends
+					// left of the window
+#endif
     int		fromcol_prev = -2;	// start of inverting after cursor
     int		noinvcur = FALSE;	// don't invert the cursor
     int		lnum_in_visual_area = FALSE;
@@ -1238,6 +1270,8 @@ win_line(
     int		text_prop_follows = FALSE;  // another text prop to display
     int		text_prop_start_bcol = 0;   // byte column where the displayed
 					    // part of the line starts
+    int		text_prop_first_right = -1; // index of the first "right"
+					    // aligned text prop after the line
     int		saved_search_attr = 0;	// search_attr to be used when n_extra
 					// goes to zero
     int		saved_area_attr = 0;	// idem for area_attr
@@ -1791,6 +1825,21 @@ win_line(
 			++wlv.text_prop_above_count;
 		}
 
+	    // Must use the same number of screen lines as
+	    // prop_count_above_below().
+	    int right_count = 0;
+	    for (int i = 0; i < text_prop_count; ++i)
+		if (text_props[i].tp_col == MAXCOL
+			&& (text_props[i].tp_flags & TP_FLAG_ALIGN_RIGHT)
+			&& text_prop_type_valid(wp->w_buffer, &text_props[i]))
+		    text_prop_idxs[right_count++] = i;
+	    if (right_count > 0)
+	    {
+		sort_text_props(wp->w_buffer, text_props, text_prop_idxs,
+								  right_count);
+		text_prop_first_right = text_prop_idxs[right_count - 1];
+	    }
+
 	    text_prop_suffix_flags[text_prop_count] = 0;
 	    for (int i = text_prop_count - 1; i >= 0; --i)
 	    {
@@ -1799,7 +1848,11 @@ win_line(
 		if (text_props[i].tp_col == MAXCOL)
 		{
 		    flags |= 1;
-		    if (text_props[i].tp_flags & TP_FLAG_ALIGN_BELOW)
+		    if ((text_props[i].tp_flags & TP_FLAG_ALIGN_BELOW)
+			    || (text_prop_first_right >= 0
+				&& i != text_prop_first_right
+				&& (text_props[i].tp_flags
+							& TP_FLAG_ALIGN_RIGHT)))
 			flags |= 2;
 		}
 		text_prop_suffix_flags[i] = flags;
@@ -1902,7 +1955,14 @@ win_line(
 #endif
 	     virtual_active() ||
 	     (VIsual_active && wp->w_buffer == curwin->w_buffer)))
+	{
+#ifdef FEAT_PROP_POPUP
+	    // Virtual text after the line starts at the end of the line, the
+	    // part left of the window must still be skipped.
+	    text_prop_skip_cells = v - wlv.vcol;
+#endif
 	    wlv.vcol = v;
+	}
 
 	// Handle a character that's not completely on the screen: Put ptr at
 	// that character but skip the first few screen characters.
@@ -2237,11 +2297,15 @@ win_line(
 			    break;
 			else
 			{
-			    // With 'nowrap' and not in the first screen line only "below"
-			    // text prop can show.
+			    // With 'nowrap' and not in the first screen line
+			    // only "below" text prop and "right" text prop that
+			    // goes below can show.
 			    active = wp->w_p_wrap
 				  || wlv.row == startrow
-				  || (tp->tp_flags & TP_FLAG_ALIGN_BELOW);
+				  || (tp->tp_flags & TP_FLAG_ALIGN_BELOW)
+				  || (text_prop_first_right >= 0
+				      && text_prop_next != text_prop_first_right
+				      && (tp->tp_flags & TP_FLAG_ALIGN_RIGHT));
 			}
 		    }
 		    else
@@ -2442,30 +2506,44 @@ win_line(
 			    }
 			}
 
+			// With 'nowrap' "right" aligned text left of the window
+			// must not be shifted.
+			if (skip_cells > 0 && !wp->w_p_wrap
+				&& tp->tp_col == MAXCOL
+				&& (tp->tp_flags & TP_FLAG_ALIGN_RIGHT))
+			{
+			    skipped_cells += skip_cells;
+			    skip_cells = 0;
+			}
+
+			// Virtual text after a line that ends left of the
+			// window, while "wlv.vcol" is already at the first
+			// window column.
+			if (text_prop_skip_cells > 0 && tp->tp_col == MAXCOL
+				&& (tp->tp_flags & (TP_FLAG_ALIGN_RIGHT
+						    | TP_FLAG_ALIGN_ABOVE
+						    | TP_FLAG_ALIGN_BELOW)) == 0)
+			{
+			    // "wlv.vcol" is already at the window start, so do
+			    // not count these cells in "skipped_cells".
+			    if (skip_virt_text_cells(&wlv, &text_prop_skip_cells,
+									NULL))
+				bail_out = TRUE;
+			    else
+				text_prop_skip_cells = 0;
+			}
+
 			// If the text didn't reach until the first window
 			// column we need to skip cells.
 			if (skip_cells > 0 && (wp->w_p_wrap || !above))
 			{
-			    if (wlv.n_extra > skip_cells)
-			    {
-				wlv.n_extra -= skip_cells;
-				wlv.p_extra += skip_cells;
-				wlv.n_attr_skip -= skip_cells;
-				if (wlv.n_attr_skip < 0)
-				    wlv.n_attr_skip = 0;
-				skipped_cells += skip_cells;
-				skip_cells = 0;
-			    }
-			    else
-			    {
+			    if (skip_virt_text_cells(&wlv, &skip_cells,
+							      &skipped_cells))
 				// the whole text is left of the window, drop
 				// it and advance to the next one
-				skip_cells -= wlv.n_extra;
-				skipped_cells += wlv.n_extra;
-				wlv.n_extra = 0;
-				wlv.n_attr_skip = 0;
 				bail_out = TRUE;
-			    }
+			    else
+				skip_cells = 0;
 			}
 
 			// If another text prop follows the condition below at
@@ -2473,6 +2551,11 @@ win_line(
 			// If this is an "above" text prop and 'nowrap' then we
 			// must wrap anyway.
 			text_prop_above = above;
+			// Another virtual text in the line of the text means an
+			// empty line is not displayed separately for "below".
+			if ((tp->tp_flags
+				 & (TP_FLAG_ALIGN_ABOVE | TP_FLAG_ALIGN_BELOW)) == 0)
+			    did_line = TRUE;
 			text_prop_follows |= other_tpi != -1
 					&& (wp->w_p_wrap
 					     || (text_props[other_tpi].tp_flags
@@ -4498,6 +4581,9 @@ win_line(
 	    {
 		// do not output more of the line, only the "below" prop
 		ptr = line + (size_t)ml_get_buf_len(wp->w_buffer, lnum);
+		// also not the rest of a truncated text prop
+		wlv.n_extra = 0;
+		n_attr = 0;
 # ifdef FEAT_LINEBREAK
 		wlv.dont_use_showbreak = TRUE;
 # endif

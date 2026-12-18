@@ -1327,6 +1327,23 @@ def Test_expr4_compare_null()
       assert_equal(null_function, d.f)
   END
   v9.CheckDefAndScriptSuccess(lines)
+
+  lines =<< trim END
+      var l = [1]
+      assert_true(l isnot null)
+      assert_true(null isnot l)
+      assert_true({a: 1} isnot null)
+      assert_true('x' isnot null)
+      assert_true(0z12 isnot null)
+      assert_true(function('len') isnot null)
+      assert_true((1,) isnot null)
+      assert_false(l is null)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+  v9.CheckDefExecAndScriptFailure(['var n = 5', 'echo n > null'],
+        'E611: Using a Special as a Number', 2)
+  v9.CheckDefExecAndScriptFailure(['var n = 5', 'echo null <= n'],
+        'E611: Using a Special as a Number', 2)
 enddef
 
 def Test_expr4_compare_none()
@@ -3448,6 +3465,18 @@ def Test_expr_member()
   v9.CheckDefAndScriptFailure(["var x = g:dict_one.#$!"], ['E1002:', 'E15:'], 1)
   v9.CheckDefExecAndScriptFailure(["var d: dict<any>", "echo d['a']"], 'E716:', 2)
   v9.CheckDefExecAndScriptFailure(["var d: dict<number>", "d = g:list_empty"], 'E1012: Type mismatch; expected dict<number> but got list<any>', 2)
+enddef
+
+" Getting a null partial from a Dict crashed.
+def Test_expr_member_null_partial()
+  var lines =<< trim END
+    VAR d = {'x': test_null_partial()}
+    VAR F = d.x
+    call assert_true(F == test_null_partial())
+    LET F = d['x']
+    call assert_true(F == test_null_partial())
+  END
+  v9.CheckLegacyAndVim9Success(lines)
 enddef
 
 def Test_expr9_any_index_slice()

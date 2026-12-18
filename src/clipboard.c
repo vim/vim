@@ -1906,8 +1906,9 @@ clip_x11_set_selection(Clipboard_T *cbd UNUSED)
 
 # endif
 
-# if (defined(FEAT_XCLIPBOARD) || defined(FEAT_GUI_X11) || defined(FEAT_GUI_GTK)) \
-	&& !defined(USE_GTK4)
+// Must also check FEAT_X11, because GTK4 GUI with X11 support has FEAT_GUI_GTK
+# if (defined(FEAT_XCLIPBOARD) || defined(FEAT_GUI_X11) || \
+	defined(FEAT_GUI_GTK)) && (defined(FEAT_X11) || !defined(USE_GTK4))
 /*
  * Get the contents of the X CUT_BUFFER0 and put it in "cbd".
  */
@@ -2940,6 +2941,10 @@ clip_wl_lose_selection(Clipboard_T *cbd)
 
     vwl_data_source_destroy(sel->source);
     sel->source = NULL;
+
+    // Always flush the display. This is because suspending Vim does
+    // not flush the display.
+    (void)vwl_connection_flush(wayland_ct);
 }
 
 /*
@@ -3645,7 +3650,7 @@ clip_provider_paste(char_u *reg, char_u *provider)
 	}
 	*curval++ = NULL;
 
-	if (*reg_type != NUL && (STRLEN(reg_type) == 0
+	if (reg_type != NULL && *reg_type != NUL && (STRLEN(reg_type) == 0
 		|| get_yank_type(&reg_type, &yank_type, &block_len) == FAIL))
 	{
 	    emsg(e_invalid_argument);

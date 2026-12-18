@@ -1,7 +1,5 @@
 VIM(1)                      General Commands Manual                     VIM(1)
 
-
-
 NAME
        vim - Vi IMproved, a programmer's text editor
 
@@ -38,11 +36,11 @@ DESCRIPTION
             vim [options] [filelist]
 
        If the filelist is missing, the editor will start with an empty buffer.
-       Otherwise exactly one out of the following four may be used  to  choose
+       Otherwise  exactly  one out of the following four may be used to choose
        one or more files to be edited.
 
-       file ..     A  list  of  filenames.   The first one will be the current
-                   file and read into the buffer.  The cursor  will  be  posi‐
+       file ..     A list of filenames.  The first one  will  be  the  current
+                   file  and  read  into the buffer.  The cursor will be posi‐
                    tioned on the first line of the buffer.  You can get to the
                    other files with the ":next" command.  To edit a file  that
                    starts with a dash, precede the filelist with "--".
@@ -51,18 +49,18 @@ DESCRIPTION
                    from stderr, which should be a tty.
 
        -t {tag}    The file to edit and the initial cursor position depends on
-                   a  "tag",  a sort of goto label.  {tag} is looked up in the
+                   a "tag", a sort of goto label.  {tag} is looked up  in  the
                    tags file, the associated file becomes the current file and
                    the  associated  command  is executed.  Mostly this is used
                    for C programs, in which case {tag}  could  be  a  function
                    name.  The effect is that the file containing that function
-                   becomes the current file and the cursor  is  positioned  on
+                   becomes  the  current  file and the cursor is positioned on
                    the start of the function.  See ":help tag-commands".
 
        -q [errorfile]
-                   Start  in  quickFix mode.  The file [errorfile] is read and
-                   the first error is displayed.  If [errorfile]  is  omitted,
-                   the  filename  is obtained from the 'errorfile' option (de‐
+                   Start in quickFix mode.  The file [errorfile] is  read  and
+                   the  first  error is displayed.  If [errorfile] is omitted,
+                   the filename is obtained from the 'errorfile'  option  (de‐
                    faults to "AztecC.Err" for the Amiga, "errors.err" on other
                    systems).   Further  errors can be jumped to with the ":cn"
                    command.  See ":help quickfix".
@@ -72,10 +70,10 @@ DESCRIPTION
 
        vim       The "normal" way, everything is default.
 
-       ex        Start  in Ex mode.  Go to Normal mode with the ":vi" command.
+       ex        Start in Ex mode.  Go to Normal mode with the ":vi"  command.
                  Can also be done with the "-e" argument.
 
-       view      Start in read-only mode.  You will be protected from  writing
+       view      Start  in read-only mode.  You will be protected from writing
                  the files.  Can also be done with the "-R" argument.
 
        gvim gview
@@ -129,9 +127,9 @@ OPTIONS
                    file  name arguments.  Vim will open all the files and show
                    differences between them.  Works like vimdiff(1).
 
-       -d {device}, -dev {device}
+       -dev {device}
                    Open {device} for use as a terminal.  Only  on  the  Amiga.
-                   Example: "-d con:20/30/600/150".
+                   Example: "-dev con:20/30/600/150".
 
        -D          Debugging.   Go  to debugging mode when executing the first
                    command from a script.
@@ -213,9 +211,9 @@ OPTIONS
                    each file.
 
        -P {parent-title}
-                   Win32  GUI  only:  Specify the title of the parent applica‐
-                   tion.  When possible, Vim will run in an MDI window  inside
-                   the  application.  {parent-title} must appear in the window
+                   Win32 GUI only: Specify the title of  the  parent  applica‐
+                   tion.   When possible, Vim will run in an MDI window inside
+                   the application. {parent-title} must appear in  the  window
                    title of the parent application.  Make sure that it is spe‐
                    cific  enough. Note that the implementation is still primi‐
                    tive.  It won't work with all  applications  and  the  menu
@@ -229,53 +227,53 @@ OPTIONS
                    filename as the text file with ".swp" appended.  See ":help
                    recovery".
 
-       -R          Read-only  mode.   The  'readonly' option will be set.  You
+       -R          Read-only mode.  The 'readonly' option will  be  set.   You
                    can still edit the buffer, but will be prevented from acci‐
                    dentally overwriting a file.  If you do want to overwrite a
-                   file, add an exclamation mark to  the  Ex  command,  as  in
-                   ":w!".   The  -R  option  also  implies  the -n option (see
-                   above).  The 'readonly' option  can  be  reset  with  ":set
+                   file,  add  an  exclamation  mark  to the Ex command, as in
+                   ":w!".  The -R option  also  implies  the  -n  option  (see
+                   above).   The  'readonly'  option  can  be reset with ":set
                    noro".  See ":help 'readonly'".
 
-       -s          Silent  mode.   Only  when started as "Ex" or when the "-e"
+       -s          Silent mode.  Only when started as "Ex" or  when  the  "-e"
                    option was given before the "-s" option.
 
        -s {scriptin}
-                   The script file {scriptin} is read.  The characters in  the
-                   file  are  interpreted  as if you had typed them.  The same
+                   The  script file {scriptin} is read.  The characters in the
+                   file are interpreted as if you had typed  them.   The  same
                    can be done with the command ":source! {scriptin}".  If the
                    end of the file is reached before the editor exits, further
                    characters are read from the keyboard.
 
-       -S {file}   {file} will be sourced after the first file has been  read.
-                   This  is  equivalent  to -c "source {file}".  {file} cannot
+       -S {file}   {file}  will be sourced after the first file has been read.
+                   This is equivalent to -c "source  {file}".   {file}  cannot
                    start with '-'.  If {file} is omitted "Session.vim" is used
                    (only works when -S is the last argument).
 
        -T {terminal}
                    Tells Vim the name of the terminal you are using.  Only re‐
-                   quired when the automatic way doesn't work.   Should  be  a
-                   terminal  known  to Vim (builtin) or defined in the termcap
+                   quired  when  the  automatic way doesn't work.  Should be a
+                   terminal known to Vim (builtin) or defined in  the  termcap
                    or terminfo file.
 
-       -u {vimrc}  Use the commands in the file {vimrc}  for  initializations.
-                   All  the  other  initializations  are skipped.  Use this to
-                   edit special kinds of files.  It can also be used  to  skip
-                   all  initializations by giving the name "NONE".  See ":help
+       -u {vimrc}  Use  the  commands in the file {vimrc} for initializations.
+                   All the other initializations are  skipped.   Use  this  to
+                   edit  special  kinds of files.  It can also be used to skip
+                   all initializations by giving the name "NONE".  See  ":help
                    initialization" within vim for more details.
 
-       -U {gvimrc} Use the commands in the file {gvimrc} for  GUI  initializa‐
-                   tions.   All the other GUI initializations are skipped.  It
-                   can also be used to skip all GUI initializations by  giving
-                   the  name "NONE".  See ":help gui-init" within vim for more
+       -U {gvimrc} Use  the  commands in the file {gvimrc} for GUI initializa‐
+                   tions.  All the other GUI initializations are skipped.   It
+                   can  also be used to skip all GUI initializations by giving
+                   the name "NONE".  See ":help gui-init" within vim for  more
                    details.
 
-       -v          Start Vim in Vi mode, just like the executable  was  called
-                   "vi".   This  only has effect when the executable is called
+       -v          Start  Vim  in Vi mode, just like the executable was called
+                   "vi".  This only has effect when the executable  is  called
                    "ex".
 
-       -V[N]       Verbose.  Give messages about which files are  sourced  and
-                   for  reading and writing a viminfo file.  The optional num‐
+       -V[N]       Verbose.   Give  messages about which files are sourced and
+                   for reading and writing a viminfo file.  The optional  num‐
                    ber N is the value for 'verbose'.  Default is 10.
 
        -V[N]{filename}
@@ -295,11 +293,11 @@ OPTIONS
        -W {scriptout}
                    Like -w, but an existing file is overwritten.
 
-       -x          If Vim has been compiled with encryption support,  use  en‐
+       -x          If  Vim  has been compiled with encryption support, use en‐
                    cryption when writing files.  Will prompt for a crypt key.
 
-       -X          Don't  connect to the X server.  Shortens startup time in a
-                   terminal, but the window title and clipboard  will  not  be
+       -X          Don't connect to the X server.  Shortens startup time in  a
+                   terminal,  but  the  window title and clipboard will not be
                    used.
 
        -Y          Don't connect to the wayland compositor
@@ -337,13 +335,13 @@ OPTIONS
                    Give a bit of help about the command line arguments and op‐
                    tions.  After this Vim exits.
 
-       --literal   Take  file  name  arguments  literally, do not expand wild‐
-                   cards.  This has no effect on Unix where the shell  expands
+       --literal   Take file name arguments literally,  do  not  expand  wild‐
+                   cards.   This has no effect on Unix where the shell expands
                    wildcards.
 
        --log {filename}
-                   If  Vim  has  been  compiled with eval and channel feature,
-                   start logging and write entries to {filename}.  This  works
+                   If Vim has been compiled with  eval  and  channel  feature,
+                   start  logging  and write entries to {filename}. This works
                    like calling ch_logfile({filename}, 'ao') very early during
                    startup.
 
@@ -353,8 +351,8 @@ OPTIONS
        --noplugin  Skip loading plugins.  Implied by -u NONE.
 
        --not-a-term
-                   Tells  Vim that the user knows that the input and/or output
-                   is not connected to a terminal.  This will avoid the  warn‐
+                   Tells Vim that the user knows that the input and/or  output
+                   is  not connected to a terminal.  This will avoid the warn‐
                    ing and the two second delay that would happen.
 
        --prg-name {name}
@@ -365,14 +363,14 @@ OPTIONS
                    is given and the files are edited in the current Vim.
 
        --remote-expr {expr}
-                   Connect  to  a  Vim server, evaluate {expr} in it and print
+                   Connect to a Vim server, evaluate {expr} in  it  and  print
                    the result on stdout.
 
        --remote-send {keys}
                    Connect to a Vim server and send {keys} to it.
 
        --remote-silent
-                   As --remote, but without the  warning  when  no  server  is
+                   As  --remote,  but  without  the  warning when no server is
                    found.
 
        --remote-tab
@@ -385,11 +383,11 @@ OPTIONS
                    As --remote-wait, but open each file in a new tabpage.
 
        --remote-tab-wait-silent
-                   As  --remote-wait-silent,  but open each file in a new tab‐
+                   As --remote-wait-silent, but open each file in a  new  tab‐
                    page.
 
        --remote-wait
-                   As --remote, but Vim does not exit  until  the  files  have
+                   As  --remote,  but  Vim  does not exit until the files have
                    been edited.
 
        --remote-wait-silent
@@ -402,7 +400,7 @@ OPTIONS
        --servername {name}
                    Use {name} as the server name.  Used for the  current  Vim,
                    unless used with a --remote argument, then it's the name of
-                   the server to connect to.  If the socketserver  backend  is
+                   the  server  to connect to.  If the socketserver backend is
                    being used, if the name starts with "/", "./", or "../", it
                    is taken as either an absolute, relative or  relative  path
                    to the socket.
@@ -426,25 +424,25 @@ OPTIONS
        --stdio-channel
                    Use the stdin and stdout of Vim for a  channel  instead  of
                    for a terminal.  Implies "-es": nothing is displayed, no Ex
-                   commands are read and the GUI is  not  started.   A  script
-                   opens  the  channel with ch_open() and the address "stdio",
-                   see ":help --stdio-channel".  Only available when  compiled
+                   commands  are  read  and  the GUI is not started.  A script
+                   opens the channel with ch_open() and the  address  "stdio",
+                   see  ":help --stdio-channel".  Only available when compiled
                    with the channel feature.
 
-       --ttyfail   When  stdin  or  stdout  is  not a terminal (tty) then exit
+       --ttyfail   When stdin or stdout is not  a  terminal  (tty)  then  exit
                    right away.
 
        --version   Print version information and exit.
 
        --windowid {id}
-                   Win32 GUI only: Make gVim try to use the window {id}  as  a
+                   Win32  GUI  only: Make gVim try to use the window {id} as a
                    parent, so that it runs inside that window.
 
 ON-LINE HELP
-       Type  ":help"  in Vim to get started.  Type ":help subject" to get help
-       on a specific subject.  For example: ":help ZZ" to  get  help  for  the
-       "ZZ"  command.   Use <Tab> and CTRL-D to complete subjects (":help cmd‐
-       line-completion").  Tags are present to jump from one place to  another
+       Type ":help" in Vim to get started.  Type ":help subject" to  get  help
+       on  a  specific  subject.   For example: ":help ZZ" to get help for the
+       "ZZ" command.  Use <Tab> and CTRL-D to complete subjects  (":help  cmd‐
+       line-completion").   Tags are present to jump from one place to another
        (sort of hypertext links, see ":help").  All documentation files can be
        viewed in this way, for example ":help syntax.txt".
 
@@ -508,19 +506,17 @@ SEE ALSO
 AUTHOR
        Most of Vim was made by Bram Moolenaar, with a lot of help from others.
        See ":help credits" in Vim.
-       Vim is based on Stevie, worked on by: Tim Thompson,  Tony  Andrews  and
+       Vim  is  based  on Stevie, worked on by: Tim Thompson, Tony Andrews and
        G.R. (Fred) Walter.  Although hardly any of the original code remains.
 
 BUGS
        Probably.  See ":help todo" for a list of known problems.
 
-       Note  that a number of things that may be regarded as bugs by some, are
-       in fact caused by a too-faithful reproduction of Vi's  behaviour.   And
-       if  you  think  other things are bugs "because Vi does it differently",
-       you should take a closer look at the vi_diff.txt file  (or  type  :help
-       vi_diff.txt  when  in  Vim).   Also have a look at the 'compatible' and
+       Note that a number of things that may be regarded as bugs by some,  are
+       in  fact  caused by a too-faithful reproduction of Vi's behaviour.  And
+       if you think other things are bugs "because Vi  does  it  differently",
+       you  should  take  a closer look at the vi_diff.txt file (or type :help
+       vi_diff.txt when in Vim).  Also have a look  at  the  'compatible'  and
        'cpoptions' options.
 
-
-
-                                  2026 Nov 11                           VIM(1)
+                                  2026 Dec 08                           VIM(1)

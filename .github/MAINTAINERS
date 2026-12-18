@@ -171,6 +171,7 @@ runtime/ftplugin/cmakecache.vim				@ribru17
 runtime/ftplugin/codeowners.vim				@jparise
 runtime/ftplugin/context.vim				@lifepillar
 runtime/ftplugin/cook.vim				@ribru17
+runtime/ftplugin/crontab.vim				@keith
 runtime/ftplugin/cs.vim					@nickspoons
 runtime/ftplugin/csh.vim				@dkearns
 runtime/ftplugin/css.vim				@dkearns

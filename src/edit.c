@@ -4625,6 +4625,12 @@ ins_bs(
      */
     AppendCharToRedobuff(c);
 
+    // Move the insertion start back when deleting before it.  Otherwise an
+    // undo break can leave it inside text inserted after the deletion.
+    if (curwin->w_cursor.lnum == Insstart.lnum
+				  && curwin->w_cursor.col < Insstart.col)
+	Insstart.col = curwin->w_cursor.col;
+
     // If deleted before the insertion point, adjust it
     if (curwin->w_cursor.lnum == Insstart_orig.lnum
 				  && curwin->w_cursor.col < Insstart_orig.col)
