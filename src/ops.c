@@ -2318,13 +2318,19 @@ do_join(
      * should not really be a problem.
      */
 #ifdef FEAT_PROP_POPUP
-    unpacked_memline_T um = um_open_at_no_props(
-				curwin->w_buffer, curwin->w_cursor.lnum, 0);
-    // um_open_at_no_props may have invalidated "curr".
-    int curr_off = (int)(curr - curr_start);
+    unpacked_memline_T um;
 
-    curr = curr_start = ml_get((linenr_T)(curwin->w_cursor.lnum + count - 1));
-    curr += curr_off;
+    CLEAR_FIELD(um);
+
+    if (curwin->w_buffer->b_has_textprop)
+    {
+	um = um_open_at_no_props(curwin->w_buffer, curwin->w_cursor.lnum, 0);
+	// um_open_at_no_props may have invalidated "curr".
+	int curr_off = (int)(curr - curr_start);
+
+	curr = curr_start = ml_get((linenr_T)(curwin->w_cursor.lnum + count - 1));
+	curr += curr_off;
+    }
 #endif
 
     for (t = count - 1; ; --t)
@@ -2347,8 +2353,9 @@ do_join(
 	mark_col_adjust(curwin->w_cursor.lnum + t, (colnr_T)0, -t,
 			 (long)(cend - newp - spaces_removed), spaces_removed);
 #ifdef FEAT_PROP_POPUP
-	prepend_joined_props(&um, curwin->w_cursor.lnum + t,
-		t == count - 1, (long)(cend - newp), spaces_removed);
+	if (um.buf != NULL)
+	    prepend_joined_props(&um, curwin->w_cursor.lnum + t,
+		    t == count - 1, (long)(cend - newp), spaces_removed);
 #endif
 	if (t == 0)
 	    break;
