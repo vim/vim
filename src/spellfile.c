@@ -1800,6 +1800,8 @@ read_tree_node(
 		    return SP_FORMERROR;
 		idxs[idx] = n + SHARED_MASK;
 		c = getc(fd);				// <xbyte>
+		if (c <= 0)
+		    return c < 0 ? SP_TRUNCERROR : SP_FORMERROR;
 	    }
 	}
 	byts[idx++] = c;
