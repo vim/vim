@@ -775,7 +775,8 @@ event_nr2name(event_T event)
     static char_u *
 find_end_event(
     char_u  *arg,
-    int	    have_group)	    // TRUE when group name was found
+    int	    have_group,	    // TRUE when group name was found
+    int	    quiet)	    // TRUE: don't give an error message
 {
     char_u  *pat;
     char_u  *p;
@@ -784,7 +785,8 @@ find_end_event(
     {
 	if (arg[1] && !VIM_ISWHITE(arg[1]))
 	{
-	    semsg(_(e_illegal_character_after_star_str), arg);
+	    if (!quiet)
+		semsg(_(e_illegal_character_after_star_str), arg);
 	    return NULL;
 	}
 	pat = arg + 1;
@@ -795,7 +797,9 @@ find_end_event(
 	{
 	    if ((int)event_name2nr(pat, &p) >= NUM_EVENTS)
 	    {
-		if (have_group)
+		if (quiet)
+		    ;
+		else if (have_group)
 		    semsg(_(e_no_such_event_str), pat);
 		else
 		    semsg(_(e_no_such_group_or_event_str), pat);
@@ -821,12 +825,11 @@ au_find_cmd_arg(char_u *arg)
     if (*arg == '|')
 	return NULL;
 
-    // Errors are reported when the autocommand is actually defined.
-    ++emsg_off;
+    // Errors are reported when the autocommand is actually defined.  Don't
+    // use emsg_off, with 'debug' set to "throw" an error would be thrown.
     group = au_get_grouparg(&arg);
     pat = group == AUGROUP_ERROR
-			  ? NULL : find_end_event(arg, group != AUGROUP_ALL);
-    --emsg_off;
+		    ? NULL : find_end_event(arg, group != AUGROUP_ALL, TRUE);
     if (pat == NULL)
 	return NULL;
 
@@ -1026,7 +1029,7 @@ do_autocmd(exarg_T *eap, char_u *arg_in, int forceit)
      * Scan over the events.
      * If we find an illegal name, return here, don't do anything.
      */
-    pat = find_end_event(arg, group != AUGROUP_ALL);
+    pat = find_end_event(arg, group != AUGROUP_ALL, FALSE);
     if (pat == NULL)
 	return;
 
@@ -1524,7 +1527,7 @@ do_doautocmd(
      * Scan over the events.
      * If we find an illegal name, return here, don't do anything.
      */
-    fname = find_end_event(arg, group != AUGROUP_ALL);
+    fname = find_end_event(arg, group != AUGROUP_ALL, FALSE);
     if (fname == NULL)
 	return FAIL;
 
