@@ -4465,8 +4465,10 @@ func Test_completeopt_preinsert_multiline()
 
   set omnifunc=OmniMultiLine
   set completeopt=preinsert,menuone
-  let save_t_kD = &t_kD
-  let &t_kD = "\<Esc>[3;*~"
+  if exists('&t_kD')
+    let save_t_kD = &t_kD
+    let &t_kD = "\<Esc>[3;*~"
+  endif
 
   for [keys, expected] in [["\<BS>", ['']], ['a', ['fa']],
         \ ["\<Esc>", ['f']], ["\<Del>", ['f']]]
@@ -4482,7 +4484,9 @@ func Test_completeopt_preinsert_multiline()
     bwipe!
   endfor
 
-  let &t_kD = save_t_kD
+  if exists('&t_kD')
+    let &t_kD = save_t_kD
+  endif
   set completeopt&
   set omnifunc&
   delfunc OmniMultiLine
