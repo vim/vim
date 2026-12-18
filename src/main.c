@@ -2350,7 +2350,6 @@ command_line_scan(mparm_T *parmp)
 		else if (STRICMP(argv[0] + argv_idx, "serverlist") == 0)
 		    ; // already processed -- no arg
 		else if (STRICMP(argv[0] + argv_idx, "servername") == 0
-		       || STRICMP(argv[0] + argv_idx, "serversend") == 0
 		       // Don't put this under FEAT_CLIENTSERVER_BACKENDS, just
 		       // let it be ignored. Makes tests less complicated
 		       || STRICMP(argv[0] + argv_idx, "clientserver") == 0
