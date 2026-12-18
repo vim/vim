@@ -6945,25 +6945,73 @@ func Test_complete_cpt_func_setglobal()
 endfunc
 
 
-" change the completion value while being triggered
+" Changes during findstart apply immediately, later changes on the next completion.
 func Test_complete_cpt_func_changes_complete()
   func! CptChange(findstart, base)
     if a:findstart
-      set complete=.
-      return col('.') - 1
+      let b:starts += 1
+      if exists('b:change')
+        let &l:complete = b:change
+      endif
+      return 0
     endif
-    return ['changed']
+    return ['alps']
+  endfunc
+  func! CptRefresh(state, findstart, base)
+    if a:findstart
+      if a:state is get(b:, 'old')
+        setlocal omnifunc=function('CptRefresh',\ [copy(b:old)])
+        return -2
+      endif
+      return 0
+    endif
+    let word = a:state.word
+    let a:state.word = 'album'
+    return #{words: [word], refresh: 'always'}
   endfunc
 
   new
   call setline(1, ['alpha', ''])
   setlocal complete=FCptChange,FCptChange,FCptChange
+  let b:starts = 0
+  let b:change = '.'
   exe "normal! Gi\<C-N>\<Esc>"
   call assert_equal('alpha', getline(2))
+  call assert_equal(1, b:starts)
 
-  set complete&
-  delfunc CptChange
+  setlocal completeopt=menuone,noselect completefunc=CptChange
+  inoremap <buffer> <F2> <Cmd>let b:words = complete_info(['matches']).matches->map('v:val.word')<CR>
+  " Keep one source and reuse its start column.
+  setlocal complete=FCptChange,FCptChange
+  let b:starts = 0
+  let b:change = '.,FCptChange'
+  call feedkeys("GSa\<C-N>\<F2>\<Esc>", 'tx')
+  call assert_equal(1, b:starts)
+  call assert_equal(['alpha', 'alps'], b:words)
+  unlet b:change
+
+  " Refresh the original source even if its only reference is the snapshot.
+  for change in ['complete=o,F^2', 'complete+=.', 'omnifunc=CptChange']
+    let b:d = {'word': 'alpine'}
+    let b:d.self = b:d
+    setlocal complete=F^2,o omnifunc=function('CptRefresh',\ [b:d])
+    unlet b:d
+    let b:starts = 0
+    call feedkeys("GSa\<C-N>\<Cmd>setlocal " .. change .. "\<CR>"
+          \ .. "\<Cmd>call test_garbagecollect_now()\<CR>l\<F2>\<Esc>", 'tx')
+    call assert_equal(['alps', 'album'], b:words, change)
+    call assert_equal(1, b:starts, change)
+  endfor
+
+  " Equal dictionaries can be distinct bound arguments.
+  let b:old = {'word': 'album'}
+  setlocal complete=o omnifunc=function('CptRefresh',\ [b:old])
+  call feedkeys("GSa\<C-N>\<F2>\<Esc>", 'tx')
+  call assert_equal(['album'], b:words)
+
   bwipe!
+  delfunc CptChange
+  delfunc CptRefresh
 endfunc
 
 func Test_complete_fuzzy_keep_order_as_leader_changes()
