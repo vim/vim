@@ -654,12 +654,18 @@ func Test_viminfo_bad_syntax2()
   call add(lines, '|3,0,10,5,1,1,1,"x"') " invalid register type
   call add(lines, '|3,0,10,1,20,1,1,"x"') " invalid line count
   call add(lines, '|3,0,10,1,0,1,1') " zero line count
+  call add(lines, '|3,0,1,1,99999999999999999999,0,1,"x"') " line count overflow
 
   " bad viminfo syntax for mark barline
   call add(lines, '|4') " invalid number of fields in a mark barline
   call add(lines, '|4,1,1,1,1,1') " invalid value for file name
   call add(lines, '|4,20,1,1,1,"x"') " invalid value for file name
   call add(lines, '|4,49,0,1,1,"x"') " invalid value for line number
+
+  call add(lines, '|2,9,1,1,"x"') " invalid value for the history type
+  " history type that does not fit in an int
+  call add(lines, '|2,66666666666666660,1,1,"x"')
+  call add(lines, '|2,99999999999999999999,1,1,"x"')
 
   call writefile(lines, 'Xviminfo', 'D')
   rviminfo Xviminfo
