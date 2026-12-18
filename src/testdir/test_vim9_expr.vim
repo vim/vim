@@ -2774,6 +2774,15 @@ def LambdaUsingArg(x: number): func
             x == 2
 enddef
 
+" A white space error after a default value.  A memory leak is only
+" detected with ASan or valgrind.
+def Test_expr9_lambda_default_white_space()
+  v9.CheckDefAndScriptFailure(["var F = (x = 'def')=> x"],
+        'E1004: White space required before and after ''=>'' at "=> x"', 1)
+  v9.CheckDefAndScriptFailure(["var F = (x = 'a', y = 'b')=> {", 'return x', '}'],
+        'E1004: White space required before and after ''=>'' at "=> {"', 1)
+enddef
+
 def Test_expr9_lambda()
   var lines =<< trim END
       var La = () => 'result'
