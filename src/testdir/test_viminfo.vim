@@ -1452,4 +1452,13 @@ func Test_viminfo_len_overflow()
   let &viminfofile = _viminfofile
 endfunc
 
+" A CTRL-V length prefix at the end of the file used the unfilled buffer as
+" the string, here as the file name of a global mark.
+func Test_viminfo_truncated_ctrl_v_string()
+  call writefile(["'A  1  0  \<C-V>2"], 'Xviminfo', 'D')
+  delmarks A
+  rviminfo! Xviminfo
+  call assert_equal([], getmarklist()->filter({_, m -> m.mark == "'A"}))
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
