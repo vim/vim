@@ -329,7 +329,7 @@ static void ins_compl_new_leader(void);
 static int  get_compl_len(void);
 static void ins_compl_restart(void);
 static void ins_compl_set_original_text(char_u *str, size_t len);
-static void ins_compl_fixRedoBufForLeader(char_u *ptr_arg);
+static void ins_compl_fixRedoBufForLeader(char_u *ptr_arg, int length);
 #if defined(FEAT_COMPL_FUNC) || defined(FEAT_EVAL)
 static void ins_compl_add_list(list_T *list);
 static void ins_compl_add_dict(dict_T *dict);
@@ -915,12 +915,45 @@ is_nearest_active(void)
 }
 
 /*
- * TRUE if a match is selected (even if it is not inserted).
+ * Accept the selected match or the longest common prefix.
+ * Return TRUE to keep completing after accepting a preinserted prefix.
  */
     int
-ins_compl_is_match_selected(void)
+ins_compl_accept(void)
 {
-    return compl_shown_match != NULL && !is_first_match(compl_shown_match);
+    if (compl_shown_match == NULL)
+	return FALSE;
+
+    if (match_at_original_text(compl_shown_match))
+    {
+	if (ins_compl_preinsert_longest() && ins_compl_preinsert_effect())
+	{
+	    // Discard a stale prefix without deleting text when stopping.
+	    if (!ins_compl_win_active(curwin)
+		    || curwin->w_cursor.lnum != compl_lnum
+		    || compl_ins_end_col > (colnr_T)ml_get_curline_len())
+	    {
+		compl_ins_end_col = 0;
+		return FALSE;
+	    }
+	    curwin->w_cursor.col = compl_ins_end_col;
+	    curwin->w_cursor.coladd = 0;
+	    curwin->w_set_curswant = TRUE;
+	    compl_longest_end_col = compl_ins_end_col;
+	    compl_hi_on_autocompl_longest = FALSE;
+	    redrawWinline(curwin, curwin->w_cursor.lnum);
+	    ins_compl_init_get_longest();
+	    return TRUE;
+	}
+	// Do not replace the inserted prefix with the original text.
+	if (compl_longest_end_col > compl_col
+		&& curwin->w_cursor.lnum == compl_lnum
+		&& curwin->w_cursor.col == compl_longest_end_col)
+	    return FALSE;
+    }
+    ins_compl_delete();
+    ins_compl_insert(FALSE, FALSE);
+    return FALSE;
 }
 
 /*
@@ -2456,6 +2489,7 @@ ins_compl_free(void)
 {
     compl_T *match;
 
+    compl_longest_end_col = 0;
     VIM_CLEAR_STRING(compl_pattern);
     VIM_CLEAR_STRING(compl_leader);
 
@@ -3130,17 +3164,25 @@ ins_compl_stop(int c, int prev_mode, int retval)
     if (compl_curr_match != NULL || compl_leader.string != NULL || c == Ctrl_E)
     {
 	char_u	*ptr = NULL;
+	int	length = -1;
 
-	// If any of the original typed text has been changed, eg when
-	// ignorecase is set, we must add back-spaces to the redo
-	// buffer.  We add as few as necessary to delete just the part
-	// of the original text that has changed.
-	// When using the longest match, edited the match or used
-	// CTRL-E then don't use the current match.
+	// Only backspace over the part of the typed text that changed,
+	// e.g. when 'ignorecase' is set.  Use the leader for CTRL-E.
 	if (compl_curr_match != NULL && compl_used_match && c != Ctrl_E)
 	    ptr = compl_curr_match->cp_str.string
 					   + ins_compl_skip(compl_curr_match);
-	ins_compl_fixRedoBufForLeader(ptr);
+	// With "longest" the inserted text can differ from the leader.
+	else if (c != Ctrl_E && !compl_used_match
+		&& (get_cot_flags() & COT_LONGEST)
+		&& prev_mode != CTRL_X_THESAURUS
+		&& ins_compl_win_active(curwin)
+		&& curwin->w_cursor.lnum == compl_lnum
+		&& curwin->w_cursor.col >= compl_col)
+	{
+	    ptr = ml_get_curline() + compl_col;
+	    length = get_compl_len();
+	}
+	ins_compl_fixRedoBufForLeader(ptr, length);
     }
 
     want_cindent = (get_can_cindent() && cindent_on());
@@ -3397,27 +3439,23 @@ ins_compl_prep(int c)
 /*
  * Fix the redo buffer for the completion leader replacing some of the typed
  * text.  This inserts backspaces and appends the changed text.
- * "ptr" is the known leader text or NUL.
+ * Use the current leader if "ptr_arg" is NULL.  A length of -1 means
+ * the whole string.
  */
     static void
-ins_compl_fixRedoBufForLeader(char_u *ptr_arg)
+ins_compl_fixRedoBufForLeader(char_u *ptr_arg, int length)
 {
     int	    len = 0;
     char_u  *p;
-    char_u  *ptr = ptr_arg;
+    char_u  *ptr = ptr_arg != NULL ? ptr_arg : compl_leader.string;
 
     if (ptr == NULL)
-    {
-	if (compl_leader.string != NULL)
-	    ptr = compl_leader.string;
-	else
-	    return;  // nothing to do
-    }
+	return;
     if (compl_orig_text.string != NULL)
     {
 	p = compl_orig_text.string;
 	// Find length of common prefix between original text and new completion
-	while (p[len] != NUL && p[len] == ptr[len])
+	while (len != length && p[len] != NUL && p[len] == ptr[len])
 	    len++;
 	// Adjust length to not break inside a multi-byte character
 	if (len > 0)
@@ -3427,8 +3465,7 @@ ins_compl_fixRedoBufForLeader(char_u *ptr_arg)
 	for (p += len; *p != NUL; MB_PTR_ADV(p))
 	    AppendCharToRedobuff(K_BS);
     }
-    if (ptr != NULL)
-	AppendToRedobuffLit(ptr + len, -1);
+    AppendToRedobuffLit(ptr + len, length < 0 ? -1 : length - len);
 }
 
 /*
@@ -6195,6 +6232,8 @@ ins_compl_insert(int move_cursor, int insert_prefix)
 		curwin->w_cursor.col -= (colnr_T)(cp_str_len - leader_len);
 	}
     }
+    if (!match_at_original_text(compl_shown_match))
+	compl_longest_end_col = 0;
     if (match_at_original_text(compl_shown_match)
 	    || (preinsert && !insert_prefix && !has_multiple))
 	compl_used_match = FALSE;
@@ -7357,7 +7396,7 @@ ins_compl_start(void)
 
     // If any of the original typed text has been changed we need to fix
     // the redo buffer.
-    ins_compl_fixRedoBufForLeader(NULL);
+    ins_compl_fixRedoBufForLeader(NULL, -1);
 
     // Always add completion for the original text.
     VIM_CLEAR_STRING(compl_orig_text);
