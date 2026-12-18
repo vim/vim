@@ -190,6 +190,37 @@ func Test_default_argument_expression_error_while_inside_of_a_try_block()
   call assert_false(exists('s:entered_fn_body'), "exists('s:entered_fn_body')")
 endfunc
 
+" A default argument expression is evaluated only when the argument is omitted
+" or v:none, on every call, left to right, and can use earlier arguments.
+func Test_default_arg_evaluation()
+  let g:dflt_calls = []
+  func g:DfltNext(name)
+    call add(g:dflt_calls, a:name)
+    return len(g:dflt_calls)
+  endfunc
+  func s:Dflt(a, b = g:DfltNext('b'), c = a:a .. g:DfltNext('c'))
+    return [a:a, a:b, a:c]
+  endfunc
+
+  call assert_equal(['x', 1, 'x2'], s:Dflt('x'))
+  call assert_equal(['b', 'c'], g:dflt_calls)
+  let g:dflt_calls = []
+  call assert_equal(['x', 5, 'y'], s:Dflt('x', 5, 'y'))
+  call assert_equal([], g:dflt_calls)
+  call assert_equal(['x', 1, 'y'], s:Dflt('x', v:none, 'y'))
+  call assert_equal(['b'], g:dflt_calls)
+  let g:dflt_calls = []
+  call assert_equal(['x', 5, 'x1'], call('s:Dflt', ['x', 5]))
+  call assert_equal(['c'], g:dflt_calls)
+  let g:dflt_calls = []
+  call assert_equal(['x', 1, 'x2'], 'x'->s:Dflt())
+  call assert_equal(['b', 'c'], g:dflt_calls)
+
+  unlet g:dflt_calls
+  delfunc g:DfltNext
+  delfunc s:Dflt
+endfunc
+
 func s:addFoo(lead)
   return a:lead .. 'foo'
 endfunc
@@ -258,7 +289,17 @@ endfunc
 
 " Test for listing user-defined functions
 func Test_function_list()
-  call assert_fails("function Xabc", 'E123:')
+  call assert_fails("function Xabc", 'E123: Undefined function: Xabc')
+
+  func XlistOne(a, ...)
+  endfunc
+  func XlistTwo() abort
+  endfunc
+  call assert_equal(['function XlistOne(a, ...)', 'function XlistTwo() abort'],
+        \ sort(split(execute('function /^Xlist'), "\n")))
+  call assert_equal([], split(execute('function /^XlistNone'), "\n"))
+  delfunc XlistOne
+  delfunc XlistTwo
 endfunc
 
 " Test for <sfile>, <slnum> in a function
@@ -331,7 +372,7 @@ func Test_delfunction_force()
   delfunc! Xtest
 
   " Try deleting the current function
-  call assert_fails('delfunc Test_delfunction_force', 'E131:')
+  call assert_fails('delfunc Test_delfunction_force', 'E131: Cannot delete function Test_delfunction_force: It is in use')
 endfunc
 
 func Test_function_defined_line()
@@ -551,8 +592,8 @@ endfunc
 " Test for errors in calling a function
 func Test_func_arg_error()
   " Too many arguments
-  call assert_fails("call call('min', range(1,20))", 'E118:')
-  call assert_fails("call call('min', range(1,21))", 'E699:')
+  call assert_fails("call call('min', range(1,20))", 'E118: Too many arguments for function: min')
+  call assert_fails("call call('min', range(1,21))", 'E699: Too many arguments')
   call assert_fails('echo min(0,1,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9,0,1)',
         \ 'E740:')
 
@@ -560,8 +601,23 @@ func Test_func_arg_error()
   func Xfunc() dict
     return 1
   endfunc
-  call assert_fails('call Xfunc()', 'E725:')
+  call assert_fails('call Xfunc()', 'E725: Calling dict function without Dictionary: Xfunc')
   delfunc Xfunc
+
+  " A user function takes at most 20 arguments on every path
+  func Xvarargs(...)
+    return [a:0, get(a:, '20', 'none')]
+  endfunc
+  let args = range(1, 20)
+  call assert_equal([20, 20], Xvarargs(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20))
+  call assert_equal([20, 20], call('Xvarargs', args))
+  call assert_equal([20, 20], call(function('Xvarargs', args[: 9]), args[10 :]))
+  call assert_equal([20, 20], 1->Xvarargs(2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20))
+  call assert_fails('call Xvarargs(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21)',
+        \ 'E740: Too many arguments for function Xvarargs')
+  call assert_fails("call call('Xvarargs', range(21))", 'E699: Too many arguments')
+  call assert_fails("call call(function('Xvarargs', range(11)), range(10))", 'E699: Too many arguments')
+  delfunc Xvarargs
 endfunc
 
 func Test_func_dict()
@@ -878,10 +934,10 @@ def Test_defer_in_funcref()
 enddef
 
 func Test_defer_wrong_arguments()
-  call assert_fails('defer delete()', 'E119:')
-  call assert_fails('defer FuncIndex(1)', 'E119:')
-  call assert_fails('defer delete(1, 2, 3)', 'E118:')
-  call assert_fails('defer FuncIndex(1, 2, 3)', 'E118:')
+  call assert_fails('defer delete()', 'E119: Not enough arguments for function: delete')
+  call assert_fails('defer FuncIndex(1)', 'E119: Not enough arguments for function: FuncIndex')
+  call assert_fails('defer delete(1, 2, 3)', 'E118: Too many arguments for function: delete')
+  call assert_fails('defer FuncIndex(1, 2, 3)', 'E118: Too many arguments for function: FuncIndex')
 
   let lines =<< trim END
       def DeferFunc0()
