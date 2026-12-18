@@ -1744,6 +1744,66 @@ is_duplicate_enum(
 }
 
 /*
+ * "start" points at the '(' or '<' that begins the constructor call of an
+ * enum value (e.g. "(1, 2)" or "<number>(1)").  Return a pointer just after
+ * the matching ')' of the argument list, or NULL when the parentheses are
+ * not balanced.  String literals are skipped so that brackets inside them do
+ * not count.
+ */
+    static char_u *
+enum_value_call_end(char_u *start)
+{
+    char_u	*p = start;
+    int		depth = 0;
+
+    // Optional generic type arguments "<...>".
+    if (*p == '<')
+    {
+	for (; *p != NUL; ++p)
+	{
+	    if (*p == '<')
+		++depth;
+	    else if (*p == '>' && --depth == 0)
+	    {
+		++p;
+		break;
+	    }
+	}
+	if (depth != 0)
+	    return NULL;
+	p = skipwhite(p);
+    }
+
+    if (*p != '(')
+	return NULL;
+
+    for (; *p != NUL; ++p)
+    {
+	if (*p == '"' || *p == '\'')
+	{
+	    int	    quote = *p;
+
+	    for (++p; *p != NUL; ++p)
+	    {
+		if (quote == '"' && *p == '\\' && p[1] != NUL)
+		    ++p;
+		else if (quote == '\'' && *p == '\'' && p[1] == '\'')
+		    ++p;
+		else if (*p == quote)
+		    break;
+	    }
+	    if (*p == NUL)
+		return NULL;
+	}
+	else if (*p == '(')
+	    ++depth;
+	else if (*p == ')' && --depth == 0)
+	    return p + 1;
+    }
+    return NULL;
+}
+
+/*
  * Parse the enum values in "line" separated by comma and add them to "gap".
  * If the last enum value is found, then "enum_end" is set to TRUE.
  */
@@ -1780,7 +1840,8 @@ enum_parse_values(
 	char_u *eni_name_start = p;
 	char_u *eni_name_end = to_name_end(p, FALSE);
 
-	if (is_duplicate_enum(gap, eni_name_start, eni_name_end))
+	if (is_duplicate_enum(gap, eni_name_start, eni_name_end)
+		|| is_reserved_varname(eni_name_start, eni_name_end))
 	    break;
 
 	// "values" is the class variable with the List of enum values
@@ -1809,6 +1870,21 @@ enum_parse_values(
 
 	    while (*expr_start && *expr_start != '(' && *expr_start != '<')
 		expr_start++;
+
+	    // An enum value is "Name" or "Name(args)"; it must end at the
+	    // ')' of the argument list.  A trailing expression (e.g.
+	    // "A().name", "A()->Func()") would be stored as the value and
+	    // make it something other than an enum object.
+	    char_u *call_end = enum_value_call_end(expr_start);
+	    if (call_end != NULL)
+	    {
+		char_u *trailing = skipwhite(call_end);
+		if (trailing < expr_end && !vim9_comment_start(trailing))
+		{
+		    semsg(_(e_trailing_characters_str), trailing);
+		    break;
+		}
+	    }
 
 	    if (expr_end > expr_start)
 		init_expr = vim_strnsave(expr_start, expr_end - expr_start);
@@ -2843,7 +2919,10 @@ early_ret:
 
 	class_created(cl);
 
-	// Allocate a typval for each class member and initialize it.
+	// Allocate a typval for each class member and initialize it.  Keep a
+	// reference meanwhile: an initializer may drop the one from the script
+	// variable, e.g. by sourcing the script again.
+	++cl->class_refcount;
 	if ((is_class || is_enum) && cl->class_class_member_count > 0)
 	    // On failure the class is still defined, continue below.
 	    (void)add_class_members(cl, eap, &type_list);
@@ -2856,6 +2935,7 @@ early_ret:
 	    // be instantiated, also when initializing the enum values failed
 	    enum_clear_constructors(cl);
 	}
+	class_unref(cl);
 
 	// TODO:
 	// - Fill hashtab with object members and methods ?

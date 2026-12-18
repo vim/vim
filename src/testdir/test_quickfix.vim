@@ -7365,4 +7365,58 @@ func Test_jump_clamps_position()
   call Xtest_jump_clamps_position('l')
 endfunc
 
+" Test for a BufNew autocommand running a quickfix command while the file
+" name for a quickfix entry is resolved.  The double free was only detected
+" with valgrind or ASan.
+func Test_bufnew_nested_cexpr()
+  call setqflist([], 'f')
+  augroup QfBufNew
+    au!
+    au BufNew Xsecond ++once cexpr 'Xthird:1:nested'
+  augroup END
+  cexpr ['Xfirst:1:one', 'Xsecond:1:two']
+  " The outer command created the first list, the nested command the second
+  call assert_equal(['one', 'two'],
+        \ map(getqflist({'nr': 1, 'items': 0}).items, 'v:val.text'))
+  call assert_equal(['nested'],
+        \ map(getqflist({'nr': 2, 'items': 0}).items, 'v:val.text'))
+  augroup QfBufNew
+    au!
+  augroup END
+  augroup! QfBufNew
+  call setqflist([], 'f')
+  %bw!
+endfunc
+
+" Test for an autocommand moving the lists in the quickfix stack, by changing
+" 'chistory', while jumping to an entry.  The use of freed memory was only
+" detected with valgrind or ASan.
+func Xtest_resize_stack_while_jumping(cchar)
+  call s:setup_commands(a:cchar)
+
+  call writefile(['a', 'b'], 'Xjumpchi', 'D')
+  Xgetexpr ['Xjumpchi:2:one']
+  augroup QfJumpResize
+    au!
+    au BufReadPost Xjumpchi ++once silent! Xsethist 60
+  augroup END
+  Xfirst
+  call assert_equal('Xjumpchi', bufname())
+  call assert_equal(2, line('.'))
+  call assert_equal(1, g:Xgetlist({'idx': 0}).idx)
+
+  augroup QfJumpResize
+    au!
+  augroup END
+  augroup! QfJumpResize
+  Xsethistdefault
+  call g:Xsetlist([], 'f')
+  %bw!
+endfunc
+
+func Test_resize_stack_while_jumping()
+  call Xtest_resize_stack_while_jumping('c')
+  call Xtest_resize_stack_while_jumping('l')
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab

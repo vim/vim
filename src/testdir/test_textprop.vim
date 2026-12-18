@@ -3927,6 +3927,195 @@ func Test_prop_with_text_right_nowrap_list_extends()
   bwipe!
 endfunc
 
+func Test_prop_with_text_right_below_empty_line()
+  call NewWindow(10, 40)
+  call prop_type_add('test', #{highlight: 'Normal'})
+  let winid = win_getid()
+
+  for wrap in ['wrap', 'nowrap']
+    exe 'setlocal ' .. wrap
+    call setline(1, ['line 1', '', 'line 3', 'line 4'])
+
+    call prop_add(2, 0, #{type: 'test', text: 'Right', text_align: 'right'})
+    call prop_add(2, 0, #{type: 'test', text: 'Below', text_align: 'below'})
+    call cursor(3, 1)
+    redraw
+    call assert_equal(#{row: 4, col: 1, endcol: 1, curscol: 1},
+          \ screenpos(winid, 3, 1), wrap)
+    call assert_equal([4, 1], [winline(), wincol()], wrap)
+    call assert_equal(['line 1', repeat(' ', 35) .. 'Right', 'Below',
+          \ 'line 3', 'line 4'],
+          \ ScreenLines([1, 5], 40)->map({_, v -> substitute(v, '\s*$', '', '')}),
+          \ wrap)
+    call prop_remove(#{type: 'test', all: v:true})
+
+    call prop_add(2, 0, #{type: 'test', text: 'After'})
+    call prop_add(2, 0, #{type: 'test', text: 'Right', text_align: 'right'})
+    call prop_add(2, 0, #{type: 'test', text: 'Below', text_align: 'below'})
+    call cursor(3, 1)
+    redraw
+    call assert_equal(#{row: 4, col: 1, endcol: 1, curscol: 1},
+          \ screenpos(winid, 3, 1), wrap)
+    call assert_equal([4, 1], [winline(), wincol()], wrap)
+    call assert_equal(['line 1', 'After' .. repeat(' ', 30) .. 'Right',
+          \ 'Below', 'line 3', 'line 4'],
+          \ ScreenLines([1, 5], 40)->map({_, v -> substitute(v, '\s*$', '', '')}),
+          \ wrap)
+    call prop_remove(#{type: 'test', all: v:true})
+
+    call prop_add(2, 0, #{type: 'test', text: 'Above', text_align: 'above',
+          \ text_padding_left: 0})
+    call prop_add(2, 0, #{type: 'test', text: 'Right', text_align: 'right'})
+    call prop_add(2, 0, #{type: 'test', text: 'Below', text_align: 'below'})
+    call cursor(3, 1)
+    redraw
+    call assert_equal(#{row: 5, col: 1, endcol: 1, curscol: 1},
+          \ screenpos(winid, 3, 1), wrap)
+    call assert_equal([5, 1], [winline(), wincol()], wrap)
+    call assert_equal(['line 1', 'Above', repeat(' ', 35) .. 'Right', 'Below',
+          \ 'line 3'],
+          \ ScreenLines([1, 5], 40)->map({_, v -> substitute(v, '\s*$', '', '')}),
+          \ wrap)
+    call prop_remove(#{type: 'test', all: v:true})
+
+    call prop_add(2, 0, #{type: 'test', text: 'Below', text_align: 'below'})
+    call cursor(3, 1)
+    redraw
+    call assert_equal(#{row: 4, col: 1, endcol: 1, curscol: 1},
+          \ screenpos(winid, 3, 1), wrap)
+    call assert_equal(['line 1', '', 'Below', 'line 3', 'line 4'],
+          \ ScreenLines([1, 5], 40)->map({_, v -> substitute(v, '\s*$', '', '')}),
+          \ wrap)
+    call prop_remove(#{type: 'test', all: v:true})
+  endfor
+
+  call prop_type_delete('test')
+  bwipe!
+endfunc
+
+func Test_prop_with_text_after_nowrap_scrolled()
+  call NewWindow(10, 40)
+  setlocal nowrap
+  call setline(1, ['line 1' .. repeat('y', 60), repeat('a', 20), 'line 3'])
+  call prop_type_add('test', #{highlight: 'Normal'})
+  call prop_add(2, 0, #{type: 'test', text: 'After1'})
+  call prop_add(2, 0, #{type: 'test', text: 'After2'})
+  call prop_add(2, 0, #{type: 'test', text: 'Right', text_align: 'right'})
+  call prop_add(2, 0, #{type: 'test', text: 'Below', text_align: 'below'})
+
+  for opt in ['virtualedit=', 'virtualedit=all', 'cursorcolumn',
+        \ 'colorcolumn=50']
+    setlocal virtualedit= nocursorcolumn colorcolumn=
+    exe 'setlocal ' .. opt
+
+    call cursor(1, 1)
+    redraw
+    call cursor(1, 60)
+    redraw
+    call assert_equal(39, winsaveview().leftcol, opt)
+    call assert_equal([repeat('y', 27), repeat(' ', 35) .. 'Right', 'Below',
+          \ ''],
+          \ ScreenLines([1, 4], 40)->map({_, v -> substitute(v, '\s*$', '', '')}),
+          \ opt)
+
+    call cursor(1, 1)
+    redraw
+    call cursor(1, 44)
+    redraw
+    call assert_equal(23, winsaveview().leftcol, opt)
+    call assert_equal([repeat('y', 40), 'er1After2' .. repeat(' ', 26) .. 'Right',
+          \ 'Below', ''],
+          \ ScreenLines([1, 4], 40)->map({_, v -> substitute(v, '\s*$', '', '')}),
+          \ opt)
+  endfor
+
+  call prop_type_delete('test')
+  bwipe!
+endfunc
+
+" Multibyte virtual text after the line is skipped by cells, also in Visual
+" mode.
+func Test_prop_with_text_after_nowrap_scrolled_multibyte()
+  call NewWindow(10, 40)
+  setlocal nowrap
+  call setline(1, ['line 1' .. repeat('y', 60), repeat('a', 20), 'line 3'])
+  call prop_type_add('test', #{highlight: 'Normal'})
+  call prop_add(2, 0, #{type: 'test', text: "\u00c4fter1\u65e5\u672c"})
+  call prop_add(2, 0, #{type: 'test', text: 'After2'})
+
+  for visual in [v:false, v:true]
+    call cursor(1, 1)
+    redraw
+    call cursor(1, 44)
+    if visual
+      normal! v
+    endif
+    redraw
+    call assert_equal(23, winsaveview().leftcol, visual)
+    call assert_equal("er1\u65e5\u672cAfter2",
+          \ ScreenLines(2, 40)[0]->substitute('\s*$', '', ''), visual)
+    exe "normal! \<Esc>"
+  endfor
+
+  call prop_type_delete('test')
+  bwipe!
+endfunc
+
+func Test_prop_with_text_above_right_empty_line()
+  call NewWindow(10, 40)
+  call setline(1, ['line 1', '', 'line 3', 'line 4'])
+  call prop_type_add('test', #{highlight: 'Normal'})
+  let winid = win_getid()
+
+  call prop_add(2, 0, #{type: 'test', text: 'Above', text_align: 'above',
+        \ text_padding_left: 0})
+  call prop_add(2, 0, #{type: 'test', text: 'Right', text_align: 'right'})
+  call cursor(3, 1)
+  redraw
+  call assert_equal(#{row: 4, col: 1, endcol: 1, curscol: 1},
+        \ screenpos(winid, 3, 1))
+  call assert_equal([4, 1], [winline(), wincol()])
+  call assert_equal(['line 1', 'Above', repeat(' ', 35) .. 'Right', 'line 3',
+        \ 'line 4'],
+        \ ScreenLines([1, 5], 40)->map({_, v -> substitute(v, '\s*$', '', '')}))
+
+  call prop_add(2, 0, #{type: 'test', text: 'Above 2', text_align: 'above',
+        \ text_padding_left: 0})
+  call cursor(3, 1)
+  redraw
+  call assert_equal(#{row: 5, col: 1, endcol: 1, curscol: 1},
+        \ screenpos(winid, 3, 1))
+  call assert_equal([5, 1], [winline(), wincol()])
+  call assert_equal(['line 1', 'Above', 'Above 2', repeat(' ', 35) .. 'Right',
+        \ 'line 3', 'line 4'],
+        \ ScreenLines([1, 6], 40)->map({_, v -> substitute(v, '\s*$', '', '')}))
+
+  call cursor(1, 1)
+  normal! j
+  redraw
+  call assert_equal([0, 2, 1, 0], getpos('.'))
+  call assert_equal([4, 1], [winline(), wincol()])
+  normal! j
+  redraw
+  call assert_equal([0, 3, 1, 0], getpos('.'))
+  call assert_equal([5, 1], [winline(), wincol()])
+
+  call prop_remove(#{type: 'test', all: v:true})
+  call prop_add(2, 0, #{type: 'test', text: 'Above', text_align: 'above',
+        \ text_padding_left: 0})
+  call prop_add(2, 0, #{type: 'test', text: repeat('a', 40)})
+  call cursor(3, 1)
+  redraw
+  call assert_equal(#{row: 4, col: 1, endcol: 1, curscol: 1},
+        \ screenpos(winid, 3, 1))
+  call assert_equal([4, 1], [winline(), wincol()])
+  call assert_equal(['line 1', 'Above', repeat('a', 40), 'line 3', 'line 4'],
+        \ ScreenLines([1, 5], 40)->map({_, v -> substitute(v, '\s*$', '', '')}))
+
+  call prop_type_delete('test')
+  bwipe!
+endfunc
+
 func Test_prop_with_text_below_after_match()
   CheckScreendump
   CheckRunVimInTerminal

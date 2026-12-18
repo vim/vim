@@ -252,6 +252,12 @@ prepare_server(mparm_T *parmp)
      * autoservername, since traditional naming isn't supported.
      */
 
+#  if defined(FEAT_X11) && defined(USE_GTK4)
+    // GTK4 GUI does not support x11 clientserver
+    if (gui.in_use)
+	clientserver_method = CLIENTSERVER_METHOD_SOCKET;
+#  endif
+
     if (
 #  if defined(FEAT_X11) || (defined(FEAT_SOCKETSERVER) && !defined(MSWIN))
 	    (
@@ -290,7 +296,11 @@ prepare_server(mparm_T *parmp)
 	    socketserver_start(parmp->servername, false);
 #  endif
 #  ifdef FEAT_X11
-	if (clientserver_method == CLIENTSERVER_METHOD_X11)
+	if (clientserver_method == CLIENTSERVER_METHOD_X11
+#   ifdef USE_GTK4
+		&& !gui.in_use
+#   endif
+		)
 	{
 	    (void)serverRegisterName(X_DISPLAY, parmp->servername);
 	    TIME_MSG("register x11 server name");

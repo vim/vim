@@ -498,6 +498,14 @@ func Test_substitute_partial()
         \ 'E118: Too many arguments for function: SubReplacer20')
 endfunc
 
+" Using a null Funcref for the substitute expression crashed.
+func Test_substitute_null_funcref()
+  call assert_fails('call substitute("a", "a", test_null_function(), "")', 'E1192:')
+  call assert_fails('call substitute("a", "a", test_null_partial(), "")', 'E1192:')
+  call assert_fails("vim9cmd substitute('a', 'a', null_function, '')", 'E1192:')
+  call assert_fails("vim9cmd substitute('a', 'a', null_partial, '')", 'E1192:')
+endfunc
+
 func Test_substitute_float()
   call assert_equal('number 1.23', substitute('number ', '$', { -> 1.23 }, ''))
   vim9 assert_equal('number 1.23', substitute('number ', '$', () => 1.23, ''))
@@ -1547,6 +1555,21 @@ func Test_sub_undo_after_confirm()
   call assert_equal(['a-b-c-d'], getline(1, '$'))
   call feedkeys('u', 'xt')
   call assert_equal(['aXbXcXd'], getline(1, '$'))
+  bwipe!
+endfunc
+
+" A key that is not an answer at the prompt of ":s///c", after an earlier
+" match in the line was replaced by text of another length, must not move the
+" cursor away from the match.
+func Test_sub_confirm_ignored_key_keeps_cursor()
+  new
+  for keys in ['', 'x', 'xxx', "\<C-E>\<C-Y>"]
+    call setline(1, 'a b c')
+    call cursor(1, 1)
+    call feedkeys(":s/[abc]/XYZ/gc\<CR>y" .. keys .. "q", 'xt')
+    call assert_equal('XYZ b c', getline(1))
+    call assert_equal(5, col('.'), 'keys: ' .. keys)
+  endfor
   bwipe!
 endfunc
 

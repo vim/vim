@@ -4625,8 +4625,16 @@ func Test_complete_multiline_marks()
   call assert_equal(['0 func ()', "\t", 'end'] + lines[1:], getline(1, '$'))
   call assert_equal([0, 5, 1, 0], getpos("'a"))
 
+  call feedkeys("4GA \<C-X>\<C-O>\<BS>", 'tx')
+  call assert_equal(['0 func ()', "\t", 'end', '1 func ()', "\t", 'en'],
+        \ getline(1, 6))
+
+  set completeopt=menuone,preinsert
+  call feedkeys("7GA \<C-X>\<C-O>x", 'tx')
+  call assert_equal(['2 func ()', "\t", 'endx'], getline(7, 9))
+
   bw!
-  set omnifunc&
+  set omnifunc& completeopt&
   delfunc Omni_test
 endfunc
 
@@ -7078,6 +7086,50 @@ func Test_complete_func_startcol_redo()
   bw!
   set complete&
   delfunc CptFunc
+endfunc
+
+func Test_autocomplete_longest_func_startcol()
+  func! CptFunc(findstart, base)
+    return a:findstart ? g:start : g:matches
+  endfunc
+  func! GetLine()
+    let g:lines = getline(1, '$')
+    return ''
+  endfunc
+
+  call test_override("char_avail", 1)
+  new
+  inoremap <buffer><F5> <C-R>=GetLine()<CR>
+  set complete=FCptFunc autocomplete completeopt=menu,menuone,longest
+  let [g:start, g:matches] = [3, ['.nx', '.ny']]
+  call feedkeys("So.m.\<F5>\<Esc>", 'tx')
+  call assert_equal(['o.m.n'], g:lines)
+
+  let [g:start, g:matches] = [0, ["fooone\nootwo", "fooone\nooX"]]
+  call feedkeys("Sf\<F5>\<Esc>", 'tx')
+  call assert_equal(['fooone'], g:lines)
+
+  set noautocomplete omnifunc=CptFunc
+  call feedkeys("Sf\<C-X>\<C-O>\<Esc>", 'tx')
+  call assert_equal(['fooone'], getline(1, '$'))
+
+  let [g:start, g:matches] = [3, ['.nx', '.ny']]
+  call feedkeys("So.m.\<C-N>\<Esc>", 'tx')
+  call assert_equal('o.m.n', getline('.'))
+
+  call setline(1, ['nfoo', ''])
+  call cursor(2, 1)
+  set complete=.,FCptFunc
+  let [g:start, g:matches] = [3, ['.nbar']]
+  call feedkeys("So.m.\<C-N>\<Esc>", 'tx')
+  call assert_equal('o.m.n', getline(2))
+
+  bw!
+  set complete& autocomplete& completeopt& omnifunc&
+  call test_override("char_avail", 0)
+  delfunc CptFunc
+  delfunc GetLine
+  unlet g:lines g:start g:matches
 endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab nofoldenable

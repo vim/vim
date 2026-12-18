@@ -88,7 +88,8 @@ static VTermState *vterm_state_new(VTerm *vt)
 
   vterm_state_newpen(state);
 
-  state->bold_is_highbright = 0;
+  state->bold_is_highbright_enabled = FALSE;
+  state->bold_is_highbright_valid   = FALSE;
 
   state->combine_chars_size = 16;
   state->combine_chars = vterm_allocator_malloc(state->vt, state->combine_chars_size * sizeof(state->combine_chars[0]));

@@ -3209,6 +3209,45 @@ func Test_term_rgb_response()
   set t_RF= t_RB=
 endfunc
 
+" Test that term_bg_default() uses a stored OSC 11 color when 'background' is
+" reset to its default (e.g. via "set bg&" or ":colorscheme default").
+" Must come last because the OSC 11 state cannot be reset and would affect
+" following tests.
+func Test_zz_term_bg_default_uses_osc11()
+  CheckFeature termresponse
+  set t_RB=y
+
+  " Feed a dark OSC 11 response: first hex digits are '2', '4', '6' (all <= '6').
+  set background=light
+  call test_option_not_set('background')
+  call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x29, 0x4a, 0x6b), 'Lx!')
+  call assert_equal('dark', &background)
+
+  " First hex digit '6' (0x6?) is dark per check_for_color_response().
+  set background=light
+  call test_option_not_set('background')
+  call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x60, 0x60, 0x60), 'Lx!')
+  call assert_equal('dark', &background)
+
+  " Resetting bg& after a colorscheme forced it to light must use the OSC 11 stored color (dark).
+  set background=light
+  set background&
+  call assert_equal('dark', &background)
+
+  " First hex digit '7' (0x70+) is light per check_for_color_response().
+  set background=dark
+  call test_option_not_set('background')
+  call feedkeys(printf("\<Esc>]11;rgb:%02x00/%02x00/%02x00\x07", 0x70, 0x70, 0x70), 'Lx!')
+  call assert_equal('light', &background)
+
+  " Resetting bg& after a colorscheme forced it to dark must use the OSC 11 stored color (light).
+  set background=dark
+  set background&
+  call assert_equal('light', &background)
+
+  set t_RB=
+endfunc
+
 " Test in-band window resize events (DEC mode 2048).
 " https://gist.github.com/rockorager/e695fb2924d36b2bcf1fff4a3704bd83
 func Test_term_win_resize()
@@ -3310,4 +3349,35 @@ func Test_cell_size_response_keeps_intro()
   call StopVimInTerminal(buf)
 endfunc
 
+func Test_term_response_preserves_message()
+  CheckRunVimInTerminal
+
+  let lines =<< trim END
+    set t_Cs= t_RV= updatetime=20
+    call test_option_not_set('t_Cs')
+
+    let g:message_done = 0
+    autocmd CursorHold * if g:message_done
+          \ | call writefile([&t_Cs],
+          \                  'XundercurlDone')
+          \ | endif
+  END
+  call writefile(lines, 'XTermResponse', 'D')
+  defer delete('XundercurlDone')
+
+  let buf = RunVimInTerminal('-S XTermResponse', #{rows: 10, cols: 60})
+  try
+    call term_sendkeys(buf,
+      \ "\<Esc>P1$r0;4:3m\<Esc>\\"
+      \ .. ":let g:message_done = 1 | echo 'hello'\<CR>")
+    call WaitForAssert({-> assert_equal(
+          \ ["\<Esc>[4:3m"],
+          \ (filereadable('XundercurlDone') ? readfile('XundercurlDone') : []))})
+
+    call TermWait(buf)
+    call assert_match('^hello', term_getline(buf, 10))
+  finally
+    call StopVimInTerminal(buf)
+  endtry
+endfunc
 " vim: shiftwidth=2 sts=2 expandtab

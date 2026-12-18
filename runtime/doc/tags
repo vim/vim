@@ -12021,6 +12021,7 @@ x	change.txt	/*x*
 x-input-method	mbyte.txt	/*x-input-method*
 x-resources	version5.txt	/*x-resources*
 x11-clientserver	remote.txt	/*x11-clientserver*
+x11-clientserver-gtk4	remote.txt	/*x11-clientserver-gtk4*
 x11-cut-buffer	gui_x11.txt	/*x11-cut-buffer*
 x11-selection	gui_x11.txt	/*x11-selection*
 xattr	editing.txt	/*xattr*

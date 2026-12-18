@@ -301,6 +301,12 @@ def Test_enum_parse()
   END
   v9.CheckSourceFailure(lines, 'E1418: Invalid enum value declaration: _Apple, Orange', 3)
 
+  # enum value with a reserved name
+  for name in ['this', 'super', 'true', 'null_list']
+    lines = ['vim9script', 'enum Fruit', $'  Apple, {name}', 'endenum']
+    v9.CheckSourceFailure(lines, $'E1034: Cannot use reserved name {name}', 3)
+  endfor
+
   # Additional command after "enumvalue"
   lines =<< trim END
     vim9script
@@ -408,6 +414,85 @@ def Test_enum_parse()
     endenum
   END
   v9.CheckSourceFailure(lines, 'E1123: Missing comma before argument: n: number = 10', 3)
+enddef
+
+" Test that an enum value cannot be followed by a trailing expression {{{1
+def Test_enum_value_trailing_expr()
+  # An enum value is "Name" or "Name(args)".  A trailing expression after the
+  # constructor call (member access, method call, index, concatenation) must
+  # be rejected; otherwise the value is stored as the result of that
+  # expression and is not an enum object.
+  var lines =<< trim END
+    vim9script
+    enum Fruit
+      Apple().name
+      def Noop()
+      enddef
+    endenum
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: .name', 3)
+
+  lines =<< trim END
+    vim9script
+    enum Fruit
+      Apple()->string()
+      def Noop()
+      enddef
+    endenum
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: ->string()', 3)
+
+  lines =<< trim END
+    vim9script
+    enum Fruit
+      Apple()[0]
+      def Noop()
+      enddef
+    endenum
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: [0]', 3)
+
+  lines =<< trim END
+    vim9script
+    enum Fruit
+      Apple() .. 'x'
+    endenum
+  END
+  v9.CheckSourceFailure(lines, "E488: Trailing characters: .. 'x'", 3)
+
+  # The trailing expression is rejected even when a comma-separated value
+  # follows, so the later value is not silently kept.
+  lines =<< trim END
+    vim9script
+    enum Fruit
+      Apple().name, Orange()
+    endenum
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: .name, Orange()', 3)
+
+  # A constructor call with no trailing expression, a trailing comment, and a
+  # string argument containing ')' are all still accepted.
+  lines =<< trim END
+    vim9script
+    enum Fruit
+      Apple(1), # a comment
+      Orange(2)
+      var n: number
+    endenum
+    assert_equal(['Apple', 'Orange'], Fruit.values->mapnew((_, v) => v.name))
+    assert_equal(1, Fruit.Apple.n)
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    enum Fruit
+      Apple(')x')
+      var s: string
+    endenum
+    assert_equal(')x', Fruit.Apple.s)
+  END
+  v9.CheckSourceSuccess(lines)
 enddef
 
 " Test for basic enum declaration and errors {{{1
@@ -620,6 +705,21 @@ def Test_enum_modify()
     defcompile
   END
   v9.CheckSourceFailure(lines, 'E1012: Type mismatch; expected enum<Foo> but got number', 1)
+
+  # Under :silent! changing an enum value gives only one error
+  lines =<< trim END
+    vim9script
+    enum Foo
+      Apple, Orange
+    endenum
+    for cmd in ['Foo.Apple = Foo.Orange', 'unlet Foo.Apple', 'lockvar Foo.Apple']
+      v:errmsg = ''
+      exe 'silent! ' .. cmd
+      assert_equal('E1423: Enum value "Foo.Apple" cannot be modified', v:errmsg, cmd)
+    endfor
+    assert_equal([Foo.Apple, Foo.Orange], Foo.values)
+  END
+  v9.CheckSourceSuccess(lines)
 
   # Try assigning a number to an enum
   lines =<< trim END
@@ -870,6 +970,79 @@ def Test_enum_default_arg()
     assert_equal(Day.Wednesday, Fn(Day.Wednesday))
   END
   v9.CheckSourceSuccess(lines)
+enddef
+
+" Test for changing an enum value or the "values" List inside the enum.  The
+" errors are the same as outside the enum {{{1
+def Test_enum_modify_inside_enum()
+  var lines =<< trim END
+    vim9script
+    enum Color
+      Red, Green
+      def M()
+        Color.Red = Color.Green
+      enddef
+    endenum
+    Color.Red.M()
+  END
+  v9.CheckSourceFailure(lines, 'E1423: Enum value "Color.Red" cannot be modified', 1)
+
+  var header = ['vim9script', 'enum Color', '  Red, Green']
+  for [body, err] in [
+      # object method
+      [['def M()', '  Color.values = []', 'enddef'],
+        'E1335: Variable "values" in class "Color" is not writable'],
+      [['def M()', '  Color.values += [Color.Red]', 'enddef'],
+        'E1335: Variable "values" in class "Color" is not writable'],
+      # class method
+      [['def M()', '  S()', 'enddef', 'static def S()',
+          '  Color.Green = Color.Red', 'enddef'],
+        'E1423: Enum value "Color.Green" cannot be modified'],
+      [['def M()', '  S()', 'enddef', 'static def S()', '  values = []',
+          'enddef'],
+        'E1335: Variable "values" in class "Color" is not writable'],
+      [['def M()', '  S()', 'enddef', 'static def S()', '  Red = Green',
+          'enddef'],
+        'E1423: Enum value "Color.Red" cannot be modified'],
+      # lambda in an object method
+      [['def M()', '  var F = () => {', '    Color.Red = Color.Green', '  }',
+          '  F()', 'enddef'],
+        'E1423: Enum value "Color.Red" cannot be modified']]
+    v9.CheckSourceFailure(header + body->mapnew((_, s) => $'  {s}')
+                            + ['endenum', 'Color.Red.M()'], err, 1)
+  endfor
+
+  # other variables are checked like in a class
+  lines =<< trim END
+    vim9script
+    enum Color
+      Red, Green
+      static var level: number = 1
+      var n: number
+      def M()
+        Color.level += 1
+        level += 1
+        this.n = 5
+      enddef
+    endenum
+    Color.Red.M()
+    assert_equal(3, Color.level)
+    assert_equal(5, Color.Red.n)
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    enum Color
+      Red, Green
+      static const x: number = 1
+      def M()
+        Color.x = 2
+      enddef
+    endenum
+    Color.Red.M()
+  END
+  v9.CheckSourceFailure(lines, 'E1409: Cannot change read-only variable "x" in class "Color"', 1)
 enddef
 
 " Test for enum garbage collection {{{1

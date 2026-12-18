@@ -1205,8 +1205,11 @@ get_lval_check_access(
 		if (IS_ENUM(cl))
 		{
 		    if (om->ocm_type->tt_type == VAR_OBJECT)
+		    {
 			semsg(_(e_enumvalue_str_cannot_be_modified),
 				cl->class_name.string, om->ocm_name.string);
+			return FAIL;
+		    }
 		    else
 			msg = e_variable_is_not_writable_str;
 		}
@@ -7983,6 +7986,7 @@ handle_subscript(
     if (selfdict != NULL
 	    && (rettv->v_type == VAR_FUNC
 		|| (rettv->v_type == VAR_PARTIAL
+		    && rettv->vval.v_partial != NULL
 		    && (rettv->vval.v_partial->pt_auto
 			|| rettv->vval.v_partial->pt_dict == NULL))))
 	selfdict = make_partial(selfdict, rettv);
