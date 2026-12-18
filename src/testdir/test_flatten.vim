@@ -87,6 +87,28 @@ func Test_flatten()
   call assert_equal([1, 11, 101, 1001], flatten(deepcopy(l4), 3))
   call assert_equal([1, 11, 101, 1001], flatten(deepcopy(l4), 4))
   call assert_equal([1, 11, 101, 1001], flatten(deepcopy(l4)))
+
+  " Without {maxdepth} a List that contains itself cannot be flattened.  This
+  " used to crash.
+  let l:x = [1]
+  let l:y = [2]
+  call add(x, y)
+  call add(y, x)
+  call assert_fails('call flatten(l:x)', 'E1108:')
+  call assert_equal([1, l:y], l:x)
+  let l:n = [1, [2, [3]]]
+  call add(l:n[1], l:n)
+  call assert_fails('call flattennew(l:n)', 'E1108:')
+  call assert_fails('call flatten(l:n)', 'E1108:')
+  call assert_equal(2, len(l:n))
+  let l:s = [1]
+  call add(l:s, l:s)
+  call assert_fails('call flatten(l:s)', 'E1108:')
+  " with {maxdepth} it works
+  call assert_equal(4, len(flattennew(l:s, 2)))
+  " the same List twice is not a problem
+  let l:z = [3]
+  call assert_equal([3, 3], flatten([l:z, [l:z]]))
 endfunc
 
 func Test_flattennew()
