@@ -3594,8 +3594,12 @@ EXTERN char e_invalid_enum_value_declaration_str[]
 	INIT(= N_("E1418: Invalid enum value declaration: %s"));
 EXTERN char e_not_valid_command_in_enum_str[]
 	INIT(= N_("E1419: Not a valid command in an Enum: %s"));
+EXTERN char e_missing_endclass[]
+	INIT(= N_("E1420: Missing :endclass"));
 EXTERN char e_missing_endenum[]
 	INIT(= N_("E1420: Missing :endenum"));
+EXTERN char e_missing_endinterface[]
+	INIT(= N_("E1420: Missing :endinterface"));
 EXTERN char e_using_enum_as_value_str[]
 	INIT(= N_("E1421: Enum \"%s\" cannot be used as a value"));
 EXTERN char e_enum_value_str_not_found_in_enum_str[]

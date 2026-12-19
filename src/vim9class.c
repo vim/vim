@@ -2771,8 +2771,15 @@ early_ret:
 	}
     }
 
-    if (theline == NULL && !success && is_enum)
-	emsg(_(e_missing_endenum));
+    if (theline == NULL && !success)
+    {
+	if (is_class)
+	    emsg(_(e_missing_endclass));
+	else if (is_enum)
+	    emsg(_(e_missing_endenum));
+	else
+	    emsg(_(e_missing_endinterface));
+    }
 
     vim_free(theline);
 
