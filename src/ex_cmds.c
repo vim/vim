@@ -4005,9 +4005,6 @@ typedef struct {
     int	do_ask;		// ask for confirmation
     int	do_count;	// count only
     int	do_error;	// if false, ignore errors
-    int	do_print;	// print last line with subs.
-    int	do_list;	// list last line with subs.
-    int	do_number;	// list last line with line nr
     int	do_ic;		// ignore case flag
 } subflags_T;
 
@@ -4059,8 +4056,7 @@ ex_substitute(exarg_T *eap)
     linenr_T	lnum;
     long	i = 0;
     regmmatch_T regmatch;
-    static subflags_T subflags = {FALSE, FALSE, FALSE, TRUE, FALSE,
-							      FALSE, FALSE, 0};
+    static subflags_T subflags = {FALSE, FALSE, FALSE, TRUE, 0};
 #ifdef FEAT_EVAL
     subflags_T	subflags_save;
 #endif
@@ -4288,10 +4284,7 @@ ex_substitute(exarg_T *eap)
 	    subflags.do_ask = FALSE;
 	}
 	subflags.do_error = TRUE;
-	subflags.do_print = FALSE;
-	subflags.do_list = FALSE;
 	subflags.do_count = FALSE;
-	subflags.do_number = FALSE;
 	subflags.do_ic = 0;
     }
     while (*cmd)
@@ -4311,17 +4304,11 @@ ex_substitute(exarg_T *eap)
 	else if (*cmd == 'r')	    // use last used regexp
 	    which_pat = RE_LAST;
 	else if (*cmd == 'p')
-	    subflags.do_print = TRUE;
+	    eap->flags |= EXFLAG_PRINT;
 	else if (*cmd == '#')
-	{
-	    subflags.do_print = TRUE;
-	    subflags.do_number = TRUE;
-	}
+	    eap->flags |= EXFLAG_NR;
 	else if (*cmd == 'l')
-	{
-	    subflags.do_print = TRUE;
-	    subflags.do_list = TRUE;
-	}
+	    eap->flags |= EXFLAG_LIST;
 	else if (*cmd == 'i')	    // ignore case
 	    subflags.do_ic = 'i';
 	else if (*cmd == 'I')	    // don't ignore case
@@ -4363,10 +4350,14 @@ ex_substitute(exarg_T *eap)
 	    eap->line2 = curbuf->b_ml.ml_line_count;
     }
 
+    eap->arg = skipwhite(cmd);
+    // may have been set earlier in the [options] list (backwards compat)
+    get_flags(eap);
+    cmd = eap->arg;
+
     /*
      * check for trailing command or garbage
      */
-    cmd = skipwhite(cmd);
     if (*cmd && *cmd != '"')	    // if not end-of-line or comment
     {
 	set_nextcmd(eap, cmd);
@@ -4656,8 +4647,8 @@ ex_substitute(exarg_T *eap)
 			    char_u	*resp;
 			    colnr_T	sc, ec;
 
-			    print_line_no_prefix(lnum,
-					 subflags.do_number, subflags.do_list);
+			    print_line_no_prefix(lnum, eap->flags & EXFLAG_NR,
+						     eap->flags & EXFLAG_LIST);
 
 			    getvcol(curwin, &curwin->w_cursor,
 							   &sc, NULL, NULL, 0);
@@ -4667,7 +4658,7 @@ ex_substitute(exarg_T *eap)
 			    getvcol(curwin, &curwin->w_cursor,
 							   NULL, NULL, &ec, 0);
 			    curwin->w_cursor.col = regmatch.startpos[0].col;
-			    if (subflags.do_number || curwin->w_p_nu)
+			    if (eap->flags & EXFLAG_NR || curwin->w_p_nu)
 			    {
 				int numw = number_width(curwin) + 1;
 				sc += numw;
@@ -5380,9 +5371,12 @@ outofmem:
 	}
 	else
 	    global_need_beginline = TRUE;
-	if (subflags.do_print)
+	ex_may_print(eap);
+	/*
+	if (eap->flags)
 	    print_line(curwin->w_cursor.lnum,
-					 subflags.do_number, subflags.do_list);
+			     eap->flags & EXFLAG_NR, eap->flags & EXFLAG_LIST);
+	*/
     }
     else if (!global_busy)
     {
