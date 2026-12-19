@@ -1,4 +1,4 @@
-*eval.txt*	For Vim version 9.2.  Last change: 2026 Nov 22
+*eval.txt*	For Vim version 9.2.  Last change: 2026 Dec 15
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -4008,10 +4008,6 @@ text...
 			The command can be shortened to `:ev` or `:eva`, but
 			these are hard to recognize and therefore not to be
 			used.
-
-			The command cannot be followed by "|" and another
-			command, since "|" is seen as part of the expression.
-
 
 							*:exe* *:execute*
 :exe[cute] {expr1} ...	Executes the string that results from the evaluation
