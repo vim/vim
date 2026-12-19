@@ -1,4 +1,4 @@
-*vi_diff.txt*	For Vim version 9.2.  Last change: 2026 Dec 08
+*vi_diff.txt*	For Vim version 9.2.  Last change: 2026 Dec 14
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -868,7 +868,7 @@ The following Ex commands are supported by Vi: ~
 `:shell`	escape to a shell
 `:source`	read Vi or Ex commands from a file
 `:stop`		suspend the editor or escape to a shell
-`:substitute`	find and replace text; Vi: no '&', 'i', 's', 'r' or 'I' flag,
+`:substitute`	find and replace text; Vi: no '&', 'e', 'i', 'I' or 'n' flag,
 		confirm prompt only supports 'y' and 'n', no highlighting
 `:suspend`	same as ":stop"
 `:t`		same as ":copy"
