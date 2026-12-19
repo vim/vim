@@ -4325,6 +4325,10 @@ func Test_completeopt_preinsert()
   call assert_equal("fobar", getline('.'))
   call assert_equal(5, col('.'))
 
+  " redo repeats the confirmed match
+  call feedkeys("S\<C-X>\<C-O>f\<C-Y>\<Esc>u.", 'tx')
+  call assert_equal("fobar", getline('.'))
+
   " cancel
   call feedkeys("S\<C-X>\<C-O>fo\<C-E>", 'tx')
   call assert_equal("fo", getline('.'))
@@ -4508,6 +4512,10 @@ func Test_autocomplete_completeopt_preinsert()
   call feedkeys("Sf\<C-Y>", 'tx')
   call assert_equal("fobar", getline('.'))
   call assert_equal(5, col('.'))
+
+  " redo repeats the confirmed match
+  call feedkeys("Sf\<C-Y>\<Esc>u.", 'tx')
+  call assert_equal("fobar", getline('.'))
 
   " cancel
   call feedkeys("Sfo\<C-E>", 'tx')
