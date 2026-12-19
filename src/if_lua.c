@@ -676,11 +676,27 @@ luaV_totypval(lua_State *L, int pos, typval_T *tv)
 
 	    lua_pushvalue(L, pos);
 	    state = ALLOC_CLEAR_ONE(luaV_CFuncState);
+	    if (state == NULL)
+	    {
+		lua_pop(L, 1);
+		tv->v_type = VAR_NUMBER;
+		tv->vval.v_number = 0;
+		status = FAIL;
+		break;
+	    }
 	    state->lua_funcref = luaL_ref(L, LUA_REGISTRYINDEX);
 	    state->L = L;
 	    state->lua_tableref = LUA_NOREF;
 	    name = register_cfunc(&luaV_call_lua_func,
 					      &luaV_call_lua_func_free, state);
+	    if (name == NULL)
+	    {
+		luaV_call_lua_func_free(state);
+		tv->v_type = VAR_NUMBER;
+		tv->vval.v_number = 0;
+		status = FAIL;
+		break;
+	    }
 	    tv->v_type = VAR_FUNC;
 	    tv->vval.v_string = vim_strsave(name);
 	    break;
@@ -696,18 +712,31 @@ luaV_totypval(lua_State *L, int pos, typval_T *tv)
 		lua_getfield(L, -1, LUA___CALL);
 		if (lua_isfunction(L, -1))
 		{
-		    char_u *name;
+		    char_u *name = NULL;
 		    int lua_funcref = luaL_ref(L, LUA_REGISTRYINDEX);
 		    luaV_CFuncState *state = ALLOC_CLEAR_ONE(luaV_CFuncState);
 
-		    state->lua_funcref = lua_funcref;
-		    state->L = L;
-		    state->lua_tableref = lua_tableref;
-		    name = register_cfunc(&luaV_call_lua_func,
+		    if (state == NULL)
+		    {
+			luaL_unref(L, LUA_REGISTRYINDEX, lua_funcref);
+			luaL_unref(L, LUA_REGISTRYINDEX, lua_tableref);
+		    }
+		    else
+		    {
+			state->lua_funcref = lua_funcref;
+			state->L = L;
+			state->lua_tableref = lua_tableref;
+			name = register_cfunc(&luaV_call_lua_func,
 					      &luaV_call_lua_func_free, state);
-		    tv->v_type = VAR_FUNC;
-		    tv->vval.v_string = vim_strsave(name);
-		    break;
+			if (name == NULL)
+			    luaV_call_lua_func_free(state);
+		    }
+		    if (name != NULL)
+		    {
+			tv->v_type = VAR_FUNC;
+			tv->vval.v_string = vim_strsave(name);
+			break;
+		    }
 		}
 	    }
 	    tv->v_type = VAR_NUMBER;
