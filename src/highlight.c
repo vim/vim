@@ -2835,7 +2835,7 @@ get_attr_entry(garray_T *table, attrentry_T *aep)
 	recursive = TRUE;
 
 	clear_hl_tables();
-
+	need_highlight_changed = TRUE;
 	set_must_redraw(UPD_CLEAR);
 
 	for (i = 0; i < highlight_ga.ga_len; ++i)

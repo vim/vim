@@ -536,6 +536,66 @@ func Test_termguicolors()
   redraw
 endfunc
 
+" Test for issue #21976: after the attribute table overflows and is
+" recreated, UI highlight groups must be recomputed instead of reusing stale
+" attribute numbers.
+func Test_highlight_attr_overflow_redraws_ui_groups()
+  CheckFeature terminal
+  CheckOption termguicolors
+  CheckExecutable python3
+  CheckUnix
+  CheckNotGui
+
+  let save_columns = &columns
+  let save_lines = &lines
+  let save_linenr = hlget('LineNr')
+  let matchid = -1
+  try
+    set columns=200 lines=50
+    set termguicolors number numberwidth=4
+    hi LineNr guifg=#ff0000 guibg=#0000ff
+    redraw!
+
+    let textbuf = bufnr()
+    let py = 'import sys' .. "\n"
+          \ .. 'for n in range(80000):' .. "\n"
+          \ .. '  sys.stdout.write("\x1b[38;2;%d;%d;%dm#" % (n >> 16 & 255, n >> 8 & 255, n & 255) + ("\x1b[0m\r\n" if n % 200 == 199 else ""))'
+    let g:term_done = 0
+    let termbuf = term_start(['python3', '-c', py], {'hidden': 1,
+          \ 'term_rows': 40, 'term_cols': 200, 'term_finish': 'noclose',
+          \ 'exit_cb': {job, status -> execute('let g:term_done = 1')}})
+    call WaitForAssert({-> assert_equal(1, g:term_done)}, 10000)
+
+    execute 'buffer ' . termbuf
+    execute "normal! gg"
+    for _ in range(10)
+      execute "normal! \<C-F>"
+      redraw
+    endfor
+    execute "normal! gg"
+    redraw
+
+    execute 'buffer! ' . textbuf
+    call setline(1, 'reference')
+    let matchid = matchadd('LineNr', 'reference')
+    redraw!
+    let text = ScreenLines(1, 20)[0]
+    let digitcol = match(text, '1') + 1
+    let textcol = match(text, 'r') + 1
+    call assert_equal(screenattr(1, textcol), screenattr(1, digitcol))
+  finally
+    set nonumber termguicolors&
+    let &columns = save_columns
+    let &lines = save_lines
+    if matchid != -1
+      call matchdelete(matchid)
+    endif
+    hi clear LineNr
+    call hlset(save_linenr)
+    unlet! g:term_done
+  endtry
+endfunc
+
 func Test_cursorline_after_yank()
   CheckScreendump
 
