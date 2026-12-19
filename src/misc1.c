@@ -173,6 +173,8 @@ get_leader_len(
 	if (vim_strchr(part_buf, COM_NEST) == NULL)
 	    break;
     }
+    if (!result && flags != NULL)
+	*flags = NULL;
     return result;
 }
 
