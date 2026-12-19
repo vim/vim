@@ -546,16 +546,18 @@ skip_expr_concatenate(
     int		evaluate = evalarg == NULL
 			       ? FALSE : (evalarg->eval_flags & EVAL_EVALUATE);
 
+    *start = *arg;
+    *end = *arg;
     if (vim9script && evaluate
 	       && (evalarg->eval_cookie != NULL || evalarg->eval_cctx != NULL))
     {
 	ga_init2(gap, sizeof(char_u *), 10);
 	// leave room for "start"
-	if (ga_grow(gap, 1) == OK)
-	    ++gap->ga_len;
+	if (ga_grow(gap, 1) == FAIL)
+	    return FAIL;
+	++gap->ga_len;
 	ga_init2(freegap, sizeof(char_u *), 10);
     }
-    *start = *arg;
 
     // Don't evaluate the expression.
     if (evalarg != NULL)
