@@ -2045,11 +2045,22 @@ func Test_xx08_kitty_response()
         \ undercurl: 'u'
         \ }, terminalprops())
 
+  " mapping with <Esc> defined before the kitty status response
+  nnoremap g<Esc> <Cmd>let g:did_map = 1<CR>
   call feedkeys("\<Esc>[?1u") " simulate the kitty keyboard protocol is enabled
   call feedkeys(':' .. GetEscCodeCSIu('V', '5') .. GetEscCodeCSIuWithoutModifier("\<Esc>") .. "\<C-B>\"\<CR>", 'Lx!')
   call assert_equal("\"\<Esc>", @:)
   call feedkeys(':' .. GetEscCodeCSIu('V', '5') .. GetEscCodeCSIu("\<Esc>", '129') .. "\<C-B>\"\<CR>", 'Lx!')
   call assert_equal("\"\<Esc>", @:)
+
+  new
+  call setline(1, 'one')
+  call feedkeys("otwo\<C-C>g" .. GetEscCodeCSIuWithoutModifier("\<Esc>"), 'Lx!')
+  call assert_equal(1, g:did_map)
+  call assert_equal(['one', 'two'], getline(1, '$'))
+  bwipe!
+  nunmap g<Esc>
+  unlet g:did_map
 
   set t_RV=
   call test_override('term_props', 0)

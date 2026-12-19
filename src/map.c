@@ -2349,6 +2349,82 @@ check_map_keycodes(void)
     estack_pop();
 }
 
+/*
+ * Called when the kitty keyboard protocol was enabled: for a mapping with a
+ * raw Esc in the lhs add a mapping with K_ESC, as if it was defined now.
+ */
+    void
+check_map_kitty_esc(void)
+{
+    mapblock_T	*mp;
+    mapblock_T	*mp_alt;
+    char_u	*p;
+    char_u	*keys;
+    int		len;
+    int		found;
+    int		hash;
+    buf_T	*bp;
+
+    validate_maphash();
+    // Do this once for each buffer, and then once for global mappings with
+    // bp == NULL
+    for (bp = firstbuf; ; bp = bp->b_next)
+    {
+	for (hash = 0; hash < 256; ++hash)
+	    for (mp = bp != NULL ? bp->b_maphash[hash] : maphash[hash];
+						mp != NULL; mp = mp->m_next)
+	    {
+		if (mp->m_simplified || mp->m_alt != NULL)
+		    continue;
+		keys = alloc(mp->m_keylen * 3 + 1);
+		if (keys == NULL)
+		    return;
+		len = 0;
+		found = FALSE;
+		for (p = mp->m_keys; *p != NUL; ++p)
+		{
+		    if (*p == K_SPECIAL && p[1] != NUL && p[2] != NUL)
+		    {
+			keys[len++] = *p++;
+			keys[len++] = *p++;
+			keys[len++] = *p;
+		    }
+		    else if (*p == ESC)
+		    {
+			keys[len++] = K_SPECIAL;
+			keys[len++] = KS_EXTRA;
+			keys[len++] = KE_ESC;
+			found = TRUE;
+		    }
+		    else
+			keys[len++] = *p;
+		}
+		keys[len] = NUL;
+		if (!found)
+		{
+		    vim_free(keys);
+		    continue;
+		}
+		mp_alt = map_add(bp != NULL ? bp->b_maphash : maphash, NULL,
+			keys, mp->m_str, mp->m_orig_str, mp->m_noremap,
+			mp->m_nowait, mp->m_silent, mp->m_mode, FALSE,
+#ifdef FEAT_EVAL
+			mp->m_expr, mp->m_script_ctx.sc_sid,
+			mp->m_script_ctx.sc_version, mp->m_script_ctx.sc_lnum,
+#endif
+			FALSE);
+		vim_free(keys);
+		if (mp_alt == NULL)
+		    return;
+		mp->m_simplified = TRUE;
+		mp->m_alt = mp_alt;
+		mp_alt->m_alt = mp;
+	    }
+	if (bp == NULL)
+	    break;
+    }
+}
+
 #if defined(FEAT_EVAL)
 /*
  * Check the string "keys" against the lhs of all mappings.
