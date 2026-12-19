@@ -253,6 +253,8 @@ read_blob(FILE *fd, typval_T *rettv, off_T offset, off_T size_arg)
     int
 write_blob(FILE *fd, blob_T *blob)
 {
+    if (blob->bv_ga.ga_len == 0)	// empty Blob
+	return OK;
     if (fwrite(blob->bv_ga.ga_data, 1, blob->bv_ga.ga_len, fd)
 						  < (size_t)blob->bv_ga.ga_len)
     {
