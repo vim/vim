@@ -402,6 +402,8 @@ test_override({name}, {val})				*test_override()*
 			     the |:defcompile| command in a script.
 		nfa_fail     makes the NFA regexp engine fail to force a
 			     fallback to the old engine.
+		nfa_nofirstset  the NFA regexp engine does not skip bytes
+			     that can't start a match.
 		no_query_mouse  do not query the mouse position for "dec"
 				terminals.
 		no_wait_return	set the "no_wait_return" flag.  Not restored
