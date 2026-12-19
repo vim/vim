@@ -6195,8 +6195,9 @@ ins_compl_insert(int move_cursor, int insert_prefix)
 		curwin->w_cursor.col -= (colnr_T)(cp_str_len - leader_len);
 	}
     }
+    // preinserted text after the cursor is not used until it is accepted.
     if (match_at_original_text(compl_shown_match)
-	    || (preinsert && !insert_prefix && !has_multiple))
+	    || (preinsert && move_cursor && !insert_prefix && !has_multiple))
 	compl_used_match = FALSE;
     else
 	compl_used_match = TRUE;
