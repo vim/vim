@@ -691,6 +691,12 @@ func Test_defer()
   call assert_fails('defer Part("arg2")', 'E1300:')
 endfunc
 
+func Test_defer_skipped()
+  let x = ''
+  if 0 | defer execute("let x ..= '_'") | endif | let x ..= 'a'
+  call assert_equal('a', x)
+endfunc
+
 func DeferLevelTwo()
   call writefile(['text'], 'XDeleteTwo', 'D')
   throw 'someerror'
