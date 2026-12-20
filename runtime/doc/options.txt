@@ -1,4 +1,4 @@
-*options.txt*	For Vim version 9.2.  Last change: 2026 Dec 15
+*options.txt*	For Vim version 9.2.  Last change: 2026 Dec 20
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -5078,8 +5078,9 @@ A jump table for the options with a short description can be found at |Q_op|.
 	backend changes, then any loaded images will automatically switch
 	backends.  This includes when switching to the GUI using ":gui".
 
-	The default value is: >
-		kitty:kitty,foot:sixel,ghostty:kitty,wezterm:kitty,xterm:sixel
+	The default value can be set with: >
+	   set imageprotocol=kitty:kitty,foot:sixel,ghostty:kitty
+	   set imageprotocol+=wezterm:kitty,xterm-rex:kitty,xterm:sixel
 <
 				*'imcmdline'* *'imc'* *'noimcmdline'* *'noimc'*
 'imcmdline' 'imc'	boolean (default off)
