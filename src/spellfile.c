@@ -612,6 +612,9 @@ tree_count_words(char_u *byts, long byts_len, idx_T *idxs)
     idx_T	n;
     int		wordcount[MAXWLEN];
 
+    if (byts == NULL || byts_len <= 0)
+	return;
+
     arridx[0] = 0;
     curi[0] = 1;
     wordcount[0] = 0;

@@ -1454,4 +1454,28 @@ func Test_spell_word_tree_index_into_node()
   %bwipe!
 endfunc
 
+" A .spl/.sug pair with empty word trees made tree_count_words() dereference
+" a NULL pointer when loading the .sug file.
+func Test_spell_sug_empty_tree()
+  call mkdir('Xrtp/spell', 'pR')
+  " VIMspell + v50, SN_SUGFILE(ts), SN_END, empty LWORDTREE, KWORDTREE and
+  " PREFIXTREE
+  let spl = 0z56494D7370656C6C320B00000000080102030405060708FF000000000000000000000000
+  " VIMsug + v1, matching ts, empty SUGWORDTREE, empty SUGTABLE
+  let sug = 0z56494D737567010102030405060708.0000000000000000
+  call writefile(spl, 'Xrtp/spell/Xempty.utf-8.spl', 'b')
+  call writefile(sug, 'Xrtp/spell/Xempty.utf-8.sug', 'b')
+
+  " Clear any previously loaded spell files.
+  set encoding=utf-8
+  new
+  set runtimepath+=./Xrtp
+  set spelllang=Xempty
+  set spell
+  call assert_equal([], spellsuggest('helo'))
+
+  set spell& spelllang& runtimepath&
+  bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
