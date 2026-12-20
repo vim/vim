@@ -2157,6 +2157,21 @@ func Test_keep_pty_open()
   call job_stop(job)
 endfunc
 
+func Test_pty_close_cb_when_process_keeps_running()
+  CheckUnix
+
+  let g:Ch_closed = 0
+  let job = job_start(s:python
+        \ . ' -c "import os,time;os.close(0);os.close(1);os.close(2);time.sleep(60)"',
+        \ {'pty': 1, 'close_cb': {ch -> execute('let g:Ch_closed = 1')}})
+  try
+    call WaitForAssert({-> assert_equal(1, g:Ch_closed)}, 1000)
+  finally
+    call job_stop(job)
+    unlet g:Ch_closed
+  endtry
+endfunc
+
 func Test_job_start_in_timer()
   CheckFeature timers
   CheckFunction reltimefloat
