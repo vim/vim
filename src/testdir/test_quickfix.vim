@@ -6933,6 +6933,29 @@ func Test_relative_fname_after_cd()
   call Xtest_relative_fname_after_cd('l')
 endfunc
 
+" A file name added by an autocommand in another directory while :vimgrep
+" loads a file does not change the file name of the matches.
+func Test_vimgrep_fname_after_autocmd_cd()
+  call mkdir('Xvgrcd/a', 'pR')
+  call mkdir('Xvgrcd/b', 'p')
+  call writefile(['match'], 'Xvgrcd/a/Xfile')
+  call writefile(['match'], 'Xvgrcd/b/Xfile')
+  let save_cwd = getcwd()
+  cd Xvgrcd/a
+  augroup QF_Test
+    au!
+    au BufReadPost Xfile lcd ../b | call setqflist([#{filename: 'Xfile', lnum: 1}])
+  augroup END
+  lvimgrep /match/ Xfile
+  call assert_equal("\n 1 Xfile:1 col 1-6: match", execute('llist'))
+  augroup QF_Test
+    au!
+  augroup END
+  exe 'cd ' .. save_cwd
+  call setqflist([], 'f')
+  call setloclist(0, [], 'f')
+endfunc
+
 " Test for checking if correct number of tests are deleted
 " and current list stays the same after setting Xhistory
 " to a smaller number. Do roughly the same for growing the stack.

@@ -6826,6 +6826,9 @@ vgr_process_files(
 	}
 	else
 	{
+	    // Autocommands may have added entries from another directory.
+	    qf_clear_fullname_cache();
+
 	    // Try for a match in all lines of the buffer.
 	    // For ":1vimgrep" look for first match only.
 	    found_match = vgr_match_buflines(qf_get_curlist(qi),
@@ -6957,7 +6960,6 @@ ex_vimgrep(exarg_T *eap)
 	qf_new_list(qi, args.qf_title);
 
     incr_quickfix_busy();
-    qf_clear_fullname_cache();
 
     status = vgr_process_files(wp, qi, &args, &redraw_for_dummy,
 						&first_match_buf, &target_dir);
