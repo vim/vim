@@ -344,6 +344,13 @@
 #define HIKEY2DI(p)  ((dictitem_T *)((p) - offsetof(dictitem_T, di_key)))
 #define HI2DI(hi)     HIKEY2DI((hi)->hi_key)
 
+// Only the terminal cursor needs 'cursorcells'.
+#ifdef FEAT_GUI
+# define CURSORCELLS_ACTIVE(wp) ((wp)->w_p_cuce && (wp) == curwin && !gui.in_use)
+#else
+# define CURSORCELLS_ACTIVE(wp) ((wp)->w_p_cuce && (wp) == curwin)
+#endif
+
 /*
  * Flush control functions.
  */

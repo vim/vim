@@ -1347,6 +1347,7 @@ endfunc
 def Test_split_copy_options()
   var values = [
     ['cursorbind', true, false],
+    ['cursorcells', true, false],
     ['fillchars', '"vert:-"', '"' .. &fillchars .. '"'],
     ['list', true, 0],
     ['listchars', '"space:-"', '"' .. &listchars .. '"'],

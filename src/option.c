@@ -7296,6 +7296,7 @@ get_varp(struct vimoption *p)
 	case PV_ARAB:	return (char_u *)&(curwin->w_p_arab);
 #endif
 	case PV_LIST:	return (char_u *)&(curwin->w_p_list);
+	case PV_CUCE:	return (char_u *)&(curwin->w_p_cuce);
 	case PV_LCS:	return *curwin->w_p_lcs != NUL
 				    ? (char_u *)&(curwin->w_p_lcs) : p->var;
 	case PV_FCS:	return *curwin->w_p_fcs != NUL
@@ -7631,6 +7632,7 @@ copy_winopt(winopt_T *from, winopt_T *to)
     to->wo_arab = from->wo_arab;
 #endif
     to->wo_list = from->wo_list;
+    to->wo_cuce = from->wo_cuce;
     to->wo_lcs = copy_option_val(from->wo_lcs);
     to->wo_fcs = copy_option_val(from->wo_fcs);
     to->wo_nu = from->wo_nu;

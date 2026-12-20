@@ -1604,6 +1604,7 @@ fold_line(
     static void
 win_update(win_T *wp)
 {
+    bool	redraw_cursorline = CURSORCELLS_ACTIVE(wp);
     buf_T	*buf = wp->w_buffer;
     int		type;
     int		top_end = 0;	// Below last row of the top area that needs
@@ -1676,11 +1677,17 @@ win_update(win_T *wp)
 #endif
 
 #ifdef FEAT_SYN_HL
-    // 'cursorcolumn' is drawn with w_virtcol, make sure it is up to date.
-    // This may set w_redr_type, thus do it before using it below.
-    if (wp->w_p_cuc)
-	validate_virtcol_win(wp);
+    redraw_cursorline = redraw_cursorline || wp->w_p_cul;
 #endif
+
+    // 'cursorcolumn' and 'cursorcells' need an up-to-date w_virtcol.
+    // This may set w_redr_type, thus do it before using it below.
+    if (CURSORCELLS_ACTIVE(wp)
+#ifdef FEAT_SYN_HL
+	    || wp->w_p_cuc
+#endif
+	    )
+	validate_virtcol_win(wp);
 
     type = wp->w_redr_type;
 
@@ -2444,10 +2451,8 @@ win_update(win_T *wp)
 						    && buf->b_mod_xlines != 0)
 #endif
 				))))
-#ifdef FEAT_SYN_HL
-		|| (wp->w_p_cul && lnum == wp->w_cursor.lnum)
+		|| (redraw_cursorline && lnum == wp->w_cursor.lnum)
 		|| lnum == wp->w_last_cursorline
-#endif
 				)
 	{
 #ifdef FEAT_SEARCH_EXTRA
@@ -2765,11 +2770,8 @@ win_update(win_T *wp)
 
     // End of loop over all window lines.
 
-#ifdef FEAT_SYN_HL
-    // Now that the window has been redrawn with the old and new cursor line,
-    // update w_last_cursorline.
-    wp->w_last_cursorline = wp->w_p_cul ? wp->w_cursor.lnum : 0;
-#endif
+    // Remember the cursor line so we can redraw it when the cursor moves.
+    wp->w_last_cursorline = redraw_cursorline ? wp->w_cursor.lnum : 0;
     wp->w_last_cursor_lnum_rnu = wp->w_p_rnu ? wp->w_cursor.lnum : 0;
 
 #ifdef FEAT_VTP

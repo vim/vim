@@ -1343,6 +1343,7 @@ enum
     , WV_TWS
 #endif
     , WV_CRBIND
+    , WV_CUCE
 #ifdef FEAT_LINEBREAK
     , WV_BRI
     , WV_BRIOPT

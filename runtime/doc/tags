@@ -212,9 +212,11 @@ $quote	eval.txt	/*$quote*
 'csverb'	options.txt	/*'csverb'*
 'cto'	options.txt	/*'cto'*
 'cuc'	options.txt	/*'cuc'*
+'cuce'	options.txt	/*'cuce'*
 'cul'	options.txt	/*'cul'*
 'culopt'	options.txt	/*'culopt'*
 'cursorbind'	options.txt	/*'cursorbind'*
+'cursorcells'	options.txt	/*'cursorcells'*
 'cursorcolumn'	options.txt	/*'cursorcolumn'*
 'cursorline'	options.txt	/*'cursorline'*
 'cursorlineopt'	options.txt	/*'cursorlineopt'*
@@ -630,8 +632,10 @@ $quote	eval.txt	/*$quote*
 'nocst'	options.txt	/*'nocst'*
 'nocsverb'	options.txt	/*'nocsverb'*
 'nocuc'	options.txt	/*'nocuc'*
+'nocuce'	options.txt	/*'nocuce'*
 'nocul'	options.txt	/*'nocul'*
 'nocursorbind'	options.txt	/*'nocursorbind'*
+'nocursorcells'	options.txt	/*'nocursorcells'*
 'nocursorcolumn'	options.txt	/*'nocursorcolumn'*
 'nocursorline'	options.txt	/*'nocursorline'*
 'nodeco'	options.txt	/*'nodeco'*

@@ -1,4 +1,4 @@
-*version9.txt*	For Vim version 9.2.  Last change: 2026 Dec 09
+*version9.txt*	For Vim version 9.2.  Last change: 2026 Dec 20
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -52753,6 +52753,7 @@ Autocommands: ~
 
 Options: ~
 
+'cursorcells'		Highlight all cells under the cursor in the terminal.
 'imageprotocol'		Image backend to use for what terminal
 'modelinestrict'	Only allow safe options to be set from a modeline.
 'pumopt'		Additional options for the popup menu.

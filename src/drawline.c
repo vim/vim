@@ -1243,6 +1243,8 @@ win_line(
     int		lnum_in_visual_area = FALSE;
     pos_T	pos;
     long	v;
+    colnr_T	cursor_char_start = -1;
+    colnr_T	cursor_char_end = -1;
 
     int		attr_pri = FALSE;	// char_attr has priority
     int		area_highlighting = FALSE; // Visual or incsearch highlighting
@@ -1697,6 +1699,19 @@ win_line(
 
     line = ml_get_buf(wp->w_buffer, lnum, FALSE);
     ptr = line;
+
+    // A printable double-width character is covered by the terminal cursor.
+    if (CURSORCELLS_ACTIVE(wp) && wp->w_cursor.lnum == lnum
+						   && ml_get_cursor_len() > 0)
+    {
+	char_u	*cp = line + wp->w_cursor.col;
+	int	cells = ptr2cells(cp);
+
+	if (*cp == TAB || cells > 2
+		    || (cells == 2 && !vim_isprintc((*mb_ptr2char)(cp))))
+	    getvcol(wp, &wp->w_cursor, &cursor_char_start, NULL,
+				     &cursor_char_end, GETVCOL_END_EXCL_LBR);
+    }
 
     if (wp->w_p_list)
     {
@@ -4294,7 +4309,18 @@ win_line(
 		multi_attr = 0;
 	    }
 	    else
-		ScreenAttrs[wlv.off] = wlv.char_attr;
+	    {
+		int attr = wlv.char_attr;
+
+		// The cursor highlights its own cell.  Invert the other
+		// cells of the character to extend that highlighting.
+		if (cursor_char_start >= 0 && wlv.draw_state == WL_LINE
+			&& wlv.vcol >= cursor_char_start
+			&& wlv.vcol <= cursor_char_end
+			&& wlv.vcol != wp->w_virtcol)
+		    attr = hl_combine_attr(attr, HL_INVERSE);
+		ScreenAttrs[wlv.off] = attr;
+	    }
 
 	    if (wlv.draw_state > WL_NR
 #ifdef FEAT_DIFF

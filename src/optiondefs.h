@@ -159,6 +159,7 @@
 // Definition of the PV_ values for window-local options.
 // The WV_ values are defined in option.h.
 #define PV_LIST		OPT_WIN(WV_LIST)
+#define PV_CUCE		OPT_WIN(WV_CUCE)
 #ifdef FEAT_ARABIC
 # define PV_ARAB	OPT_WIN(WV_ARAB)
 #endif
@@ -827,6 +828,9 @@ static struct vimoption options[] =
 			    {(char_u *)0L, (char_u *)0L} SCTX_INIT},
     {"cursorbind",  "crb",  P_BOOL|P_VI_DEF,
 			    (char_u *)VAR_WIN, PV_CRBIND, NULL, NULL,
+			    {(char_u *)FALSE, (char_u *)0L} SCTX_INIT},
+    {"cursorcells", "cuce", P_BOOL|P_VI_DEF|P_RWIN|P_HLONLY,
+			    (char_u *)VAR_WIN, PV_CUCE, NULL, NULL,
 			    {(char_u *)FALSE, (char_u *)0L} SCTX_INIT},
     {"cursorcolumn", "cuc", P_BOOL|P_VI_DEF|P_RWIN|P_HLONLY,
 #ifdef FEAT_SYN_HL

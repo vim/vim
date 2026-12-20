@@ -5812,6 +5812,9 @@ win_enter_ext(win_T *wp, int flags)
     {
 	prevwin = curwin;	// remember for CTRL-W p
 	curwin->w_redr_status = true;
+	// remove the 'cursorcells' highlighting
+	if (CURSORCELLS_ACTIVE(curwin))
+	    redrawWinline(curwin, curwin->w_cursor.lnum);
     }
     curwin = wp;
     curbuf = wp->w_buffer;

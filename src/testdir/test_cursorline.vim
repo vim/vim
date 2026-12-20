@@ -415,4 +415,139 @@ func Test_cursorline_cursorbind_horizontal_scroll()
 endfunc
 
 
+" Test that 'cursorcells' highlights all cells of a Tab under the cursor
+func Test_cursorcells()
+  new
+  call setline(1, ["a\tb", "c"])
+  normal! gg0
+  redraw
+  let normal = screenattr(1, 1)
+  setlocal cursorcells
+  redraw
+  " cursor not on a Tab: nothing is highlighted
+  call assert_equal(repeat([normal], 9), s:screen_attr_range(1, 9))
+
+  " In Normal mode the cursor is on the last cell of the Tab, the other
+  " cells are highlighted.  Moving the cursor must trigger a redraw.
+  normal! l
+  redraw
+  if has('gui_running')
+    call assert_equal(repeat([normal], 9), s:screen_attr_range(1, 9))
+    bwipe!
+    return
+  endif
+  let inverse = screenattr(1, 2)
+  call assert_notequal(normal, inverse)
+  call assert_equal([normal] + repeat([inverse], 6) + [normal, normal],
+        \ s:screen_attr_range(1, 9))
+
+  " In Insert mode the cursor is on the first cell of the Tab
+  inoremap <F2> <Cmd>redraw<Bar>let g:attrs = <SID>screen_attr_range(1, 9)<CR>
+  call feedkeys("i\<F2>\<Esc>", 'xt')
+  call assert_equal([normal, normal] + repeat([inverse], 6) + [normal],
+        \ g:attrs)
+  iunmap <F2>
+  unlet g:attrs
+
+  " moving to another line removes the highlighting
+  normal! 0lj
+  redraw
+  call assert_equal(repeat([normal], 9), s:screen_attr_range(1, 9))
+
+  " with 'list' set the cursor is on the first cell of the Tab
+  setlocal list listchars=tab:>-
+  normal! kl
+  redraw
+  let special = screenattr(1, 2)
+  let special_inverse = screenattr(1, 3)
+  call assert_notequal(special, special_inverse)
+  call assert_equal([normal, special] + repeat([special_inverse], 6)
+        \ + [normal], s:screen_attr_range(1, 9))
+  setlocal nolist listchars&
+
+  " leaving the window removes the highlighting
+  split
+  redraw
+  call assert_equal(inverse, screenattr(1, 2))
+  wincmd j
+  redraw
+  call assert_equal(repeat([normal], 9), s:screen_attr_range(1, 9))
+  wincmd k
+  close
+
+  " With virtual editing the cursor can be inside the Tab.
+  setlocal virtualedit=all
+  normal! 4|
+  redraw
+  call assert_equal([normal, inverse, inverse, normal]
+        \ + repeat([inverse], 4) + [normal], s:screen_attr_range(1, 9))
+  setlocal virtualedit<
+
+  setlocal nocursorcells
+  redraw
+  call assert_equal(repeat([normal], 9), s:screen_attr_range(1, 9))
+  bwipe!
+endfunc
+
+" Test that 'cursorcells' highlights all cells of an unprintable character
+func Test_cursorcells_unprintable()
+  CheckNotGui
+  new
+  call setline(1, ["a\<Esc>b", "a\x80b", "a一b"])
+  setlocal cursorcells
+  normal! gg0
+  redraw
+  let normal = screenattr(1, 1)
+
+  " "^[": the cursor is on "^", "[" is highlighted
+  normal! l
+  redraw
+  let special = screenattr(1, 2)
+  let special_inverse = screenattr(1, 3)
+  call assert_notequal(special, special_inverse)
+  call assert_equal([normal, special, special_inverse, normal],
+        \ s:screen_attr_range(1, 4))
+
+  " "<80>": the cursor is on "<", the other cells are highlighted
+  normal! j
+  redraw
+  call assert_equal([normal, special] + repeat([special_inverse], 3)
+        \ + [normal], s:screen_attr_range(2, 6))
+  " line 1 is no longer highlighted
+  call assert_equal([normal, special, special, normal],
+        \ s:screen_attr_range(1, 4))
+
+  " a double-width character is not highlighted, the cursor covers it
+  normal! j
+  redraw
+  call assert_equal(repeat([normal], 4), s:screen_attr_range(3, 4))
+  bwipe!
+endfunc
+
+func s:screen_attr_range(lnum, ncols) abort
+  return map(range(1, a:ncols), 'screenattr(a:lnum, v:val)')
+endfunc
+
+func Test_cursorcells_screendump()
+  CheckScreendump
+
+  let lines =<< trim END
+      call setline(1, ["a\tb", "\tc"])
+      setlocal cursorcells
+  END
+  call writefile(lines, 'Xcursorcells', 'D')
+
+  let buf = RunVimInTerminal('-S Xcursorcells', #{rows: 6})
+  call term_sendkeys(buf, "l")
+  call VerifyScreenDump(buf, 'Test_cursorcells_1', {})
+  call term_sendkeys(buf, "j")
+  call VerifyScreenDump(buf, 'Test_cursorcells_2', {})
+  call term_sendkeys(buf, "i")
+  call VerifyScreenDump(buf, 'Test_cursorcells_3', {})
+  call term_sendkeys(buf, "\<Esc>")
+
+  call StopVimInTerminal(buf)
+endfunc
+
+
 " vim: shiftwidth=2 sts=2 expandtab
