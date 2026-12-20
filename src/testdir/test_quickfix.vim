@@ -6915,6 +6915,7 @@ func Xtest_relative_fname_after_cd(cchar)
   call mkdir('Xqfcd/a', 'pR')
   call mkdir('Xqfcd/b', 'p')
   let save_cwd = getcwd()
+  set efm=%f:%l:%m
   cd Xqfcd/a
   Xexpr 'Xfile:1:a'
   cd ../b
@@ -6924,6 +6925,7 @@ func Xtest_relative_fname_after_cd(cchar)
   cd ../a
   call g:Xsetlist([#{filename: 'Xother', lnum: 1, text: 'a'}])
   call assert_equal("\n 1 Xother:1: a", execute('Xlist'))
+  set efm&
   exe 'cd ' .. save_cwd
   call g:Xsetlist([], 'f')
 endfunc
