@@ -31,6 +31,7 @@ static void start_arrow_common(pos_T *end_insert_pos, int change);
 static void check_spell_redraw(void);
 #endif
 static void stop_insert(pos_T *end_insert_pos, int esc, int nomove);
+static string_T get_last_insert(void);
 static int  echeck_abbr(int);
 static void mb_replace_pop_ins(int cc);
 static void replace_flush(void);
@@ -3186,7 +3187,7 @@ stuff_inserted(
     return OK;
 }
 
-    string_T
+    static string_T
 get_last_insert(void)
 {
     string_T insert = {NULL, 0};
@@ -3202,10 +3203,11 @@ get_last_insert(void)
 
 /*
  * Get last inserted string, and remove trailing <Esc>.
+ * K_SPECIAL and CSI in the string are escaped, unless "unescape" is true.
  * Returns pointer to allocated memory (must be freed) or NULL.
  */
     char_u *
-get_last_insert_save(void)
+get_last_insert_save(bool unescape)
 {
     string_T	insert = get_last_insert();
     char_u	*s;
@@ -3218,6 +3220,8 @@ get_last_insert_save(void)
 
     if (insert.length > 0 && s[insert.length - 1] == ESC)	// remove trailing ESC
 	s[--insert.length] = NUL;
+    if (unescape)
+	vim_unescape_csi(s);
     return s;
 }
 

@@ -713,7 +713,7 @@ do_execreg(
 #endif
     else if (regname == '.')		// use last inserted text
     {
-	p = get_last_insert_save();
+	p = get_last_insert_save(false);
 	if (p == NULL)
 	{
 	    emsg(_(e_no_inserted_text_yet));
@@ -979,7 +979,7 @@ get_spec_reg(
 	    return TRUE;
 
 	case '.':		// last inserted text
-	    *argp = get_last_insert_save();
+	    *argp = get_last_insert_save(true);
 	    *allocated = TRUE;
 	    if (*argp == NULL && errmsg)
 		emsg(_(e_no_inserted_text_yet));
@@ -2630,7 +2630,6 @@ ex_display(exarg_T *eap)
     char_u	*arg = eap->arg;
     int		clen;
     int		type;
-    string_T	insert;
 
     silence_w23_w24_msg++;
     if (arg != NULL && *arg == NUL)
@@ -2734,13 +2733,16 @@ ex_display(exarg_T *eap)
     }
 
     // display last inserted text
-    insert = get_last_insert();
-    if ((p = insert.string) != NULL
-		  && (arg == NULL || vim_strchr(arg, '.') != NULL) && !got_int
-						      && !message_filtered(p))
+    p = get_last_insert_save(true);
+    if (p != NULL)
     {
-	msg_puts("\n  c  \".   ");
-	dis_msg(p, TRUE);
+	if ((arg == NULL || vim_strchr(arg, '.') != NULL) && !got_int
+						       && !message_filtered(p))
+	{
+	    msg_puts("\n  c  \".   ");
+	    dis_msg(p, TRUE);
+	}
+	vim_free(p);
     }
 
     // display last command line
