@@ -1706,6 +1706,7 @@ open_line(
     char_u	*p;
     int		saved_char = NUL;	// init for GCC
     pos_T	*pos;
+    int		force_indent = flags & OPENLINE_FORCE_INDENT;
     int		do_cindent;
     int		do_si = may_do_si();
     int		no_si = FALSE;		// reset did_si afterwards
@@ -1783,7 +1784,7 @@ open_line(
     if (dir == FORWARD && did_ai)
 	trunc_line = TRUE;
 
-    if ((flags & OPENLINE_FORCE_INDENT) && second_line_indent >= 0)
+    if (force_indent && second_line_indent >= 0)
 	newindent = second_line_indent;
     // If 'autoindent' and/or 'smartindent' is set, try to figure out what
     // indent to use for the new line.
@@ -1948,15 +1949,14 @@ open_line(
     }
 
     // May do indenting after opening a new line.
-    do_cindent = !p_paste && (curbuf->b_p_cin
+    do_cindent = !p_paste && !force_indent && (curbuf->b_p_cin
 #ifdef FEAT_EVAL
 		    || *curbuf->b_p_inde != NUL
 #endif
 		)
 	    && in_cinkeys(dir == FORWARD
 		? KEY_OPEN_FORW
-		: KEY_OPEN_BACK, ' ', linewhite(curwin->w_cursor.lnum))
-	    && !(flags & OPENLINE_FORCE_INDENT);
+		: KEY_OPEN_BACK, ' ', linewhite(curwin->w_cursor.lnum));
 
     // Find out if the current line starts with a comment leader.
     // This may then be inserted in front of the new line.
@@ -2375,15 +2375,15 @@ open_line(
     {
 	*p_extra = saved_char;		// restore char that NUL replaced
 
-	// When 'ai' set or "flags" has OPENLINE_DELSPACES, skip to the first
-	// non-blank.
+	// Forced indentation leaves the original suffix intact, even
+	// with 'autoindent'.
 	//
 	// When in MODE_REPLACE state, put the deleted blanks on the replace
 	// stack, preceded by a NUL, so they can be put back when a BS is
 	// entered.
 	if (REPLACE_NORMAL(State))
 	    replace_push(NUL);	    // end of extra blanks
-	if (curbuf->b_p_ai || (flags & OPENLINE_DELSPACES))
+	if ((flags & OPENLINE_DELSPACES) || (curbuf->b_p_ai && !force_indent))
 	{
 	    while ((*p_extra == ' ' || *p_extra == '\t')
 		    && (!enc_utf8
@@ -2565,7 +2565,7 @@ open_line(
     else
 	vreplace_mode = 0;
 
-    if (!p_paste)
+    if (!p_paste && !force_indent)
     {
 	if (leader == NULL
 		&& !use_indentexpr_for_lisp()
