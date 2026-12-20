@@ -4,7 +4,7 @@ vim9script
 
 # Author: Bram Moolenaar
 # Copyright: Vim license applies, see ":help license"
-# Last Change: 2026 Nov 24
+# Last Change: 2026 Dec 20
 # Converted to Vim9: Ubaldo Tiberi <ubaldo.tiberi@gmail.com>
 
 # WORK IN PROGRESS - The basics works stable, more to come
@@ -100,6 +100,7 @@ var comm_partial: string
 
 var gdbjob: job
 var gdb_channel: channel
+var debug_ended: bool
 # These changes because they relate to windows
 var pid: number
 var gdbwin: number
@@ -185,6 +186,7 @@ def InitScriptVariables()
 
   gdbjob = null_job
   gdb_channel = null_channel
+  debug_ended = false
   # These changes because they relate to windows
   pid = 0
   gdbwin = 0
@@ -756,6 +758,7 @@ def StartDebug_term(dict: dict<any>)
   endif
 
   job_setoptions(term_getjob(gdbbufnr), {exit_cb: EndDebug})
+  ch_setoptions(job_getchannel(term_getjob(gdbbufnr)), {close_cb: EndDebugChannel})
 
   # Set the filetype, this can be used to add mappings.
   set filetype=termdebug
@@ -1184,7 +1187,16 @@ def GetAsmAddr(msg: string): string
   return addr
 enddef
 
+def EndDebugChannel(channel: channel)
+  EndDebug(null_job, 0)
+enddef
+
 def EndDebug(job: any, status: any)
+  if debug_ended
+    return
+  endif
+  debug_ended = true
+
   if exists('#User#TermdebugStopPre')
     doauto <nomodeline> User TermdebugStopPre
   endif
