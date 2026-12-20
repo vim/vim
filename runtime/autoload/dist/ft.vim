@@ -3,7 +3,7 @@ vim9script
 # Vim functions for file type detection
 #
 # Maintainer:		The Vim Project <https://github.com/vim/vim>
-# Last Change:		2026 Dec 19
+# Last Change:		2026 Dec 20
 # Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 
 # These functions are moved here from runtime/filetype.vim to make startup
@@ -2772,6 +2772,8 @@ const ft_from_ext = {
   "pyx+": "pyrex",
   "pxd": "pyrex",
   "pxi": "pyrex",
+  # FreeCAD macro file
+  "FCMacro": "python",
   # QL
   "ql": "ql",
   "qll": "ql",
