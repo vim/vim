@@ -3819,6 +3819,38 @@ if test "x$vim_cv_tgetent" = "xzero" ; then
   AC_DEFINE(TGETENT_ZERO_ERR, 0)
 fi
 
+AC_CACHE_CHECK([what tgetflag() returns for a flag that is present and true], [vim_cv_tgetflag],
+  [
+    AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include "confdefs.h"
+#ifdef HAVE_TERMCAP_H
+# include <termcap.h>
+#endif
+#if STDC_HEADERS
+# include <stdlib.h>
+# include <stddef.h>
+#endif
+int main()
+{
+    char tbuf[10000];
+    exit(tgetent(tbuf, "dumb") == 0);
+}
+    ]])],[
+      vim_cv_tgetflag=non-zero
+    ],[
+      vim_cv_tgetflag=zero
+    ],[
+      vim_cv_tgetflag=non-zero
+      AC_MSG_WARN(cross-compiling: consider setting 'vim_cv_tgetflag')
+    ])
+  ])
+
+if test "x$vim_cv_tgetflag" = "xzero" ; then
+  AC_DEFINE(TGETFLAG_TRUE, 0)
+else
+  AC_DEFINE(TGETFLAG_TRUE, 1)
+fi
+
 AC_MSG_CHECKING(whether termcap.h contains ospeed)
 AC_LINK_IFELSE([AC_LANG_PROGRAM([
 #ifdef HAVE_TERMCAP_H

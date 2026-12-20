@@ -153,6 +153,9 @@
 /* Define if tgetent() returns zero for an error */
 #undef TGETENT_ZERO_ERR
 
+/* The value tgetflag() returns for a flag that is present and true */
+#undef TGETFLAG_TRUE
+
 /* Define if the getcwd() function should not be used.  */
 #undef BAD_GETCWD
 

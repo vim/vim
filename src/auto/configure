@@ -13903,6 +13903,69 @@ if test "x$vim_cv_tgetent" = "xzero" ; then
 
 fi
 
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking what tgetflag() returns for a flag that is present and true" >&5
+printf %s "checking what tgetflag() returns for a flag that is present and true... " >&6; }
+if test ${vim_cv_tgetflag+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e)
+    if test "$cross_compiling" = yes
+then :
+
+      vim_cv_tgetflag=non-zero
+      { printf "%s\n" "$as_me:${as_lineno-$LINENO}: WARNING: cross-compiling: consider setting 'vim_cv_tgetflag'" >&5
+printf "%s\n" "$as_me: WARNING: cross-compiling: consider setting 'vim_cv_tgetflag'" >&2;}
+
+else case e in #(
+  e) cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+#include "confdefs.h"
+#ifdef HAVE_TERMCAP_H
+# include <termcap.h>
+#endif
+#if STDC_HEADERS
+# include <stdlib.h>
+# include <stddef.h>
+#endif
+int main()
+{
+    char tbuf[10000];
+    exit(tgetent(tbuf, "dumb") == 0);
+}
+
+_ACEOF
+if ac_fn_c_try_run "$LINENO"
+then :
+
+      vim_cv_tgetflag=non-zero
+
+else case e in #(
+  e)
+      vim_cv_tgetflag=zero
+     ;;
+esac
+fi
+rm -f core *.core core.conftest.* gmon.out bb.out conftest$ac_exeext \
+  conftest.$ac_objext conftest.beam conftest.$ac_ext ;;
+esac
+fi
+
+   ;;
+esac
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $vim_cv_tgetflag" >&5
+printf "%s\n" "$vim_cv_tgetflag" >&6; }
+
+if test "x$vim_cv_tgetflag" = "xzero" ; then
+  printf "%s\n" "#define TGETFLAG_TRUE 0" >>confdefs.h
+
+else
+  printf "%s\n" "#define TGETFLAG_TRUE 1" >>confdefs.h
+
+fi
+
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking whether termcap.h contains ospeed" >&5
 printf %s "checking whether termcap.h contains ospeed... " >&6; }
 cat confdefs.h - <<_ACEOF >conftest.$ac_ext
