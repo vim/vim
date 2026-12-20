@@ -757,8 +757,10 @@ def StartDebug_term(dict: dict<any>)
     return
   endif
 
-  job_setoptions(term_getjob(gdbbufnr), {exit_cb: EndDebug})
-  ch_setoptions(job_getchannel(term_getjob(gdbbufnr)), {close_cb: EndDebugChannel})
+  gdbjob = term_getjob(gdbbufnr)
+  gdb_channel = job_getchannel(gdbjob)
+  job_setoptions(gdbjob, {exit_cb: EndDebug})
+  ch_setoptions(gdb_channel, {close_cb: EndDebugChannel})
 
   # Set the filetype, this can be used to add mappings.
   set filetype=termdebug
@@ -1188,10 +1190,19 @@ def GetAsmAddr(msg: string): string
 enddef
 
 def EndDebugChannel(channel: channel)
+  if channel != gdb_channel
+    # A previous debugging session may have ended just before this one was
+    # started, ignore its late close callback.
+    return
+  endif
   EndDebug(null_job, 0)
 enddef
 
 def EndDebug(job: any, status: any)
+  if job != null_job && job != gdbjob
+    # Ignore a late exit callback of a previous debugging session.
+    return
+  endif
   if debug_ended
     return
   endif
