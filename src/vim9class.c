@@ -1665,8 +1665,11 @@ add_classfuncs_objmethods(
 
 		// The types of a generic method use the type variables of the
 		// parent method, make them use the type variables of the copy.
-		if (IS_GENERIC_FUNC(nf) && nf->uf_generic_args != NULL)
-		    generic_func_copy_types(pf, nf);
+		// When out of memory the copy still uses the type variables of
+		// the parent method, then the types are not checked.
+		if (IS_GENERIC_FUNC(nf) && nf->uf_generic_args != NULL
+			&& generic_func_copy_types(pf, nf) == FAIL)
+		    return FAIL;
 
 		// If the child class overrides a function from the parent
 		// the signature must be equal.
