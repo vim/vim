@@ -6136,14 +6136,15 @@ func Test_prop_insert_completion()
   call assert_equal('alphabet end', getline(1))
   call assert_equal([[10, 1]], s:PropCols(1, 'p'))
 
-  " a snapshot is not restored after a multi-line completion changed the text
+  " replacing a multi-line match keeps the property on the first line
   setlocal completefunc=s:ComplMultiLine
   silent %delete _
   call setline(1, ['a', 'al_x alpha', 'a'])
   call prop_add(1, 1, {'type': 'pstart', 'end_lnum': 3, 'end_col': 3})
   call feedkeys("1Gi\<C-X>\<C-U>\<C-P>\<C-P>\<Esc>", 'tx')
   call assert_equal('alphabeticala', getline(1))
-  call assert_equal([], prop_list(1))
+  call assert_equal([[1, 14]], s:PropCols(1, 'pstart'))
+  call assert_equal([0, 0, 1], map(range(1, 3), {_, l -> prop_list(l)[0].end}))
 
   " in Replace mode the properties must stay inside the text
   setlocal completefunc=
