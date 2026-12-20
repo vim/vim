@@ -952,6 +952,7 @@ typedef struct {
 json_decode_item(js_read_T *reader, typval_T *res, int options)
 {
     char_u	*p;
+    char_u	*key_copy;
     int		i;
     int		len;
     int		retval;
@@ -1308,6 +1309,20 @@ json_decode_item(js_read_T *reader, typval_T *res, int options)
 		    emsg(_(e_invalid_argument));
 		    retval = FAIL;
 		    goto theend;
+		}
+		if (top_item->jd_key == key_buf)
+		{
+		    // Keep a copy: a nested object would overwrite key_buf.
+		    key_copy = vim_strsave(key_buf);
+		    if (key_copy == NULL)
+		    {
+			retval = FAIL;
+			goto theend;
+		    }
+		    clear_tv(cur_item);
+		    cur_item->v_type = VAR_STRING;
+		    cur_item->vval.v_string = key_copy;
+		    top_item->jd_key = key_copy;
 		}
 	    }
 	}
