@@ -24,9 +24,9 @@ func Test_blob_create()
       call assert_equal(0xDE, get(b, 0))
       call assert_equal(0xEF, get(b, 3))
 
-      call assert_fails('VAR b = 0z1', 'E973:')
-      call assert_fails('VAR b = 0z1x', 'E973:')
-      call assert_fails('VAR b = 0z12345', 'E973:')
+      call assert_fails('VAR b = 0z1', 'E973: Blob literal should have an even number of hex characters')
+      call assert_fails('VAR b = 0z1x', 'E973: Blob literal should have an even number of hex characters')
+      call assert_fails('VAR b = 0z12345', 'E973: Blob literal should have an even number of hex characters')
 
       call assert_equal(0z, test_null_blob())
 
@@ -88,13 +88,13 @@ func Test_blob_assign()
       VAR b = 0zDEADBEEF
       LET b[2 : 3] = 0z112233
   END
-  call v9.CheckLegacyAndVim9Failure(lines, 'E972:')
+  call v9.CheckLegacyAndVim9Failure(lines, 'E972: Blob value does not have the right number of bytes')
 
   let lines =<< trim END
       VAR b = 0zDEADBEEF
       LET b[2 : 3] = 0z11
   END
-  call v9.CheckLegacyAndVim9Failure(lines, 'E972:')
+  call v9.CheckLegacyAndVim9Failure(lines, 'E972: Blob value does not have the right number of bytes')
 
   let lines =<< trim END
       VAR b = 0zDEADBEEF
@@ -253,14 +253,14 @@ func Test_blob_compare()
       VAR b2 = 0z1100
       VAR x = b1 > b2
   END
-  call v9.CheckLegacyAndVim9Failure(lines, ['E978:', 'E1072:', 'E1072:'])
+  call v9.CheckLegacyAndVim9Failure(lines, ['E978: Invalid operation for Blob', 'E1072:', 'E1072:'])
 
   let lines =<< trim END
       VAR b1 = 0z0011
       VAR b2 = 0z1100
       VAR x = b1 < b2
   END
-  call v9.CheckLegacyAndVim9Failure(lines, ['E978:', 'E1072:', 'E1072:'])
+  call v9.CheckLegacyAndVim9Failure(lines, ['E978: Invalid operation for Blob', 'E1072:', 'E1072:'])
 
   let lines =<< trim END
       VAR b1 = 0z0011
@@ -416,7 +416,7 @@ func Test_blob_add()
   let lines =<< trim END
       add(test_null_blob(), 0x22)
   END
-  call v9.CheckDefExecAndScriptFailure(lines, 'E1131:')
+  call v9.CheckDefExecAndScriptFailure(lines, 'E1131: Cannot add to null blob')
 
   let lines =<< trim END
       let b = 0zDEADBEEF
@@ -585,7 +585,7 @@ func Test_blob_map()
   let lines =<< trim END
       call map(0z00, '[9]')
   END
-  call v9.CheckLegacyAndVim9Failure(lines, 'E978:')
+  call v9.CheckLegacyAndVim9Failure(lines, 'E978: Invalid operation for Blob')
   call assert_fails('echo map(0z10, "a10")', 'E121:')
 endfunc
 
@@ -657,7 +657,7 @@ func Test_blob_insert()
   let lines =<< trim END
       insert(test_null_blob(), 0x33)
   END
-  call v9.CheckDefExecAndScriptFailure(lines, 'E1131:')
+  call v9.CheckDefExecAndScriptFailure(lines, 'E1131: Cannot add to null blob')
 
   let lines =<< trim END
       let b = 0zDEADBEEF
@@ -995,6 +995,152 @@ func Test_blob_utf16be_encoding()
   endif
   call assert_equal(s, iconv(be, 'utf-16be', 'utf-8'))
   call assert_notequal(be, iconv(s, 'utf-8', 'utf-16le'))
+endfunc
+
+" Functions and assignments that change a Blob change it in place: another
+" variable that refers to the same Blob sees the change.
+func Test_blob_change_in_place()
+  let lines =<< trim END
+      VAR b = 0z0011
+      VAR b2 = b
+      call assert_true(add(b, 0x22) is b2)
+      call assert_true(insert(b, 0x33) is b2)
+      call assert_true(extend(b, 0z44) is b2)
+      call assert_true(reverse(b) is b2)
+      call assert_true(filter(b, 'v:val != 0x44') is b2)
+      call assert_true(map(b, 'v:val + 1') is b2)
+      call remove(b, 0)
+      LET b[0] = 0x55
+      LET b[1 : 2] = 0z6677
+      call assert_equal(0z556677, b2)
+      call assert_true(b is b2)
+  END
+  call v9.CheckLegacyAndVim9Success(lines)
+endfunc
+
+" A Blob in a variable of type "any" in a compiled function uses the generic
+" instructions; the results must be the same as for a "blob" variable.
+def Test_blob_any_type()
+  var b: any = 0z00112233
+  assert_equal(0x11, b[1])
+  assert_equal(0z1122, b[1 : 2])
+  b[0] = 0x44
+  b[1 : 2] = 0z5566
+  add(b, 0x77)
+  assert_equal(0z44556633.77, b)
+  assert_true(b == 0z4455663377)
+  var r = []
+  for x in b
+    r->add(x)
+  endfor
+  assert_equal([0x44, 0x55, 0x66, 0x33, 0x77], r)
+  var c: any = 0z01
+  assert_equal(0z44556633.7701, b + c)
+  assert_equal(0z44556633.77, b)
+enddef
+
+" Errors on a Blob in a compiled function can be caught in the function and
+" leave the Blob unchanged.
+def Test_blob_def_error_catch()
+  var b = 0z0011
+  var n: blob = null_blob
+  var caught: list<string>
+  try
+    b[5] = 1
+  catch /E979:/
+    caught->add('index')
+  endtry
+  try
+    b[0] = 256
+  catch /E1239:/
+    caught->add('value')
+  endtry
+  try
+    b[0 : 1] = 0z00
+  catch /E972:/
+    caught->add('range')
+  endtry
+  try
+    n[0] = 1
+  catch /E1184:/
+    caught->add('null store')
+  endtry
+  try
+    add(n, 1)
+  catch /E1131:/
+    caught->add('null add')
+  endtry
+  try
+    var x = b[9]
+  catch /E979:/
+    caught->add('read')
+  endtry
+  assert_equal(['index', 'value', 'range', 'null store', 'null add', 'read'],
+        caught)
+  assert_equal(0z0011, b)
+  assert_equal(0z, n)
+enddef
+
+" An error in a filter() or map() callback restores the lock that is set on
+" the Blob while the callback runs.
+func Test_blob_filter_map_callback_error()
+  let b = 0z00112233
+  call assert_fails("call map(b, {i, v -> i == 2 ? nosuch() : v})", 'E117:')
+  call assert_equal(0, islocked('b'))
+  call assert_fails("call filter(b, {i, v -> i == 1 ? nosuch() : 1})", 'E117:')
+  call assert_equal(0, islocked('b'))
+  call assert_equal(0z00112233, b)
+  call assert_fails("call map(b, {i, v -> execute('throw \"oops\"')})", 'oops')
+  call assert_equal(0, islocked('b'))
+endfunc
+
+" Allocation failure for Blob operations not covered by
+" Test_blob_alloc_failure().
+func Test_blob_alloc_failure_ops()
+  let v = 0z1020
+
+  call test_alloc_fail(GetAllocId('blob_alloc'), 0, 0)
+  call assert_fails('let x = v + v', 'E342:')
+  call test_alloc_fail(GetAllocId('blob_alloc'), 0, 0)
+  call assert_fails('let x = extendnew(v, 0z30)', 'E342:')
+  call test_alloc_fail(GetAllocId('blob_alloc'), 0, 0)
+  call assert_fails('let x = repeat(v, 2)', 'E342:')
+  call test_alloc_fail(GetAllocId('blob_alloc'), 0, 0)
+  call assert_fails('let x = str2blob(["ab"])', 'E342:')
+  call test_alloc_fail(GetAllocId('blob_alloc'), 0, 0)
+  call assert_fails('let x = base64_decode("ECA=")', 'E342:')
+  call test_alloc_fail(GetAllocId('blob_alloc'), 0, 0)
+  call assert_fails('for x in v | endfor', 'E342:')
+  call assert_equal(0z1020, v)
+
+  let g:blob_aid = GetAllocId('blob_alloc')
+  let lines =<< trim END
+      vim9script
+      def Literal(): blob
+        return 0z0011
+      enddef
+      def Add(b: blob): blob
+        return b + b
+      enddef
+      def Loop(b: blob): number
+        var n = 0
+        for x in b
+          n += x
+        endfor
+        return n
+      enddef
+      # compile the functions before setting the failure
+      defcompile
+      test_alloc_fail(g:blob_aid, 0, 0)
+      assert_fails('Literal()', 'E342:')
+      test_alloc_fail(g:blob_aid, 0, 0)
+      assert_fails('Add(0z01)', 'E342:')
+      test_alloc_fail(g:blob_aid, 0, 0)
+      assert_fails('Loop(0z0102)', 'E342:')
+      assert_equal(3, Loop(0z0102))
+  END
+  call v9.CheckScriptSuccess(lines)
+  unlet g:blob_aid
 endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab
