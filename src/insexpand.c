@@ -3692,23 +3692,28 @@ set_buflocal_cpt_callbacks(buf_T *buf UNUSED)
     static int
 parse_cpt_callbacks(char_u *cpt, callback_T **cbp, int *cnt)
 {
-    char_u  buf[LSIZE];
-    char_u  *p;
-    int	    idx = 0;
-    int	    slen;
-    int	    count;
-
-    clear_cpt_callbacks(cbp, *cnt);
-    *cnt = 0;
+    char_u	buf[LSIZE];
+    char_u	*p;
+    int		idx = 0;
+    int		slen;
+    int		count;
+    callback_T	*new_cb;
 
     count = get_cpt_sources_count(cpt);
     if (count == 0)
+    {
+	clear_cpt_callbacks(cbp, *cnt);
+	*cnt = 0;
 	return OK;
+    }
 
-    *cbp = ALLOC_CLEAR_MULT(callback_T, count);
-    if (*cbp == NULL)
+    new_cb = ALLOC_CLEAR_MULT(callback_T, count);
+    if (new_cb == NULL)
+    {
+	clear_cpt_callbacks(cbp, *cnt);
+	*cnt = 0;
 	return FAIL;
-    *cnt = count;
+    }
 
     for (p = cpt; *p != NUL; )
     {
@@ -3725,12 +3730,16 @@ parse_cpt_callbacks(char_u *cpt, callback_T **cbp, int *cnt)
 		if (caret != NULL)
 		    *caret = NUL;
 
-		if (option_set_callback_func(buf + 1, &(*cbp)[idx]) != OK)
-		    (*cbp)[idx].cb_name = NULL;
+		if (option_set_callback_func(buf + 1, &new_cb[idx]) != OK)
+		    new_cb[idx].cb_name = NULL;
 	    }
 	    idx++;
 	}
     }
+
+    clear_cpt_callbacks(cbp, *cnt);
+    *cbp = new_cb;
+    *cnt = count;
 
     return OK;
 }

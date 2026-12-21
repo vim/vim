@@ -3394,4 +3394,33 @@ func Test_set_option_termguicolors_side_effects()
   call assert_equal(t_EI, &t_EI)
 endfunc
 
+" Test that evaluating a callback option expression cannot wipe the current
+" buffer or free the option string while it is being parsed (detected under
+" ASan/valgrind).
+func Test_option_callback_func_eval_side_effects()
+  new
+  let b = bufnr()
+  func s:OtherCb(a, b)
+  endfunc
+  func s:WipeBufCb()
+    bwipe!
+    return 's:OtherCb'
+  endfunc
+  call assert_fails("let &l:completefunc = 'function(s:WipeBufCb())'", 'E565:')
+  call assert_true(bufexists(b))
+
+  func s:ResetOptCb()
+    setlocal completefunc=s:OtherCb
+    return 's:OtherCb'
+  endfunc
+  let &l:completefunc = 'function(s:ResetOptCb()) == function("s:OtherCb") ? function("s:OtherCb") : function("s:OtherCb")'
+  call assert_match('OtherCb', &l:completefunc)
+
+  setlocal completefunc&
+  delfunc s:OtherCb
+  delfunc s:WipeBufCb
+  delfunc s:ResetOptCb
+  bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
