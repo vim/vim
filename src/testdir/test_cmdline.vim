@@ -6112,4 +6112,20 @@ func Test_cmdline_compl_env_var_wildcard()
   unlet $XWILD
 endfunc
 
+" Test that calling setcmdline() to shrink and then grow the command line
+" inside a custom completion function does not leave xp_pattern pointing to
+" freed memory (detected under ASan/valgrind).
+func Test_cmdline_complete_custom_setcmdline_realloc()
+  func s:CustRealloc(a, l, p)
+    call setcmdline('')
+    call setcmdline(repeat('x', 500))
+    return "bar\nbaz"
+  endfunc
+  command -nargs=* -complete=custom,s:CustRealloc FooRealloc echo <q-args>
+  call feedkeys(":FooRealloc abc\<Tab>\<C-B>\"\<CR>", 'tx')
+  call assert_equal('"' .. repeat('x', 500), @:)
+  delcommand FooRealloc
+  delfunc s:CustRealloc
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
