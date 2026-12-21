@@ -1287,6 +1287,7 @@ func Test_longopt_prefix_not_accepted()
   for args in ['--serverlistx',
         \ '--servername=XtestName',
         \ '--serversend=foo',
+        \ '--serversend foo',
         \ '--clientserver=socket']
     let out = system($'{command} {args}')
     call assert_notequal(0, v:shell_error, args)
