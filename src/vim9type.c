@@ -730,7 +730,8 @@ dict_typval2type(typval_T *tv, int copyID, garray_T *type_gap, int flags)
     if (d->dv_type != NULL && (d->dv_hashtab.ht_used == 0
 		|| (flags & TVTT_MORE_SPECIFIC) == 0
 		|| d->dv_type->tt_member != &t_any))
-	return d->dv_type;
+	// make a copy, dv_type may be freed if the dict is freed
+	return copy_type_deep(d->dv_type, type_gap);
 
     if (d->dv_copyID == copyID)
 	// avoid recursion
