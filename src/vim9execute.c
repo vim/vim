@@ -1865,12 +1865,17 @@ do_2string(typval_T *tv, int is_2string_any, int tostring_flags)
 }
 
 /*
- * When the value of "sv" is a null list of dict, allocate it.
+ * When the value of "sv" is a null list or dict, allocate it.  Not when a
+ * value was assigned, the variable may have been set to null_list on purpose,
+ * and it may be locked.  This is like eval_variable() does at script level.
  */
     static void
 allocate_if_null(svar_T *sv)
 {
     typval_T *tv = sv->sv_tv;
+
+    if (sv->sv_flags & SVFLAG_ASSIGNED)
+	return;
 
     switch (tv->v_type)
     {
@@ -4542,6 +4547,7 @@ exec_instructions(ectx_T *ectx)
 
 		    clear_tv(sv->sv_tv);
 		    *sv->sv_tv = *STACK_TV_BOT(0);
+		    sv->sv_flags |= SVFLAG_ASSIGNED;
 		}
 		break;
 

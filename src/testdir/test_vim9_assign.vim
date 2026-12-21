@@ -414,6 +414,73 @@ def Test_reserved_name()
   v9.CheckScriptFailure(lines, 'E1034:')
 enddef
 
+" Reading a script variable set to null in a compiled function must not
+" replace the null value with a new, unlocked empty value.
+def Test_script_var_null_read_in_def()
+  # The script from the GitHub issue
+  var lines =<< trim END
+    vim9script
+    const cl: list<number> = null_list
+    def ReadConst(): bool
+      return cl is null_list
+    enddef
+    assert_true(cl is null_list)
+    assert_true(ReadConst())
+    assert_true(cl is null_list)
+    cl->add(42)
+  END
+  v9.CheckSourceFailure(lines, 'E1130: Cannot add to null list', 9)
+
+  lines =<< trim END
+    vim9script
+    var nl: list<number> = null_list
+    var nd: dict<number> = null_dict
+    var nt: tuple<number> = null_tuple
+    var nb: blob = null_blob
+    var sl: list<number> = [1]
+    def IsNull(): list<bool>
+      return [nl is null_list, nd is null_dict, nt is null_tuple,
+              nb is null_blob, sl is null_list]
+    enddef
+    def SetNull()
+      sl = null_list
+    enddef
+    assert_equal([true, true, true, true, false], IsNull())
+    SetNull()
+    assert_equal([true, true, true, true, true], IsNull())
+    assert_equal([true, true, true, true, true],
+                 [nl is null_list, nd is null_dict, nt is null_tuple,
+                  nb is null_blob, sl is null_list])
+  END
+  v9.CheckSourceSuccess(lines)
+
+  # Like with "var nd = null_dict", an item cannot be set.
+  lines =<< trim END
+    vim9script
+    var nd: dict<string> = null_dict
+    def SetItem()
+      nd['a'] = 'fail'
+    enddef
+    SetItem()
+  END
+  v9.CheckSourceFailure(lines, 'E1103: Dictionary not set', 1)
+
+  # A variable declared without a value is still allocated when used.
+  lines =<< trim END
+    vim9script
+    var ul: list<number>
+    var ud: dict<number>
+    def Add()
+      ul->add(1)
+      ud['a'] = 1
+    enddef
+    Add()
+    assert_equal([1], ul)
+    assert_equal({a: 1}, ud)
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 def Test_null_values()
   var lines =<< trim END
       var b: blob = null_blob
