@@ -449,6 +449,13 @@ func Test_option_value()
   call v9.CheckLegacyAndVim9Success(lines)
 endfunc
 
+func Test_many_function_calls_in_one_line()
+  call assert_equal(20000, eval(repeat('abs(1) + ', 20000) .. '0'))
+  let F = function('abs')
+  call assert_equal(2000, eval(repeat('F(-1) + ', 2000) .. '0'))
+  call assert_equal(3, eval('-3' .. repeat('->abs()', 2000)))
+endfunc
+
 func Test_printf_misc()
   let lines =<< trim END
       call assert_equal('123', printf('123'))

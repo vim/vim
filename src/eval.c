@@ -3511,6 +3511,7 @@ eval_func(
     int		evaluate = flags & EVAL_EVALUATE;
     char_u	*s = name;
     int		len = name_len;
+    int		copy_len;
     partial_T	*partial;
     int		ret = OK;
     type_T	*type = NULL;
@@ -3525,8 +3526,17 @@ eval_func(
 		 in_vim9script() ? &type : NULL, !evaluate, FALSE, &found_var);
 
     // Need to make a copy, in case evaluating the arguments makes
-    // the name invalid.
-    s = vim_strsave(s);
+    // the name invalid.  Include the type arguments of a generic function
+    // call, they are parsed from the name.
+    copy_len = len;
+    if (s[len] == '<' && in_vim9script())
+    {
+	char_u	*p = s + len;
+
+	if (skip_generic_func_type_args(&p) == OK)
+	    copy_len = (int)(p - s);
+    }
+    s = vim_strnsave(s, copy_len);
     if (s == NULL || (evaluate && *s == NUL))
 	ret = FAIL;
     else
