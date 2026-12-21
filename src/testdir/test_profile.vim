@@ -665,6 +665,87 @@ func Test_profdel_func()
   call delete('Xprofile_file.log')
 endfunc
 
+" A :def "while" header is counted iterations+1, like a legacy function.
+func Test_vim9_profile_while_count()
+  let lines =<< trim END
+    vim9script
+    def F()
+      var i = 0
+      while i < 3
+        i += 1
+      endwhile
+    enddef
+    prof start Xcover_while.log
+    prof func F
+    F()
+  END
+  call writefile(lines, 'Xcover_while.vim', 'D')
+  call system(GetVimCommandClean() . ' -es -X -S Xcover_while.vim -c q')
+  call assert_equal(0, v:shell_error)
+  let p = readfile('Xcover_while.log')->join('#')
+  call assert_match('#    4 \s*[0-9.]\+\s\+while i < 3', p)
+  call assert_match('#    3 \s*[0-9.]\+\s\+i += 1', p)
+
+  call delete('Xcover_while.log')
+endfunc
+
+" A :def try/catch/finally with a caught exception counts each line once.
+func Test_vim9_profile_trycatch_count()
+  let lines =<< trim END
+    vim9script
+    def F()
+      try
+        throw 'x'
+      catch
+        g:e = 1
+      finally
+        g:e = 2
+      endtry
+    enddef
+    prof start Xcover_try.log
+    prof func F
+    F()
+  END
+  call writefile(lines, 'Xcover_try.vim', 'D')
+  call system(GetVimCommandClean() . ' -es -X -S Xcover_try.vim -c q')
+  call assert_equal(0, v:shell_error)
+  let p = readfile('Xcover_try.log')->join('#')
+  call assert_match('#    1 \s*[0-9.]\+\s\+try', p)
+  call assert_match('#    1 \s*[0-9.]\+\s\+throw ''x''', p)
+  call assert_match('#    1 \s*[0-9.]\+\s\+catch', p)
+  call assert_match('#    1 \s*[0-9.]\+\s\+finally', p)
+
+  call delete('Xcover_try.log')
+endfunc
+
+" "Called N times" counts a call by name and through a Funcref.
+func Test_vim9_profile_call_counts()
+  let lines =<< trim END
+    vim9script
+    def Leaf()
+    enddef
+    def F()
+      Leaf()
+      var Ref = Leaf
+      Ref()
+      var L = () => 0
+      L()
+    enddef
+    prof start Xcover_call.log
+    prof func Leaf
+    prof func F
+    F()
+  END
+  call writefile(lines, 'Xcover_call.vim', 'D')
+  call system(GetVimCommandClean() . ' -es -X -S Xcover_call.vim -c q')
+  call assert_equal(0, v:shell_error)
+  let p = readfile('Xcover_call.log')->join('#')
+  " Leaf is reached twice: by name and through the Funcref.
+  call assert_match('FUNCTION  <SNR>\d\+_Leaf().*#Called 2 times', p)
+
+  call delete('Xcover_call.log')
+endfunc
+
 func Test_profdel_star()
   " Foo() is invoked once before and once after 'profdel *'.
   " So profiling should report it only once.
