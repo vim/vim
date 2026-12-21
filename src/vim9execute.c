@@ -1309,7 +1309,12 @@ func_return(ectx_T *ectx)
     may_restore_cmdmod(&ectx->ec_funclocal);
 
     if (dfunc->df_defer_var_idx > 0)
+    {
 	invoke_defer_funcs(ectx);
+	// invoke_defer_funcs() may compile functions and reallocate
+	// def_functions.
+	dfunc = ((dfunc_T *)def_functions.ga_data) + ectx->ec_dfunc_idx;
+    }
 
     if (dfunc->df_ufunc->uf_flags & FC_SANDBOX)
 	--sandbox;
