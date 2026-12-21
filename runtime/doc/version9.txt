@@ -52725,8 +52725,7 @@ Changed ~
   parameters of the color for |underline| and |undercurl|.
 - Joining lines with |fo-j| keeps a comment string with the 'f' flag in
   'comments'.
-- |:delete| accepts |ex-flags| after the register and count also without
-  white space.
+- |:delete| and |:s| accept trailing |ex-flags| after other arguments.
 - Amiga: Removed arp support as of 9.2.1505.
 
 							*added-9.3*
