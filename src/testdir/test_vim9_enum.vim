@@ -2043,6 +2043,25 @@ def Test_enum_custom_constructor()
     Color.Mk()
   END
   v9.CheckSourceFailure(lines, 'E1325: Method "new" not found in class "Color"', 1)
+
+  # an exception thrown by a value constructor ends the definition
+  lines =<< trim END
+    vim9script
+    g:enum_ctor_names = []
+    enum Color
+      Red, Green, Blue
+      def new()
+        g:enum_ctor_names->add(this.name)
+        if this.name == 'Green'
+          throw 'Green failed'
+        endif
+      enddef
+    endenum
+    g:enum_ctor_names->add('after')
+  END
+  v9.CheckSourceFailure(lines, 'E605: Exception not caught: Green failed', 3)
+  assert_equal(['Red', 'Green'], g:enum_ctor_names)
+  unlet g:enum_ctor_names
 enddef
 
 " Test for using class variables in an enum class {{{1
@@ -2154,6 +2173,30 @@ def Test_enum_echo()
     enddef
     assert_equal('enum Demo.two {name: two, ordinal: 1, alias: rua}', execute('Echo()')->split("\n")[0])
   END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+" Test for the uses of an enum value that do not convert it to a Number or a
+" String: they use the string() text or the empty() and len() methods {{{1
+def Test_enum_value_as_text()
+  var checks =<< trim END
+    assert_equal('enum Color.Red {name: Red, ordinal: 0}',
+                 printf('%s', Color.Red))
+    assert_equal('enum Color.Red {name: Red, ordinal: 0}|enum Color.Green {name: Green, ordinal: 1}',
+                 join([Color.Red, Color.Green], '|'))
+    # sorted by the string() text, not by the ordinal
+    assert_equal([Color.Green, Color.Red], sort([Color.Red, Color.Green]))
+    assert_false(!Color.Red)
+    assert_true((Color.Red ?? Color.Green) is Color.Red)
+    assert_equal(1, empty(Color.Red))
+    assert_equal(0, len(Color.Red))
+    new
+    setline(1, Color.Green)
+    assert_equal("enum Color.Green {name: 'Green', ordinal: 1}", getline(1))
+    bwipe!
+  END
+  var lines = ['vim9script', 'enum Color', '  Red, Green', 'endenum']
+                + checks + ['def Fn()'] + checks + ['enddef', 'Fn()']
   v9.CheckSourceSuccess(lines)
 enddef
 
