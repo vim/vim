@@ -1490,6 +1490,21 @@ add_class_members(class_T *cl, exarg_T *eap, garray_T *type_list_gap)
 		m->ocm_type = typval2type(etv, get_copyID(),
 			type_list_gap,
 			TVTT_DO_MEMBER|TVTT_MORE_SPECIFIC);
+	    else if (m->ocm_flags & OCMFLAG_HAS_TYPE)
+	    {
+		// Check the initialization expression type matches the
+		// declared type.
+		where_T	where = WHERE_INIT;
+
+		where.wt_kind = WT_MEMBER;
+		where.wt_func_name = (char *)m->ocm_name.string;
+		if (check_typval_type(m->ocm_type, etv, where) == FAIL)
+		{
+		    clear_tv(etv);
+		    vim_free(etv);
+		    return FAIL;
+		}
+	    }
 	    *tv = *etv;
 	    vim_free(etv);
 	}

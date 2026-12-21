@@ -10616,6 +10616,45 @@ def Test_class_member_init_typecheck()
   END
   v9.CheckSourceFailure(lines, 'E1382: Variable "l": type mismatch, expected list<string> but got list<number>', 1)
 
+  # Ensure the class variable initializer value and the declared type match.
+  lines =<< trim END
+    vim9script
+    class S
+        static var l: list<string> = [1, 2, 3]
+    endclass
+  END
+  v9.CheckScriptFailure(lines, 'E1382: Variable "l": type mismatch, expected list<string> but got list<number>')
+
+  lines =<< trim END
+    vim9script
+    class S
+        static var n: number = 'abc'
+    endclass
+  END
+  v9.CheckScriptFailure(lines, 'E1382: Variable "n": type mismatch, expected number but got string')
+
+  lines =<< trim END
+    vim9script
+    class S
+        static final f: float = 1
+    endclass
+  END
+  v9.CheckScriptFailure(lines, 'E1382: Variable "f": type mismatch, expected float but got number')
+
+  # A class variable initializer with a matching type is accepted
+  lines =<< trim END
+    vim9script
+    class S
+        static var n: number = 10
+        static var l: list<string> = ['a']
+        static var o: S = null_object
+    endclass
+    assert_equal(10, S.n)
+    assert_equal(['a'], S.l)
+    assert_equal('list<string>', typename(S.l))
+  END
+  v9.CheckScriptSuccess(lines)
+
   # Ensure the class member is assigned its declared type.
   lines =<< trim END
     vim9script
