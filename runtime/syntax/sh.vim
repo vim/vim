@@ -288,7 +288,7 @@ fun! s:GenerateCmdOptAndArgItems(dict) abort
     exec 'syn match ' . cmdArgOnly . ' "\S" contained contains=' . groupsToContain . ' skipwhite nextgroup=@' . cmdArgsOnly
     exec 'syn match ' . cmdArg . ' "\S" contained contains=' . groupsToContain . ' skipwhite nextgroup=@' . cmdOptsArgs
     " Any options.
-    exec 'syn match ' . cmdOpt . ' "-\S" contained transparent contains=shOption skipwhite nextgroup=@' . cmdOptsArgs
+    exec 'syn match ' . cmdOpt . ' "-\S" contained transparent contains=' . ((has_key(a:dict, 'cmdOpt')) ? a:dict.cmdOpt : 'shOption') . ' skipwhite nextgroup=@' . cmdOptsArgs
     " The sentinel argument to delimit optionless (trailing) arguments.
     exec 'syn match ' . cmdArg . ' "--\%(\s\|\\\=$\)\@=" contained skipwhite nextgroup=@' . cmdArgsOnly
 
@@ -346,6 +346,8 @@ syn cluster shDerefVarList	contains=shDerefOffset,shDerefOp,shDerefVarArray,shDe
 syn cluster shEchoList	contains=shArithmetic,shBracketExpr,shCommandSub,shCommandSubBQ,shDerefVarArray,shSubshare,shValsub,shDeref,shDerefSimple,shEscape,shExSingleQuote,shExDoubleQuote,shSingleQuote,shDoubleQuote,shCtrlSeq,shEchoQuote,shNonComment
 syn cluster shExprList1	contains=shBracketExpr,shNumber,shOperator,shExSingleQuote,shExDoubleQuote,shSingleQuote,shDoubleQuote,shExpr,shDblBrace,shDeref,shDerefSimple,shCtrlSeq
 syn cluster shExprList2	contains=@shExprList1,@shCaseList,shTest,shFunctionNameAssignError
+" TODO: Populate "shArithOpr" with arithmetic operators.
+syn cluster shForList	contains=shArithmetic,shArithOpr,shDerefSimple,shDeref,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shNumber
 syn cluster shFunctionCmds	contains=shFor,shCaseEsac,shIf,shRepeat,shDblBrace,shDblParen
 if exists("b:is_ksh88") || exists("b:is_mksh")
     " Offer "shFunctionCmds" as is.
@@ -366,10 +368,6 @@ syn cluster shHereList	contains=shBeginHere,shHerePayload
 syn cluster shHereListDQ	contains=shBeginHere,@shDblQuoteList,shHerePayload
 syn cluster shIdList	contains=shArithmetic,shCommandSub,shCommandSubBQ,shDerefVarArray,shSubshare,shValsub,shWrapLineOperator,shSetOption,shComment,shDeref,shDerefSimple,shHereString,shNumber,shOperator,shRedir,shExSingleQuote,shExDoubleQuote,shSingleQuote,shDoubleQuote,shExpr,shCtrlSeq,shStringSpecial,shAtExpr
 syn cluster shIfList	contains=@shLoopList,shDblBrace,shDblParen,@shFunctionDefList
-" Do not include shTestOpr here: inside shIf/shDo/shFor bodies it would
-" otherwise match the ">" of a redirection before shRedir can, making
-" ">&2" highlighted as shTestOpr.  shTestOpr is still available where it
-" belongs through @shTestList ([ ], [[ ]] and (( ))) and @shForList.
 syn cluster shLoopList	contains=@shCaseList,@shErrorList,shCaseEsac,shConditional,shDblBrace,shExpr,shFor,shIf,shOption,shSet,@shStatementList,shTest
 if exists("b:is_kornshell") || exists("b:is_bash")
     syn cluster shLoopList	add=shForPP,shDblParen
@@ -378,9 +376,8 @@ syn cluster shPPSLeftList	contains=shArithmetic,shBracketExpr,shCmdParenRegion,s
 syn cluster shPPSRightList	contains=shDeref,shDerefSimple,shEscape,shPosnParm
 syn cluster shStatementList	contains=shStatement
 syn cluster shSubShList	contains=shBracketExpr,@shCommandSubList,shCommandSubBQ,shSubshare,shValsub,shCaseEsac,shCommandSub,shComment,shDo,shExpr,shFor,shIf,shHereString,shRedir,shSetList,shSource,@shStatementList,shVariable,shCtrlSeq,shOperator,shFunctionNameAssignError
-syn cluster shTestList	contains=shArithmetic,shBracketExpr,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shCtrlSeq,shDeref,shDerefSimple,shDoubleQuote,shSpecialDQ,shExDoubleQuote,shExpr,shExSingleQuote,shNumber,shOperator,shSingleQuote,shTest,shTestOpr
+syn cluster shTestList	contains=shArithmetic,shBracketExpr,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shCtrlSeq,shDeref,shDerefSimple,shDoubleQuote,shSpecialDQ,shExDoubleQuote,shExpr,shExSingleQuote,shNumber,shSingleQuote,shTest,shTestOpr
 syn cluster shNoZSList	contains=shSpecialNoZS
-syn cluster shForList	contains=shTestOpr,shNumber,shDerefSimple,shDeref,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shArithmetic
 
 " Echo & Print: {{{1
 " ============
@@ -404,6 +401,10 @@ endif
 if exists("b:is_kornshell") || exists("b:is_bash") || exists("b:is_posix")
     call s:GenerateCmdOptAndArgItems({'itemPattern': '\<touch\>', 'itemGroup': 'shTouch', 'groupsToContain': '@shEchoList'})
 endif
+
+" Test: {{{1
+" ====
+call s:GenerateCmdOptAndArgItems({'itemPattern': '\<test\>', 'itemGroup': 'shTest', 'argGroup': 'shTestCmdArg', 'groupsToContain': '@shExprList1,shTestOpr', 'cmdOpt': 'shTestOpr'})
 
 " Error Codes: {{{1
 " ============
@@ -433,18 +434,30 @@ syn region shSubSh transparent matchgroup=shSubShRegion start="[^(]\zs(" end=")"
 " Tests: {{{1
 "=======
 syn region shExpr	matchgroup=shRange start="\[\s\@=" skip=+\\\\\|\\$\|\[+ end="\]" contains=@shTestList,shSpecial
-syn region shTest	transparent matchgroup=shStatement start="\<test\s" skip=+\\\\\|\\$+ matchgroup=NONE end="[;&|]"me=e-1 end="$" contains=@shExprList1
 syn region shNoQuote	start='\S'	skip='\%(\\\\\)*\\.'	end='\ze\s' end="\ze['"]"	contained contains=shBracketExpr,shDerefSimple,shDeref,shEscape
 syn match  shAstQuote	contained	'\*\ze"'	nextgroup=shString
-syn match  shTestOpr	contained	'[^-+/%]\zs=' skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote,shTestPattern
-syn match  shTestOpr	contained	"<=\|>=\|!=\|==\|=\~\|-.\>\|-\(nt\|ot\|ef\|eq\|ne\|lt\|le\|gt\|ge\)\>\|[!<>]"
+syn match  shTestOpr	contained	"!"	skipwhite nextgroup=shTestOpr,shTestDoubleQuote,shTestSingleQuote
+syn match  shTestOpr	contained	"-\a\>"	skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
+syn match  shTestOpr	contained	"\\\=[<>]"	contains=shEscape skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
+if exists("b:is_kornshell") || exists("b:is_bash")
+    syn match  shTestOpr	contained	"-\%(e[fq]\|g[et]\|l[et]\|n[et]\|ot\)\>" skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
+    syn match   shTestOpr	contained	"\s\@1<=\%(!=\|==\=\)\s\@=" skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote,shTestPattern
+else
+    syn match  shTestOpr	contained	"-\%(eq\|g[et]\|l[et]\|ne\)\>" skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
+    syn match   shTestOpr	contained	"\s\@1<=\%(!=\|=\)\s\@=" skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote,shTestPattern
+endif
+if exists("b:is_kornshell") || exists("b:is_bash")
+    syn match   shDblBraceOpr	contained	"&&"	skipwhite skipnl nextgroup=shTestDoubleQuote,shTestSingleQuote
+    syn match   shDblBraceOpr	contained	"||"	skipwhite skipnl nextgroup=shTestDoubleQuote,shTestSingleQuote
+    syn match   shDblBraceOpr	contained	"=\~"	skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote,shTestPattern
+endif
 syn match  shTestPattern	contained	'\w\+'
 syn region shTestDoubleQuote	contained	start='\%(\%(\\\\\)*\\\)\@<!"' skip=+\\\\\|\\"+ end='"'	contains=shDeref,shDerefSimple,shDerefSpecial
-syn match  shTestSingleQuote	contained	'\\.'	nextgroup=shTestSingleQuote
+syn match  shTestSingleQuote	contained	'\\.'	contains=shEscape nextgroup=shTestSingleQuote
 syn match  shTestSingleQuote	contained	"'[^']*'"
 if exists("b:is_kornshell") || exists("b:is_bash")
-    syn region  shDblBrace matchgroup=Delimiter start="\[\[\s\@="	skip=+\%(\\\\\)*\\$+ end="\]\]"	contains=@shTestList,shAstQuote,shNoQuote,shComment
-    syn region  shDblParen matchgroup=Delimiter start="(("	skip=+\%(\\\\\)*\\$+ end="))"	contains=@shTestList,shComment
+    syn region  shDblBrace matchgroup=Delimiter start="\[\[\s\@="	skip=+\%(\\\\\)*\\$+ end="\]\]"	contains=shAstQuote,shNoQuote,shDblBraceOpr,shComment,@shTestList
+    syn region  shDblParen matchgroup=Delimiter start="(("	skip=+\%(\\\\\)*\\$+ end="))"	contains=@shArithList,shComment
 endif
 
 " Character Class In Range: {{{1
@@ -909,10 +922,12 @@ syn region shParen matchgroup=shArithRegion start='\$\@!(\%(\ze[^(]\|$\)' end=')
 
 " Additional sh Keywords: {{{1
 " ===================
+" (Overlooked entries may not be missing; look around!)
+"
 " builtins:
 syn keyword shStatement bg break cd continue command eval exec exit export fc getopts hash jobs local printf read readonly return shift times trap type ulimit umask unalias wait
 " external programs:
-syn keyword shStatement basename cat chgrp chmod chown cksum clear cmp comm cp cut date dirname du egrep expr false fgrep find fmt fold getconf grep head iconv id join kill killall less ln login logname ls md5sum mkdir mkfifo mknod mktemp mv newgrp nice nohup od paste pathchk printenv pwd readlink realpath rename rev rm rmdir sed sha1sum sha224sum sha256sum sha384sum sha512sum sleep sort strip stty sum sync tail tee test tput tr true tty uname uniq wc which xargs
+syn keyword shStatement basename cat chgrp chmod chown cksum clear cmp comm cp cut date dirname du egrep expr false fgrep find fmt fold getconf grep head iconv id join kill killall less ln login logname ls md5sum mkdir mkfifo mknod mktemp mv newgrp nice nohup od paste pathchk printenv pwd readlink realpath rename rev rm rmdir sed sha1sum sha224sum sha256sum sha384sum sha512sum sleep sort strip stty sum sync tail tee tput tr true tty uname uniq wc which xargs
 syn keyword shConditional contained elif else then
 ShDefSynErrRule syn keyword shCondError elif else then
 
@@ -974,6 +989,7 @@ if !exists("skip_sh_syntax_inits")
     hi def link shCaseStart	shConditional
     hi def link shCmdSubRegion	shShellVariables
     hi def link shColon	shComment
+    hi def link shDblBraceOpr	shOperator
     hi def link shDerefOp	shOperator
     hi def link shDerefPOL	shDerefOp
     hi def link shDerefPPS	shDerefOp
@@ -1013,6 +1029,7 @@ if !exists("skip_sh_syntax_inits")
     hi def link shStringSpecial	shSpecial
     hi def link shSpecialStart	shSpecial
     hi def link shSubShRegion	shOperator
+    hi def link shTest	shStatement
     hi def link shTestOpr	shConditional
     hi def link shTestPattern	shString
     hi def link shTestDoubleQuote	shString
