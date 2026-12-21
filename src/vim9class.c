@@ -1456,6 +1456,51 @@ add_lookup_tables(class_T *cl, class_T *extends_cl, garray_T *objmethods_gap)
 }
 
 /*
+ * Set "tv" to the default value of a class variable of type "vartype" that
+ * has no initializer.  Like for a script variable and an object variable,
+ * this is zero for "any" and an empty container for a list, tuple, dict and
+ * blob.
+ * Returns OK or FAIL.
+ */
+    static int
+set_class_member_default(typval_T *tv, vartype_T vartype)
+{
+    switch (vartype)
+    {
+	case VAR_LIST:
+	    return rettv_list_alloc(tv);
+	case VAR_TUPLE:
+	    return rettv_tuple_alloc(tv);
+	case VAR_DICT:
+	    return rettv_dict_alloc(tv);
+	case VAR_BLOB:
+	    return rettv_blob_alloc(tv);
+	case VAR_BOOL:
+	    tv->v_type = VAR_BOOL;
+	    tv->vval.v_number = VVAL_FALSE;
+	    break;
+	case VAR_FLOAT:
+	    tv->v_type = VAR_FLOAT;
+	    tv->vval.v_float = 0.0;
+	    break;
+	case VAR_STRING:
+	case VAR_FUNC:
+	case VAR_JOB:
+	case VAR_CHANNEL:
+	case VAR_OBJECT:
+	    tv->v_type = vartype;
+	    tv->vval.v_string = NULL;
+	    break;
+	default:
+	    // "any" and the other types are zero, like a script variable.
+	    tv->v_type = VAR_NUMBER;
+	    tv->vval.v_number = 0;
+	    break;
+    }
+    return OK;
+}
+
+/*
  * Add class members to a new class.  Allocate a typval for each class member
  * and initialize it.
  */
@@ -1493,12 +1538,8 @@ add_class_members(class_T *cl, exarg_T *eap, garray_T *type_list_gap)
 	    *tv = *etv;
 	    vim_free(etv);
 	}
-	else
-	{
-	    // TODO: proper default value
-	    tv->v_type = m->ocm_type->tt_type;
-	    tv->vval.v_string = NULL;
-	}
+	else if (set_class_member_default(tv, m->ocm_type->tt_type) == FAIL)
+	    return FAIL;
 	set_tv_type(tv, m->ocm_type);
 	if (m->ocm_flags & OCMFLAG_CONST)
 	    item_lock(tv, DICT_MAXNEST, TRUE, TRUE);

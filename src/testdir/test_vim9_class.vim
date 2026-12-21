@@ -13332,6 +13332,11 @@ def Test_class_variable_default_values()
       static var sd: dict<number>
       static var sb: bool
       static var so: A
+      static var sf: float
+      static var sbl: blob
+      static var st: tuple<number, string>
+      static var sFn: func
+      static var sa: any
     endclass
 
     var a = A.new()
@@ -13354,10 +13359,73 @@ def Test_class_variable_default_values()
     assert_equal({}, A.sd)
     assert_equal(false, A.sb)
     assert_true(A.so is null_object)
+    assert_equal(0.0, A.sf)
+    assert_equal(0z, A.sbl)
+    assert_equal((), A.st)
+    assert_true(A.sFn == null_function)
+    assert_equal(0, A.sa)
+    assert_equal('number', typename(A.sa))
+    assert_equal('list<number>', typename(A.sl))
+    assert_equal('dict<number>', typename(A.sd))
+    # An empty container is not null, like for an object variable
+    assert_false(A.sl is null_list)
+    assert_false(A.sd is null_dict)
+    assert_false(A.sbl is null_blob)
+    assert_false(A.st is null_tuple)
 
     # The default value of an object variable can be changed
     a.l->add(1)
     assert_equal([1], a.l)
+  END
+  v9.CheckSourceSuccess(lines)
+
+  # The default value of a class variable can be used and changed, at script
+  # level and in a :def function.  This used to give E340 for "any" and E1130
+  # for the List, because the value was not set.  Github issue #22309.
+  lines =<< trim END
+    vim9script
+    class C
+      public static var a: any
+      public static var l: list<number>
+      public static var d: dict<number>
+      public static var b: blob
+    endclass
+
+    var v = C.a
+    assert_equal(0, v)
+    C.l->add(1)
+    assert_equal([1], C.l)
+    C.d->extend({x: 1})
+    assert_equal({x: 1}, C.d)
+    C.b->add(2)
+    assert_equal(0z02, C.b)
+    C.a = 'text'
+    assert_equal('text', C.a)
+
+    def F()
+      var w = C.a
+      assert_equal('text', w)
+      C.l->add(2)
+      C.d.y = 2
+    enddef
+    F()
+    assert_equal([1, 2], C.l)
+    assert_equal({x: 1, y: 2}, C.d)
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    class C
+      static var a: any
+      static var l: list<number>
+      static def Get(): list<any>
+        var v = a
+        l->add(3)
+        return [v, l]
+      enddef
+    endclass
+    assert_equal([0, [3]], C.Get())
   END
   v9.CheckSourceSuccess(lines)
 enddef
