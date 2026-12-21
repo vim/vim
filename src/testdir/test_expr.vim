@@ -817,6 +817,13 @@ func Test_printf_spec_b()
   call v9.CheckLegacyAndVim9Success(lines)
 endfunc
 
+func Test_falsy_operator_right_operand_error()
+  " the left operand leaked; only detected with ASan or valgrind
+  let s = 'str' .. 'ing'
+  call assert_fails('let x = s ?? )', 'E15: Invalid expression: ")"')
+  call v9.CheckScriptFailure(['vim9script', 'var s = "str" .. "ing"', 'var x = s ?? )'], 'E15:', 3)
+endfunc
+
 func Test_max_min_errors()
   call v9.CheckLegacyAndVim9Failure(['call max(v:true)'], ['E712:', 'E1013:', 'E1530:'])
   call v9.CheckLegacyAndVim9Failure(['call max(v:true)'], ['max()', 'E1013:', 'E1530:'])
