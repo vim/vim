@@ -1138,7 +1138,7 @@ ex_let(exarg_T *eap)
 	// :let text =<< [trim] [eval] END
 	// :var text =<< [trim] [eval] END
 	if (vim9script && !eap->skip && (!VIM_ISWHITE(expr[-1])
-						 || !IS_WHITE_OR_NUL(expr[3])))
+			    || !(IS_WHITE_OR_NUL(expr[3]) || expr[3] == NL)))
 	    semsg(_(e_white_space_required_before_and_after_str_at_str),
 								  "=<<", expr);
 	else
