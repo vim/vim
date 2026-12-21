@@ -10646,6 +10646,56 @@ def Test_class_cast()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" An "object<any>" value passed for an argument of a class type is checked
+def Test_object_any_value_checked()
+  var lines =<< trim END
+    vim9script
+    class A
+      var x = 1
+    endclass
+    class B extends A
+    endclass
+    class C
+    endclass
+    def P(a: A): number
+      return a.x
+    enddef
+    def Gen<T>(v: T): T
+      return v
+    enddef
+    def F(o: object<any>): number
+      return P(o)
+    enddef
+    def G(o: object<any>): A
+      return Gen<A>(o)
+    enddef
+    assert_equal(1, F(B.new()))
+    assert_equal(1, G(B.new()).x)
+    var msgs: list<string>
+    for Fn in [F, G]
+      try
+        Fn(C.new())
+      catch
+        msgs->add(v:exception)
+      endtry
+    endfor
+    assert_match('E1013: Argument 1: type mismatch, expected object<A> but got object<C>', msgs[0])
+    assert_match('E1013: Argument 1: type mismatch, expected object<A> but got object<C>', msgs[1])
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    class A
+    endclass
+    class C
+    endclass
+    var o: object<any> = C.new()
+    var a: A = o
+  END
+  v9.CheckSourceFailure(lines, 'E1012: Type mismatch; expected object<A> but got object<C>', 7)
+enddef
+
 " Test for using a variable of type "any" with an object
 def Test_any_obj_var_type()
   var lines =<< trim END

@@ -4322,6 +4322,24 @@ def Test_dict_compound_assign_nested_forms()
 enddef
 
 " Test for doing a type check at runtime for a dict member type
+" A List that contains itself checked against a nested List type
+def Test_self_reference_type_check()
+  var lines =<< trim END
+    var l: list<any> = []
+    l->add(l)
+    var m: list<list<any>> = l
+    assert_equal('list<list<any>>', typename(m))
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+
+  lines =<< trim END
+    var l: list<any> = [[1]]
+    l[0]->add(l)
+    var m: list<list<number>> = l
+  END
+  v9.CheckDefExecAndScriptFailure(lines, 'E1012: Type mismatch; expected list<list<number>> but got list<list<any>>', 3)
+enddef
+
 def Test_nested_dict_type_check()
   var lines =<< trim END
     var d: dict<number> = {a: 1}
