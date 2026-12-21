@@ -2985,12 +2985,12 @@ execute_for(isn_T *iptr, ectx_T *ectx)
 {
     typval_T	*tv;
     int		jump = FALSE;
-    typval_T	*ltv = STACK_TV_BOT(-1);
-    typval_T	*idxtv =
-		   STACK_TV_VAR(iptr->isn_arg.forloop.for_loop_idx);
 
     if (GA_GROW_FAILS(&ectx->ec_stack, 1))
 	return FAIL;
+    typval_T	*ltv = STACK_TV_BOT(-1);
+    typval_T	*idxtv =
+		   STACK_TV_VAR(iptr->isn_arg.forloop.for_loop_idx);
     if (ltv->v_type == VAR_LIST)
     {
 	list_T *list = ltv->vval.v_list;
