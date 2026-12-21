@@ -3062,6 +3062,50 @@ def Test_expr9_new_lambda()
   v9.CheckDefAndScriptFailure(['var Fx = (a) => [0', ' 1]'], 'E696:', 2)
 enddef
 
+" Jumps in "base->(expr)(args)", the instructions for "expr" and "args" are
+" swapped in a compiled function.
+def Test_expr9_method_expr_with_jump()
+  var lines =<< trim END
+    vim9script
+
+    def Add(a: number, b: number): number
+      return a + b
+    enddef
+
+    def Sub(a: number, b: number): number
+      return a - b
+    enddef
+
+    def Test1(flag: bool): number
+      return 10->(Add)(flag ? 1 : 2)
+    enddef
+
+    def Test2(flag: bool): number
+      return 10->(flag ? Add : Sub)(5)
+    enddef
+
+    assert_equal([11, 15], [10->(Add)(true ? 1 : 2), 10->(true ? Add : Sub)(5)])
+    assert_equal(11, Test1(true))
+    assert_equal(12, Test1(false))
+    assert_equal(15, Test2(true))
+    assert_equal(5, Test2(false))
+
+    def Test3(flag: bool, n: any): number
+      return 10->(flag ? Add : Sub)(n ?? 1)
+    enddef
+    assert_equal(17, Test3(true, 7))
+    assert_equal(9, Test3(false, null))
+
+    def Test4(a: bool, b: bool): list<any>
+      return [a, b]->((x, y, z) => x + [y, z])(a || b, a && b)
+    enddef
+    assert_equal([true, false, true, false], Test4(true, false))
+    assert_equal([true, true, true, true], Test4(true, true))
+    assert_equal([false, false, false, false], Test4(false, false))
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 def Test_expr9_lambda_vim9script()
   var lines =<< trim END
       var v = 10->((a) =>
