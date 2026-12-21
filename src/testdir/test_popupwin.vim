@@ -6477,4 +6477,24 @@ func Test_popupwin_close_and_redraw_keeps_cursor()
   call StopVimInTerminal(buf)
 endfunc
 
+" Test that popup_setbuf() and popup_create() do not use freed memory when an
+" autocommand triggered by loading the buffer closes the popup or tabpage
+" (detected under ASan/valgrind).
+func Test_popup_buffer_ensure_loaded_autocmd()
+  let id = popup_create('hi', {})
+  let b = bufadd('Xpopup_setbuf_autocmd')
+  exe 'autocmd BufNewFile Xpopup_setbuf_autocmd ++once call popup_close(' .. id .. ')'
+  call assert_false(popup_setbuf(id, b))
+  exe 'bwipe! ' .. b
+
+  tabnew
+  tabfirst
+  let b2 = bufadd('Xpopup_create_autocmd')
+  autocmd BufNewFile Xpopup_create_autocmd ++once tabclose 2
+  call assert_equal(0, popup_create(b2, #{tabpage: 2}))
+  call assert_equal(1, tabpagenr('$'))
+  exe 'bwipe! ' .. b2
+  call popup_clear()
+endfunc
+
 " vim: shiftwidth=2 sts=2
