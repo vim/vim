@@ -2283,7 +2283,7 @@ def Test_heredoc()
       TEXT
       assert_equal(['var foo =<< trim FOO'], text)
   END
-  v9.CheckDefAndScriptFailure(lines, 'E1069:')
+  v9.CheckDefAndScriptFailure(lines, 'E1069: White space required after '':'': :list<string> =<< trim TEXT')
 
   # assign heredoc to list slice
   lines =<< trim END
