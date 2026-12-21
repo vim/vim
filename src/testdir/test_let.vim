@@ -879,4 +879,33 @@ END
   bw!
 endfunc
 
+" Test that unletting or reassigning a container variable while evaluating its
+" subscript expression in :let or :unlet does not use freed memory (detected
+" under ASan/valgrind).
+func Test_let_subscript_unlet_container()
+  let a = [1, 2]
+  let a[execute('unlet a') + 0] = 3
+  call assert_false(exists('a'))
+
+  let a = [1, 2]
+  let a[execute('let a = 42') + 0] = 3
+  call assert_equal(42, a)
+
+  let nested = [[1, 2]]
+  let nested[0][execute('call remove(nested, 0)') + 0] = 3
+  call assert_equal([], nested)
+
+  let d = {'k': 1}
+  let d[execute('unlet d') .. 'k'] = 2
+  call assert_false(exists('d'))
+
+  let d = {'k': 1}
+  unlet d[execute('unlet d') .. 'k']
+  call assert_false(exists('d'))
+
+  let b = 0z1122
+  let b[execute('unlet b') + 0] = 0x33
+  call assert_false(exists('b'))
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
