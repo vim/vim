@@ -97,6 +97,47 @@ def Test_vim9cmd()
   v9.CheckScriptFailure(lines, 'E1017:')
 enddef
 
+def Test_vim9cmd_var_in_legacy_function()
+  var lines =<< trim END
+    func F()
+      vim9cmd var x = 1
+      vim9cmd var y: string = 'yes'
+      let x += 1
+      return [x, y, exists('x'), exists('l:y')]
+    endfunc
+    call assert_equal([2, 'yes', 1, 1], F())
+    call assert_false(exists('g:x') || exists('s:x'))
+    delfunc F
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
+func Test_var_on_command_line()
+  CheckRunVimInTerminal
+
+  let buf = RunVimInTerminal('', {'rows': 6})
+  call term_sendkeys(buf, ":vim9cmd var xcmdline = 0\<CR>")
+  call WaitForAssert({-> assert_match('E1079: Cannot declare a variable on the command line',
+        \ join(map(range(1, 6), {_, n -> term_getline(buf, n)})))}, 1000)
+  call term_sendkeys(buf, "\<CR>:echo exists('g:xcmdline') .. exists('xcmdline')\<CR>")
+  call WaitForAssert({-> assert_match('^00 ', term_getline(buf, 6))}, 1000)
+  call StopVimInTerminal(buf)
+endfunc
+
+" Commands whose argument starts with "=" are not taken for an assignment.
+def Test_vim9_command_with_equal_argument()
+  var lines =<< trim END
+    new
+    put = 'one'
+    put! = 'two'
+    assert_equal(['', 'two', 'one'], getline(1, '$'))
+    bwipe!
+    histadd('=', '1 + 1')
+    assert_match('1 + 1', execute('history = 1,9'))
+  END
+  v9.CheckSourceDefAndScriptSuccess(lines)
+enddef
+
 def Test_legacy_vim9cmd_preserved_by_options()
   # Make sure that "legacy" and "vim9cmd" prefix affects value of an option that
   # is a script expression.

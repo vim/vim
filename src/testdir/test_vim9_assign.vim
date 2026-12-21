@@ -1575,6 +1575,38 @@ enddef
 
 let s:scriptvar = 'init'
 
+def Test_var_declaration_default_all_types()
+  # The value of a declaration without an initializer, at script level, in
+  # a script block and in a :def function.
+  var lines =<< trim END
+    var b: bool
+    var n: number
+    var f: float
+    var s: string
+    var z: blob
+    var l: list<number>
+    var d: dict<string>
+    var t: tuple<number>
+    var F: func
+    var a: any
+    var ll: list<list<number>>
+    assert_equal([false, 0, 0.0, '', 0z, [], {}, (), 0, []],
+          [b, n, f, s, z, l, d, t, a, ll])
+    assert_equal(['bool', 'number', 'float', 'string', 'blob', 'list<number>',
+          'dict<string>', 'tuple<number>', 'list<list<number>>'],
+          [typename(b), typename(n), typename(f), typename(s), typename(z),
+           typename(l), typename(d), typename(t), typename(ll)])
+    assert_true(F == null)
+    l->add(1)
+    d.k = 'v'
+    z->add(2)
+    ll->add([3])
+    assert_equal([[1], {k: 'v'}, 0z02, [[3]]], [l, d, z, ll])
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+  v9.CheckScriptSuccess(['vim9script', '{'] + lines + ['}'])
+enddef
+
 def Test_assignment_var_list()
   var lines =<< trim END
       var v1: string
@@ -1635,6 +1667,109 @@ def Test_assignment_var_list()
       assert_equal('win', w:winvar)
   END
   v9.CheckScriptSuccess(lines)
+enddef
+
+def Test_assignment_var_list_order()
+  # The value is evaluated once, before the targets; the targets left to
+  # right.
+  var lines =<< trim END
+    g:order = []
+    def g:Order(s: string): number
+      g:order->add(s)
+      return 0
+    enddef
+    g:l1 = [0]
+    g:l2 = [0]
+    [g:l1[g:Order('t1')], g:l2[g:Order('t2')]] = [g:Order('v1'), g:Order('v2')]
+    assert_equal(['v1', 'v2', 't1', 't2'], g:order)
+    g:order = []
+    var [a, b] = [g:Order('v1'), g:Order('v2')]
+    assert_equal(['v1', 'v2'], g:order)
+    delfunc g:Order
+    unlet g:order g:l1 g:l2
+  END
+  v9.CheckScriptSuccess(['vim9script'] + lines)
+
+  lines =<< trim END
+    let g:order = []
+    func Order(s)
+      call add(g:order, a:s)
+      return 0
+    endfunc
+    let g:l1 = [0]
+    let g:l2 = [0]
+    let [g:l1[Order('t1')], g:l2[Order('t2')]] = [Order('v1'), Order('v2')]
+    call assert_equal(['v1', 'v2', 't1', 't2'], g:order)
+    delfunc Order
+    unlet g:order g:l1 g:l2
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
+" A declaration continued after "=", with a comment line in between.
+def Test_var_declaration_continued_comment()
+  var lines =<< trim END
+    var x =
+        # comment
+        1
+    assert_equal(1, x)
+    var [a, b] =
+        [1, 2]
+    assert_equal([1, 2], [a, b])
+  END
+  v9.CheckSourceDefAndScriptSuccess(lines)
+enddef
+
+" Each declaration that ends early gives an error, also through execute()
+" with nothing after the text.
+def Test_var_declaration_end_of_text()
+  var rows = [
+    ['var x', 'E1022:'],
+    ['var x:', 'E1022:'],
+    ['var x: ', 'E1010:'],
+    ['var [', 'E475:'],
+    ['var [a,', 'E475:'],
+    ['var [a;', 'E475:'],
+    ['var x =<', 'E1004:'],
+    ['var x: list<', 'E1010:'],
+    ['var &', 'E475:'],
+    ['var @', 'E488:'],
+    ['var $', 'E475:'],
+    ['const x:', 'E1021:'],
+    ['unlet', 'E471:'],
+    ['unlet $', 'E475:'],
+  ]
+  for [text, err] in rows
+    assert_fails('execute(' .. string(text) .. ')', err, text)
+  endfor
+enddef
+
+" A curly braces name nested too deep gives an error.
+func Test_curly_brace_name_too_deep()
+  " The recursion limit is 300 with MSVC and 1000 otherwise.  1000 levels of
+  " curly braces need more than the default 2 MB stack of a MinGW build.
+  " Skip the test on MS-Windows.
+  CheckNotMSWindows
+  let s = repeat('x{', 4000) .. "'a'" .. repeat('}', 4000)
+  let x = 'a'
+  let xa = 'a'
+  call assert_fails('let ' .. s .. ' = 1', 'E1169:')
+endfunc
+
+" :unlet takes names separated by white space, a comma is an error.
+def Test_unlet_name_list()
+  g:u1 = 1
+  g:u2 = 2
+  unlet g:u1 g:u2
+  assert_false(exists('g:u1') || exists('g:u2'))
+  var lines =<< trim END
+    vim9script
+    g:u1 = 1
+    g:u2 = 2
+    unlet g:u1, g:u2
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: , g:u2', 4)
+  unlet! g:u1 g:u2
 enddef
 
 def Test_assignment_empty_list()
