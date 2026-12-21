@@ -7469,4 +7469,42 @@ func Test_resize_stack_while_jumping()
   call Xtest_resize_stack_while_jumping('l')
 endfunc
 
+" Test that resizing 'chistory' or replacing the quickfix list inside
+" 'quickfixtextfunc' or BufNew while quickfix is busy does not use freed
+" memory (detected with valgrind or ASan).
+func Test_quickfix_busy_resize_and_qftf_replace()
+  func s:QftfResize(info)
+    silent! set chistory=50
+    return ['custom']
+  endfunc
+  func s:QftfReplace(info)
+    call setqflist([#{text: 'y'}], 'r')
+    return ['stale']
+  endfunc
+  defer execute('set quickfixtextfunc& chistory&')
+  defer execute('delfunc! s:QftfResize | delfunc! s:QftfReplace')
+
+  set quickfixtextfunc=s:QftfResize
+  call setqflist([#{text: 'x'}])
+  copen
+  call assert_equal(['custom'], getline(1, '$'))
+  cclose
+  %bw!
+
+  set quickfixtextfunc&
+  call setqflist([#{text: 'x'}])
+  set quickfixtextfunc=s:QftfReplace
+  copen
+  call assert_equal(['|| y'], getline(1, '$'))
+  cclose
+  %bw!
+
+  set quickfixtextfunc&
+  autocmd BufNew Xqf_newfile_resize ++once silent! set chistory=50
+  call setqflist([#{filename: 'Xqf_newfile_resize', lnum: 1, text: 'z'}])
+  call assert_equal('z', getqflist()[0].text)
+  call setqflist([], 'f')
+  %bw!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab

@@ -2423,7 +2423,7 @@ qf_resize_stack_base(qf_info_T *qi, int n)
     qf_list_T *new;
     int amount_to_rm = 0, i;
 
-    if (qi == NULL)
+    if (qi == NULL || quickfix_busy > 0)
 	return FAIL;
 
     size_t lsz = sizeof(*qi->qf_lists);
@@ -5190,6 +5190,7 @@ call_qftf_func(qf_list_T *qfl, int qf_winid, long start_idx, long end_idx)
 	typval_T	args[1];
 	dict_T		*d;
 	typval_T	rettv;
+	callback_T	cb_copy;
 
 	// create the dict argument
 	if ((d = dict_alloc_lock(VAR_FIXED)) == NULL)
@@ -5197,6 +5198,7 @@ call_qftf_func(qf_list_T *qfl, int qf_winid, long start_idx, long end_idx)
 	    recursive = FALSE;
 	    return NULL;
 	}
+	copy_callback(&cb_copy, cb);
 	dict_add_number(d, "quickfix", (long)IS_QF_LIST(qfl));
 	dict_add_number(d, "winid", (long)qf_winid);
 	dict_add_number(d, "id", (long)qfl->qf_id);
@@ -5208,7 +5210,7 @@ call_qftf_func(qf_list_T *qfl, int qf_winid, long start_idx, long end_idx)
 
 	qftf_list = NULL;
 	textlock++;
-	if (call_callback(cb, 0, &rettv, 1, args) != FAIL)
+	if (call_callback(&cb_copy, 0, &rettv, 1, args) != FAIL)
 	{
 	    if (rettv.v_type == VAR_LIST)
 	    {
@@ -5218,6 +5220,7 @@ call_qftf_func(qf_list_T *qfl, int qf_winid, long start_idx, long end_idx)
 	    clear_tv(&rettv);
 	}
 	textlock--;
+	free_callback(&cb_copy);
 	dict_unref(d);
     }
 
@@ -5294,42 +5297,48 @@ qf_fill_buffer(qf_list_T *qfl, buf_T *buf, qfline_T *old_last, int qf_winid)
 	    lnum = buf->b_ml.ml_line_count;
 	}
 
+	int_u		qf_id = qfl->qf_id;
+	long		qf_changedtick = qfl->qf_changedtick;
+
 	qftf_list = call_qftf_func(qfl, qf_winid, (long)(lnum + 1),
 							(long)qfl->qf_count);
-	if (qftf_list != NULL)
-	    qftf_li = qftf_list->lv_first;
-
-	while (lnum < qfl->qf_count)
+	if (qfl->qf_id == qf_id && qfl->qf_changedtick == qf_changedtick)
 	{
-	    char_u	*qftf_str = NULL;
+	    if (qftf_list != NULL)
+		qftf_li = qftf_list->lv_first;
 
-	    // Use the text supplied by the user defined function (if any).
-	    // If the returned value is not string, then ignore the rest
-	    // of the returned values and use the default.
-	    if (qftf_li != NULL && !invalid_val)
+	    while (lnum < qfl->qf_count)
 	    {
-		qftf_str = tv_get_string_chk(&qftf_li->li_tv);
-		if (qftf_str == NULL)
-		    invalid_val = TRUE;
+		char_u	*qftf_str = NULL;
+
+		// Use the text supplied by the user defined function (if any).
+		// If the returned value is not string, then ignore the rest
+		// of the returned values and use the default.
+		if (qftf_li != NULL && !invalid_val)
+		{
+		    qftf_str = tv_get_string_chk(&qftf_li->li_tv);
+		    if (qftf_str == NULL)
+			invalid_val = TRUE;
+		}
+
+		if (qf_buf_add_line(buf, lnum, qfp, dirname,
+			    prev_bufnr != qfp->qf_fnum, qftf_str) == FAIL)
+		    break;
+
+		prev_bufnr = qfp->qf_fnum;
+		++lnum;
+		qfp = qfp->qf_next;
+		if (qfp == NULL)
+		    break;
+
+		if (qftf_li != NULL)
+		    qftf_li = qftf_li->li_next;
 	    }
 
-	    if (qf_buf_add_line(buf, lnum, qfp, dirname,
-			prev_bufnr != qfp->qf_fnum, qftf_str) == FAIL)
-		break;
-
-	    prev_bufnr = qfp->qf_fnum;
-	    ++lnum;
-	    qfp = qfp->qf_next;
-	    if (qfp == NULL)
-		break;
-
-	    if (qftf_li != NULL)
-		qftf_li = qftf_li->li_next;
+	    if (old_last == NULL)
+		// Delete the empty line which is now at the end
+		(void)ml_delete(lnum + 1);
 	}
-
-	if (old_last == NULL)
-	    // Delete the empty line which is now at the end
-	    (void)ml_delete(lnum + 1);
 
 	list_unref(qftf_list);
 	qfga_clear();
