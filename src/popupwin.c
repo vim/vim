@@ -3569,7 +3569,7 @@ popup_close_for_mouse_click(win_T *wp)
     popup_close_with_retval(wp, -2);
 }
 
-    static void
+    static int
 check_mouse_moved(win_T *wp, win_T *mouse_wp)
 {
     // Close the popup when all if these are true:
@@ -3585,7 +3585,9 @@ check_mouse_moved(win_T *wp, win_T *mouse_wp)
     {
 	// Careful: this makes "wp" invalid.
 	popup_close_with_retval(wp, -2);
+	return TRUE;
     }
+    return FALSE;
 }
 
 /*
@@ -3605,12 +3607,16 @@ popup_handle_mouse_moved(void)
     for (wp = first_popupwin; wp != NULL; wp = nextwp)
     {
 	nextwp = wp->w_next;
-	check_mouse_moved(wp, mouse_wp);
+	if (check_mouse_moved(wp, mouse_wp) && nextwp != NULL
+						   && !win_valid_popup(nextwp))
+	    nextwp = first_popupwin;
     }
     for (wp = curtab->tp_first_popupwin; wp != NULL; wp = nextwp)
     {
 	nextwp = wp->w_next;
-	check_mouse_moved(wp, mouse_wp);
+	if (check_mouse_moved(wp, mouse_wp) && nextwp != NULL
+						   && !win_valid_popup(nextwp))
+	    nextwp = curtab->tp_first_popupwin;
     }
 }
 
@@ -7338,6 +7344,8 @@ popup_win_closed(win_T *win)
 	    {
 		popup_close_with_retval(wp, -1);
 		ret = TRUE;
+		// The callback may have closed other popups, including "next".
+		next = round == 1 ? first_popupwin : curtab->tp_first_popupwin;
 	    }
 	}
     return ret;
