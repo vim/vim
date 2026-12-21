@@ -4448,6 +4448,49 @@ func Test_catch_err_exception_7()
   delfunc H
 endfunc
 
+" After E132 the call depth is restored: a recursion through each call path
+" reaches the same depth again, and the next call works.
+func Test_maxfuncdepth_restored()
+  func s:RecDirect(n)
+    let g:rec_depth = a:n
+    return s:RecDirect(a:n + 1)
+  endfunc
+  func s:RecCall(n)
+    let g:rec_depth = a:n
+    return call('s:RecCall', [a:n + 1])
+  endfunc
+  func s:RecMethod(n)
+    let g:rec_depth = a:n
+    return (a:n + 1)->s:RecMethod()
+  endfunc
+  func s:Probe()
+    return 'ok'
+  endfunc
+
+  let save_mfd = &maxfuncdepth
+  set maxfuncdepth=30
+  try
+    for F in ['s:RecDirect', 's:RecCall', 's:RecMethod']
+      let depths = []
+      for i in range(2)
+        call assert_fails('call ' .. F .. '(1)', "E132: Function call depth is higher than 'maxfuncdepth'")
+        call add(depths, g:rec_depth)
+      endfor
+      call assert_equal(depths[0], depths[1], F)
+      call assert_inrange(20, 30, depths[0], F)
+      call assert_equal('ok', s:Probe())
+    endfor
+  finally
+    let &maxfuncdepth = save_mfd
+  endtry
+
+  unlet g:rec_depth
+  delfunc s:RecDirect
+  delfunc s:RecCall
+  delfunc s:RecMethod
+  delfunc s:Probe
+endfunc
+
 "-------------------------------------------------------------------------------
 " Test 63:  Suppressing error exceptions by :silent!.			    {{{1
 "

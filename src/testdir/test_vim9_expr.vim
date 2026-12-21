@@ -4229,6 +4229,25 @@ def Test_expr9_method_call()
   END
   v9.CheckDefAndScriptSuccess(lines)
 
+  # the base is argument 1 for the type check, compiled and at script level
+  var head =<< trim END
+      vim9script
+      def TakeNrStr(n: number, s: string): string
+        return s .. n
+      enddef
+  END
+  v9.CheckScriptFailure(head + ['def BaseWrong()', "  echo 'x'->TakeNrStr('y')", 'enddef', 'defcompile BaseWrong'],
+      'E1013: Argument 1: type mismatch, expected number but got string', 1)
+  v9.CheckScriptFailure(head + ["echo 'x'->TakeNrStr('y')"],
+      'E1013: Argument 1: type mismatch, expected number but got string', 5)
+  v9.CheckScriptFailure(head + ['def ArgWrong()', '  echo 1->TakeNrStr(2)', 'enddef', 'defcompile ArgWrong'],
+      'E1013: Argument 2: type mismatch, expected string but got number', 1)
+  # with "any" the check is at run time
+  v9.CheckScriptFailure(head + ['def ArgAny()', '  var a: any = 2', '  echo 1->TakeNrStr(a)', 'enddef', 'ArgAny()'],
+      'E1013: Argument 2: type mismatch, expected string but got number', 2)
+  v9.CheckScriptFailure(head + ['var a: any = 2', 'echo 1->TakeNrStr(a)'],
+      'E1013: Argument 2: type mismatch, expected string but got number', 6)
+
   lines =<< trim END
     def RetVoid()
     enddef

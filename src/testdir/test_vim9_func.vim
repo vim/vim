@@ -343,6 +343,11 @@ def s:CallMapRecursive(l: list<number>): number
   return map(l, (_, v) => CallMapRecursive([v]))[0]
 enddef
 
+def s:RecurseDepth(n: number): number
+  g:recurse_depth = n
+  return RecurseDepth(n + 1)
+enddef
+
 def Test_funcdepth_error()
   set maxfuncdepth=10
 
@@ -361,6 +366,20 @@ def Test_funcdepth_error()
     caught = true
   endtry
   assert_true(caught)
+
+  # after E132 the call depth is restored: the same depth is reached again
+  var depths: list<number>
+  for i in range(2)
+    try
+      RecurseDepth(1)
+    catch
+      assert_exception("E132: Function call depth is higher than 'maxfuncdepth'")
+    endtry
+    depths->add(g:recurse_depth)
+  endfor
+  assert_equal(depths[0], depths[1])
+  assert_inrange(2, 10, depths[0])
+  unlet g:recurse_depth
 
   set maxfuncdepth&
 enddef
@@ -822,6 +841,33 @@ def Test_call_default_args()
       DefArg("ok")->assert_equal('okok')
   END
   v9.CheckDefAndScriptSuccess(lines)
+
+  # a default is evaluated only when the argument is omitted or v:none, on
+  # every call path
+  lines =<< trim END
+      vim9script
+      var calls = 0
+      def Next(): number
+        calls += 1
+        return calls
+      enddef
+      def Dflt(a: number, b = Next()): list<number>
+        return [a, b]
+      enddef
+      def Caller(): list<any>
+        return [Dflt(1), Dflt(1, 7), Dflt(1, v:none)]
+      enddef
+      assert_equal([[1, 1], [1, 7], [1, 2]], Caller())
+      assert_equal(2, calls)
+      assert_equal([1, 3], Dflt(1))
+      assert_equal([1, 7], call(Dflt, [1, 7]))
+      assert_equal([1, 4], call(Dflt, [1]))
+      var R: any = Dflt
+      assert_equal([1, 5], R(1))
+      assert_equal([1, 6], 1->Dflt())
+      assert_equal(6, calls)
+  END
+  v9.CheckScriptSuccess(lines)
 
   v9.CheckScriptFailure(['def Func(arg: number = asdf)', 'enddef', 'defcompile'], 'E1001: Variable not found: asdf')
   delfunc g:Func
@@ -2754,6 +2800,43 @@ def Test_redef_failure()
   delfunc! Func0
   delfunc! Func1
   delfunc! Func2
+enddef
+
+" A caller compiled before its callee is redefined with the same signature, or
+" before the callee is defined, calls the new definition.
+def Test_call_after_callee_redefined()
+  var lines =<< trim END
+      vim9script
+      def g:RedefCallee(n: number): string
+        return 'old' .. n
+      enddef
+      def Caller(): string
+        return g:RedefCallee(1)
+      enddef
+      # Caller is compiled before the callee is redefined
+      defcompile Caller
+      def! g:RedefCallee(n: number): string
+        return 'new' .. n
+      enddef
+      assert_equal('new1', Caller())
+
+      def LateCaller(): string
+        return g:LateCallee(2)
+      enddef
+      # LateCaller is compiled before the callee exists
+      defcompile LateCaller
+      func g:LateCallee(n)
+        return 'legacy' .. a:n
+      endfunc
+      assert_equal('legacy2', LateCaller())
+      func! g:LateCallee(n)
+        return 'redefined' .. a:n
+      endfunc
+      assert_equal('redefined2', LateCaller())
+  END
+  v9.CheckScriptSuccess(lines)
+  delfunc g:RedefCallee
+  delfunc g:LateCallee
 enddef
 
 def Test_vim9script_func()
