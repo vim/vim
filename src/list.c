@@ -3442,6 +3442,8 @@ list_reduce(
     int		range_list;
     int		range_idx = 0;
     varnumber_T	range_val = 0;
+    varnumber_T	range_stride = 0;
+    long	range_len = 0;
     typval_T	initial;
     typval_T	argv[3];
     int		r;
@@ -3452,7 +3454,11 @@ list_reduce(
     // Using reduce on a range() uses "range_idx" and "range_val".
     range_list = l != NULL && l->lv_first == &range_list_item;
     if (range_list)
+    {
 	range_val = l->lv_u.nonmat.lv_start;
+	range_stride = l->lv_u.nonmat.lv_stride;
+	range_len = l->lv_len;
+    }
 
     if (argvars[2].v_type == VAR_UNKNOWN)
     {
@@ -3465,7 +3471,7 @@ list_reduce(
 	{
 	    initial.v_type = VAR_NUMBER;
 	    initial.vval.v_number = range_val;
-	    range_val += l->lv_u.nonmat.lv_stride;
+	    range_val += range_stride;
 	    range_idx = 1;
 	}
 	else
@@ -3491,7 +3497,7 @@ list_reduce(
     prev_locked = l->lv_lock;
     l->lv_lock = VAR_FIXED;  // disallow the list changing here
 
-    while (range_list ? range_idx < l->lv_len : li != NULL)
+    while (range_list ? range_idx < range_len : li != NULL)
     {
 	argv[0] = *rettv;
 	rettv->v_type = VAR_UNKNOWN;
@@ -3502,19 +3508,21 @@ list_reduce(
 	    argv[1].vval.v_number = range_val;
 	}
 	else
-	    argv[1] = li->li_tv;
+	    copy_tv(&li->li_tv, &argv[1]);
 
 	r = eval_expr_typval(expr, TRUE, argv, 2, fc, rettv);
 
 	if (argv[0].v_type != VAR_NUMBER && argv[0].v_type != VAR_UNKNOWN)
 	    clear_tv(&argv[0]);
+	if (!range_list)
+	    clear_tv(&argv[1]);
 	if (r == FAIL || called_emsg != called_emsg_start)
 	    break;
 
 	// advance to the next item
 	if (range_list)
 	{
-	    range_val += l->lv_u.nonmat.lv_stride;
+	    range_val += range_stride;
 	    ++range_idx;
 	}
 	else
