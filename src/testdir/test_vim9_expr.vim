@@ -2922,30 +2922,30 @@ def Test_expr9_lambda()
   END
   v9.CheckDefAndScriptSuccess(lines)
 
-  v9.CheckDefAndScriptFailure(["var Ref = (a)=>a + 1"], 'E1004:')
+  v9.CheckDefAndScriptFailure(["var Ref = (a)=>a + 1"], 'E1004: White space required before and after ''=>'' at "=>a + 1"')
   v9.CheckDefAndScriptFailure(["var Ref = (a)=> a + 1"], 'E1004: White space required before and after ''=>'' at "=> a + 1"')
-  v9.CheckDefAndScriptFailure(["var Ref = (a) =>a + 1"], 'E1004:')
+  v9.CheckDefAndScriptFailure(["var Ref = (a) =>a + 1"], 'E1004: White space required before and after ''=>'' at " =>a + 1"')
   v9.CheckDefAndScriptFailure(["var Ref = (a) =< a + 1"], ['E1001:', 'E121:'])
-  v9.CheckDefAndScriptFailure(["var Ref = (a: int) => a + 1"], 'E1010:')
-  v9.CheckDefAndScriptFailure(["var Ref = (a): int => a + 1"], 'E1010:')
+  v9.CheckDefAndScriptFailure(["var Ref = (a: int) => a + 1"], 'E1010: Type not recognized: int')
+  v9.CheckDefAndScriptFailure(["var Ref = (a): int => a + 1"], 'E1010: Type not recognized: int')
 
-  v9.CheckDefAndScriptFailure(["filter([1, 2], (k,v) => 1)"], 'E1069:', 1)
+  v9.CheckDefAndScriptFailure(["filter([1, 2], (k,v) => 1)"], 'E1069: White space required after '','': ,v) => 1)', 1)
   # error is in first line of the lambda
-  v9.CheckDefAndScriptFailure(["var L = (a) => a + b"], 'E1001:', 0)
+  v9.CheckDefAndScriptFailure(["var L = (a) => a + b"], 'E1001: Variable not found: b', 0)
 
   assert_equal('xxxyyy', 'xxx'->((a, b) => a .. b)('yyy'))
 
-  v9.CheckDefExecFailure(["var s = 'asdf'->((a) => a)('x')"], 'E118:')
-  v9.CheckDefExecFailure(["var s = 'asdf'->((a) => a)('x', 'y')"], 'E118:')
+  v9.CheckDefExecFailure(["var s = 'asdf'->((a) => a)('x')"], 'E118: Too many arguments for function: ->((a) => a)(''x'')')
+  v9.CheckDefExecFailure(["var s = 'asdf'->((a) => a)('x', 'y')"], 'E118: Too many arguments for function: ->((a) => a)(''x'', ''y'')')
   v9.CheckDefAndScriptFailure(["echo 'asdf'->((a) => a)(x)"], ['E1001:', 'E121:'], 1)
 
   v9.CheckDefAndScriptSuccess(['var Fx = (a) => ({k1: 0,', ' k2: 1})'])
-  v9.CheckDefAndScriptFailure(['var Fx = (a) => ({k1: 0', ' k2: 1})'], 'E722:', 2)
-  v9.CheckDefAndScriptFailure(['var Fx = (a) => ({k1: 0,', ' k2 1})'], 'E720:', 2)
+  v9.CheckDefAndScriptFailure(['var Fx = (a) => ({k1: 0', ' k2: 1})'], 'E722: Missing comma in Dictionary: k2: 1})', 2)
+  v9.CheckDefAndScriptFailure(['var Fx = (a) => ({k1: 0,', ' k2 1})'], 'E720: Missing colon in Dictionary:  1})', 2)
 
   v9.CheckDefAndScriptSuccess(['var Fx = (a) => [0,', ' 1]'])
-  v9.CheckDefAndScriptFailure(['var Fx = (a) => [0', ' 1]'], 'E696:', 2)
-  v9.CheckDefAndScriptFailure(['var l = [1 2]'], 'E696:', 1)
+  v9.CheckDefAndScriptFailure(['var Fx = (a) => [0', ' 1]'], 'E696: Missing comma in List: 1]', 2)
+  v9.CheckDefAndScriptFailure(['var l = [1 2]'], 'E696: Missing comma in List: 2]', 1)
 
   # no error for existing script variable when checking for lambda
   lines =<< trim END
@@ -2997,28 +2997,28 @@ def Test_expr9_lambda_block()
   lines =<< trim END
       map([1, 2], (k, v) => { redrawt })
   END
-  v9.CheckDefAndScriptFailure(lines, 'E488:')
+  v9.CheckDefAndScriptFailure(lines, 'E488: Trailing characters: redrawt })')
 
   lines =<< trim END
       var Func = (nr: int) => {
               echo nr
             }
   END
-  v9.CheckDefAndScriptFailure(lines, 'E1010:', 1)
+  v9.CheckDefAndScriptFailure(lines, 'E1010: Type not recognized: int', 1)
 
   lines =<< trim END
       var Func = (nr: number): int => {
               return nr
             }
   END
-  v9.CheckDefAndScriptFailure(lines, 'E1010:', 1)
+  v9.CheckDefAndScriptFailure(lines, 'E1010: Type not recognized: int', 1)
 
   lines =<< trim END
       var Func = (nr: number): int => {
               return nr
   END
-  v9.CheckDefFailure(lines, 'E1171:', 0)  # line nr is function start
-  v9.CheckScriptFailure(['vim9script'] + lines, 'E1171:', 2)
+  v9.CheckDefFailure(lines, 'E1171: Missing } after inline function', 0)  # line nr is function start
+  v9.CheckScriptFailure(['vim9script'] + lines, 'E1171: Missing } after inline function', 2)
 
   lines =<< trim END
       var Func = (nr: number): int => {
@@ -3130,15 +3130,15 @@ def Test_expr9_new_lambda()
   END
   v9.CheckDefAndScriptSuccess(lines)
 
-  v9.CheckDefAndScriptFailure(["var Ref = (a)=>a + 1"], 'E1004:')
-  v9.CheckDefAndScriptFailure(["var Ref = (a)=> a + 1"], 'E1004:')
+  v9.CheckDefAndScriptFailure(["var Ref = (a)=>a + 1"], 'E1004: White space required before and after ''=>'' at "=>a + 1"')
+  v9.CheckDefAndScriptFailure(["var Ref = (a)=> a + 1"], 'E1004: White space required before and after ''=>'' at "=> a + 1"')
   v9.CheckDefAndScriptFailure(["var Ref = (a) =>a + 1"],
       'E1004: White space required before and after ''=>'' at " =>a + 1"')
 
-  v9.CheckDefAndScriptFailure(["var Ref: func(number): number = (a: number): string => 'x'"], 'E1012:')
-  v9.CheckDefAndScriptFailure(["var Ref: func(number): string = (a: number): string => 99"], 'E1012:')
+  v9.CheckDefAndScriptFailure(["var Ref: func(number): number = (a: number): string => 'x'"], 'E1012: Type mismatch; expected func(number): number but got func(number): string')
+  v9.CheckDefAndScriptFailure(["var Ref: func(number): string = (a: number): string => 99"], 'E1012: Type mismatch; expected string but got number')
 
-  v9.CheckDefAndScriptFailure(["filter([1, 2], (k,v) => 1)"], 'E1069:', 1)
+  v9.CheckDefAndScriptFailure(["filter([1, 2], (k,v) => 1)"], 'E1069: White space required after '','': ,v) => 1)', 1)
   # error is in first line of the lambda
   v9.CheckDefAndScriptFailure(["var L = (a) -> a + b"], ['E1001:', 'E121:'], 1)
 
@@ -3148,12 +3148,12 @@ def Test_expr9_new_lambda()
         'E118: Too many arguments for function:')
   v9.CheckDefExecFailure(["var s = 'asdf'->((a) => a)('x', 'y')"],
         'E118: Too many arguments for function:')
-  v9.CheckDefFailure(["echo 'asdf'->((a) => a)(x)"], 'E1001:', 1)
+  v9.CheckDefFailure(["echo 'asdf'->((a) => a)(x)"], 'E1001: Variable not found: x', 1)
 
-  v9.CheckDefAndScriptFailure(['var Fx = (a) => ({k1: 0', ' k2: 1})'], 'E722:', 2)
-  v9.CheckDefAndScriptFailure(['var Fx = (a) => ({k1: 0,', ' k2 1})'], 'E720:', 2)
+  v9.CheckDefAndScriptFailure(['var Fx = (a) => ({k1: 0', ' k2: 1})'], 'E722: Missing comma in Dictionary: k2: 1})', 2)
+  v9.CheckDefAndScriptFailure(['var Fx = (a) => ({k1: 0,', ' k2 1})'], 'E720: Missing colon in Dictionary:  1})', 2)
 
-  v9.CheckDefAndScriptFailure(['var Fx = (a) => [0', ' 1]'], 'E696:', 2)
+  v9.CheckDefAndScriptFailure(['var Fx = (a) => [0', ' 1]'], 'E696: Missing comma in List: 1]', 2)
 enddef
 
 def Test_expr9_lambda_vim9script()
@@ -3173,6 +3173,60 @@ def Test_expr9_lambda_vim9script()
           ->mapnew((_, v) => synIDattr(v, 'name'))->len())
   END
   v9.CheckDefAndScriptSuccess(lines)
+enddef
+
+" The lambda and func type forms of the help, see *vim9-lambda*.
+def Test_expr9_lambda_func_types()
+  var lines =<< trim END
+    const I01 = (n) => n + 1
+    const I02 = (n): number => n + 1
+    const I03 = (n: number) => n + 1
+    const I04 = (n: number): number => n + 1
+    const I05: func = (n) => n + 1
+    const I06: func = (n: number) => n + 1
+    const I07: func = (n): number => n + 1
+    const I08: func = (n: number): number => n + 1
+    const I09: func: number = (n: number) => n + 1
+    const I10: func: number = (n): number => n + 1
+    const I11: func: number = (n: number): number => n + 1
+    const I12: func(number): number = (n): number => n + 1
+    const I13: func(number): number = (n: number) => n + 1
+    const I14: func(number): number = (n: number): number => n + 1
+    assert_equal(14, 0->I01()->I02()->I03()->I04()->I05()->I06()->I07()
+          ->I08()->I09()->I10()->I11()->I12()->I13()->I14())
+    assert_equal(['func(any): any', 'func(any): number',
+          'func(number): number', 'func(number): number',
+          'func(any): any', 'func(number): number', 'func(any): number',
+          'func(number): number', 'func(number): number',
+          'func(any): number', 'func(number): number', 'func(any): number',
+          'func(number): number', 'func(number): number'],
+          [I01, I02, I03, I04, I05, I06, I07, I08, I09, I10, I11, I12, I13,
+            I14]->mapnew((_, F) => typename(F)))
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+
+  # In a :def function these are checked at runtime: the lambda returns "any".
+  v9.CheckDefExecAndScriptFailure(['var A: func: number = (n) => n + 1'],
+        'E1012: Type mismatch; expected func(...): number but got func(any): any', 1)
+  v9.CheckDefExecAndScriptFailure(['var B: func(number): number = (n) => n + 1'],
+        'E1012: Type mismatch; expected func(number): number but got func(any): any', 1)
+  v9.CheckDefAndScriptFailure(['var C: func(number) = (n) => n + 1'],
+        'E1012: Type mismatch; expected func(number) but got func(any): any', 1)
+enddef
+
+" A lambda defined in the sandbox is executed in the sandbox.
+def Test_expr9_lambda_sandbox()
+  var lines =<< trim END
+    vim9script
+    sandbox g:SbExpr = () => writefile(['x'], 'XsbExpr')
+    sandbox execute "g:SbBlock = () => {\nwritefile(['x'], 'XsbBlock')\nreturn 0\n}"
+    assert_fails('g:SbExpr()', 'E48: Not allowed in sandbox')
+    assert_fails('g:SbBlock()', 'E48: Not allowed in sandbox')
+    assert_false(filereadable('XsbExpr'))
+    assert_false(filereadable('XsbBlock'))
+    unlet g:SbExpr g:SbBlock
+  END
+  v9.CheckScriptSuccess(lines)
 enddef
 
 def Test_expr9funcref()

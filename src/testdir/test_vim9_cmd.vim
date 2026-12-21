@@ -2246,6 +2246,32 @@ def Test_skipped_lambda_after_else()
   delfunc! g:Warn
 enddef
 
+" Lambdas over several lines in code that is not executed, followed by
+" commands that must still run.
+def Test_skipped_multiline_lambda()
+  var lines =<< trim END
+    var res: list<string>
+    if false
+      var F = (x) => {
+        # comment
+        return x
+      }
+      var G = (x) =>
+            x + 1
+      var H = [1]->map((_, v) => {
+        return v
+      }) | res->add('not run')
+    endif
+    res->add('one')
+    var K = false ? (x) => {
+          return x
+        } : (x) => x .. '!'
+    res->add(K('two'))
+    assert_equal(['one', 'two!'], res)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+enddef
+
 def s:check_previewpopup(expected_title: string)
   var id = popup_findpreview()
   assert_notequal(id, 0)

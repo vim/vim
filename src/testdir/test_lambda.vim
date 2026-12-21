@@ -333,6 +333,21 @@ func Test_closure_refcount()
   delfunc LambdaBar
 endfunc
 
+" A legacy lambda can be called with more arguments than it declares.
+func Test_lambda_extra_arguments()
+  call assert_equal('error function', {-> 'error function'}('ignored'))
+  call assert_equal(1, {x -> x}(1, 2, 3))
+  call assert_equal([2, 3], {x, ... -> a:000}(1, 2, 3))
+  call assert_equal([0, 10], map([1, 2], {i -> i * 10}))
+endfunc
+
+func Test_lambda_delete_while_running()
+  let g:Del = {-> execute('delfunction g:Del')}
+  call assert_fails('call g:Del()',
+        \ 'E131: Cannot delete function g:Del: It is in use')
+  unlet g:Del
+endfunc
+
 func Test_named_function_closure()
   func! Afoo()
     let x = 14
