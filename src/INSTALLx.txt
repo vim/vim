@@ -123,6 +123,11 @@ vim_cv_tgetent:
 	value when it encounters an unknown terminal. Set to either the string
 	"zero" or "non-zero", corresponding.
 
+vim_cv_tgetflag:
+	Whether the "tgetflag" terminal library call returns zero or non-zero
+	for a flag that is present and true. Set to either the string "zero"
+	or "non-zero", corresponding.
+
 vim_cv_terminfo:
 	Whether the environment has terminfo support. Set to "yes" if so,
 	otherwise set to "no".
