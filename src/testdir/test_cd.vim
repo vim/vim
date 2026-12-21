@@ -486,4 +486,26 @@ func Test_cd_preserve_symlinks_other_dir()
   call chdir(savedir)
 endfunc
 
+" Test that :cd - does not use freed memory when a DirChangedPre autocommand
+" changes directory (detected under ASan/valgrind).
+func Test_cd_minus_DirChangedPre_nested_cd()
+  let savedir = getcwd()
+  call mkdir('Xcdpre/a', 'pR')
+  call mkdir('Xcdpre/b', 'p')
+  let dir_a = fnamemodify('Xcdpre/a', ':p:s?[/\\]$??')
+  let dir_b = fnamemodify('Xcdpre/b', ':p:s?[/\\]$??')
+
+  exe 'cd ' .. fnameescape(dir_a)
+  exe 'autocmd DirChangedPre * ++once cd ' .. fnameescape(dir_b)
+  cd -
+  call assert_equal(savedir, getcwd())
+
+  exe 'lcd ' .. fnameescape(dir_a)
+  exe 'autocmd DirChangedPre * ++once lcd ' .. fnameescape(dir_b)
+  lcd -
+  call assert_equal(savedir, getcwd())
+
+  call chdir(savedir)
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
