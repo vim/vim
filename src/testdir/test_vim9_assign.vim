@@ -149,6 +149,22 @@ def Test_assignment()
   assert_fails('&ts %= []', ['E745:', 'E745:'])
   assert_equal(2, &ts)
 
+  # a failed division leaves the variable unchanged
+  lines =<< trim END
+      var n = 7
+      try
+        n /= 0
+      catch /E1154:/
+      endtry
+      assert_equal(7, n)
+      try
+        n %= 0
+      catch /E1154:/
+      endtry
+      assert_equal(7, n)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+
   var f100: float = 100.0
   f100 /= 5
   assert_equal(20.0, f100)

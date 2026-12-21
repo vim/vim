@@ -380,6 +380,26 @@ func Test_compare_chained_pi_spigot()
   call v9.CheckScriptSuccess(lines)
 endfunc
 
+func Test_number_quote_separator_legacy()
+  " the ' separator in numbers is only for Vim9 script
+  call assert_fails("let x = 1'000", "E488: Trailing characters: '000")
+  call assert_fails("let x = 0x1'0", "E488: Trailing characters: '0")
+endfunc
+
+func Test_expr_syntax_error_in_unevaluated_operand()
+  call assert_fails('let x = 0 ? [1 2] : 0', 'E696: Missing comma in List: 2] : 0')
+  call assert_fails('let x = 1 || (1 2)', "E110: Missing ')': 2)")
+  call assert_fails("let x = 0 && {'a': 1 'b': 2}", "E722: Missing comma in Dictionary: 'b': 2}")
+endfunc
+
+func Test_expr_nesting_after_errors()
+  " failing inside nested parentheses must not leave the nesting count raised
+  for i in range(1100)
+    call assert_fails('call eval("((((1 +")', 'E15:')
+  endfor
+  call assert_equal(1, eval(repeat('(', 200) .. '1' .. repeat(')', 200)))
+endfunc
+
 func Test_setreg_null_list()
   let lines =<< trim END
       call setreg('x', test_null_list())
@@ -1148,6 +1168,63 @@ func Test_string_interp()
   call v9.CheckDefAndScriptSuccess(lines)
 endfunc
 
+" Division and remainder truncate toward zero
+func Test_expr_divide_negative()
+  let lines =<< trim END
+    VAR a = -7
+    VAR b = 2
+    call assert_equal(-3, a / b)
+    call assert_equal(-1, a % b)
+    call assert_equal(3, a / -b)
+    call assert_equal(-1, a % -b)
+    call assert_equal(-3, 7 / -b)
+    call assert_equal(1, 7 % -b)
+    call assert_equal(-3, -7 / 2)
+    call assert_equal(-1, -7 % 2)
+  END
+  call v9.CheckLegacyAndVim9Success(lines)
+endfunc
+
+func g:ExprOrder(name, val)
+  call add(g:expr_order, a:name)
+  return a:val
+endfunc
+
+" Operands are evaluated from left to right, and only once
+func Test_expr_evaluation_order()
+  let lines =<< trim END
+    LET g:expr_order = []
+    call assert_equal(3, g:ExprOrder('a', 1) + g:ExprOrder('b', 2))
+    call assert_equal(['a', 'b'], g:expr_order)
+    LET g:expr_order = []
+    call assert_equal(-5, g:ExprOrder('a', 1) - g:ExprOrder('b', 2) * g:ExprOrder('c', 3))
+    call assert_equal(['a', 'b', 'c'], g:expr_order)
+    LET g:expr_order = []
+    call assert_equal('xyz', g:ExprOrder('a', 'x') .. g:ExprOrder('b', 'y') .. g:ExprOrder('c', 'z'))
+    call assert_equal(['a', 'b', 'c'], g:expr_order)
+    LET g:expr_order = []
+    call assert_equal([1, 2], [g:ExprOrder('a', 1), g:ExprOrder('b', 2)])
+    call assert_equal(['a', 'b'], g:expr_order)
+    LET g:expr_order = []
+    call assert_equal(2, g:ExprOrder('a', [1, 2])[g:ExprOrder('b', 1)])
+    call assert_equal(['a', 'b'], g:expr_order)
+    LET g:expr_order = []
+    call assert_equal([1, 2], g:ExprOrder('a', [1])->add(g:ExprOrder('b', 2)))
+    call assert_equal(['a', 'b'], g:expr_order)
+    LET g:expr_order = []
+    call assert_equal('t', g:ExprOrder('c', 1) ? g:ExprOrder('t', 't') : g:ExprOrder('f', 'f'))
+    call assert_equal(['c', 't'], g:expr_order)
+    LET g:expr_order = []
+    call assert_equal(5, g:ExprOrder('a', 0) ?? g:ExprOrder('b', 5))
+    call assert_equal(['a', 'b'], g:expr_order)
+    LET g:expr_order = []
+    call assert_equal(7, g:ExprOrder('a', 7) ?? g:ExprOrder('b', 5))
+    call assert_equal(['a'], g:expr_order)
+  END
+  call v9.CheckLegacyAndVim9Success(lines)
+  unlet g:expr_order
+endfunc
+
 " Test for bitwise left and right shift (<< and >>)
 func Test_bitwise_shift()
   let lines =<< trim END
@@ -1188,6 +1265,13 @@ func Test_bitwise_shift()
       call assert_equal(0x7fffffffffffffff, -1 >> 1)
       call assert_equal(0x3fffffffffffffff, -1 >> 2)
       call assert_equal(0x1fffffffffffffff, -1 >> 3)
+      call assert_equal(0x7ffffffffffffffc, -8 >> 1)
+      call assert_equal(v:numbermin, 1 << 63)
+      call assert_equal(0, 1 << 64)
+      call assert_equal(1, v:numbermin >> 63)
+      VAR bits = 63
+      call assert_equal(v:numbermin, 1 << bits)
+      call assert_equal(1, v:numbermin >> bits)
     endif
     call assert_equal(0, val)
     #" multiple operators
