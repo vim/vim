@@ -2262,7 +2262,13 @@ do_unlet(char_u *name, int forceit)
 	}
 	hi = hash_find(ht, varname);
 	if (HASHITEM_EMPTY(hi))
-	    hi = find_hi_in_scoped_ht(name, &ht);
+	{
+	    dict_T *scoped_d = NULL;
+
+	    hi = find_hi_in_scoped_ht(name, &ht, &scoped_d);
+	    if (scoped_d != NULL)
+		d = scoped_d;
+	}
 	if (hi != NULL && !HASHITEM_EMPTY(hi))
 	{
 	    di = HI2DI(hi);
