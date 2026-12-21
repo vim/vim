@@ -463,4 +463,23 @@ func Test_partial_holder_cleared_during_call()
   call assert_false(exists('g:HeldPartial'))
 endfunc
 
+" The partial and function name stay valid when evaluating the call arguments
+" unlets the variable holding them (detected under ASan/valgrind).
+func Test_partial_unlet_in_arg_eval()
+  let res = []
+  let g:ArgPartial = function('add', [res])
+  call assert_equal([''], g:ArgPartial(execute('unlet g:ArgPartial')))
+  call assert_false(exists('g:ArgPartial'))
+
+  let res2 = []
+  let g:ArgPartial2 = function('add', [res2])
+  call g:ArgPartial2(execute('unlet g:ArgPartial2'))
+  call assert_equal([''], res2)
+  call assert_false(exists('g:ArgPartial2'))
+
+  let g:ArgFunc = function('empty')
+  call g:ArgFunc(execute('unlet g:ArgFunc'))
+  call assert_false(exists('g:ArgFunc'))
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
