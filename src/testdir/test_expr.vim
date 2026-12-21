@@ -1182,7 +1182,6 @@ func Test_string_interp()
   call v9.CheckDefAndScriptSuccess(lines)
 endfunc
 
-" Test for bitwise left and right shift (<< and >>)
 " Division and remainder truncate toward zero
 func Test_expr_divide_negative()
   let lines =<< trim END
@@ -1240,6 +1239,7 @@ func Test_expr_evaluation_order()
   unlet g:expr_order
 endfunc
 
+" Test for bitwise left and right shift (<< and >>)
 func Test_bitwise_shift()
   let lines =<< trim END
     call assert_equal(16, 1 << 4)
