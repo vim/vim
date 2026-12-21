@@ -1198,6 +1198,7 @@ ex_let(exarg_T *eap)
 	vim_strncpy(op, expr - len, len);
 	semsg(_(e_white_space_required_before_and_after_str_at_str),
 							       op, argend);
+	return;
     }
 
     if (eap->skip)
