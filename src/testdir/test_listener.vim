@@ -1070,4 +1070,31 @@ func Test_listener_add_one_arg_vim9()
   call v9.CheckScriptSuccess(lines)
 endfunc
 
+" Test that closing a popup window inside a listener callback does not use
+" freed listener_T, recorded_changes, or buf_T memory (detected under
+" ASan/valgrind).
+func Test_listener_close_popup_in_callback()
+  CheckFeature popupwin
+
+  let g:pop_id = popup_create(['a', 'b'], {})
+  let b = winbufnr(g:pop_id)
+  let g:second_called = 0
+  call listener_add({b, s, e, a, l -> execute('let g:second_called = 1')}, b)
+  call listener_add({b, s, e, a, l -> popup_close(g:pop_id)}, b)
+  call setbufline(b, 1, 'c')
+  call listener_flush(b)
+  call assert_equal(0, g:second_called)
+  call assert_false(bufexists(b))
+
+  " Also test via listener_add() triggering invoke_listeners()
+  let g:pop_id = popup_create(['a', 'b'], {})
+  let b = winbufnr(g:pop_id)
+  call listener_add({b, s, e, a, l -> popup_close(g:pop_id)}, b)
+  call setbufline(b, 1, 'd')
+  call assert_equal(0, listener_add({b, s, e, a, l -> 0}, b))
+  call assert_false(bufexists(b))
+
+  unlet g:pop_id g:second_called
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
