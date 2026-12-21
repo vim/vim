@@ -3709,6 +3709,42 @@ def Test_disassemble_methodcall()
   unlet g:instr
 enddef
 
+" Disassemble "base->(expr)(args)": the instructions for the arguments are
+" moved before the expression and the jump targets adjusted.
+def Test_disassemble_method_expr_jump()
+  var lines =<< trim END
+    vim9script
+    def Add(a: number, b: number): number
+      return a + b
+    enddef
+    def Sub(a: number, b: number): number
+      return a - b
+    enddef
+    def Fn(flag: bool): number
+      return 10->(flag ? Add : Sub)(flag ? 1 : 2)
+    enddef
+    g:instr = execute('disassemble Fn')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('<SNR>\d*_Fn\_s*' ..
+    'return 10->(flag ? Add : Sub)(flag ? 1 : 2)\_s*' ..
+    '0 PUSHNR 10\_s*' ..
+    '1 LOAD arg\[-1\]\_s*' ..
+    '2 JUMP_IF_FALSE -> 5\_s*' ..
+    '3 PUSHNR 1\_s*' ..
+    '4 JUMP -> 6\_s*' ..
+    '5 PUSHNR 2\_s*' ..
+    '6 LOAD arg\[-1\]\_s*' ..
+    '7 JUMP_IF_FALSE -> 10\_s*' ..
+    '8 PUSHFUNC "<80><fd>R\d\+_Add"\_s*' ..
+    '9 JUMP -> 11\_s*' ..
+    '10 PUSHFUNC "<80><fd>R\d\+_Sub"\_s*' ..
+    '11 PCALL (argc 2)\_s*' ..
+    '12 RETURN', g:instr)
+
+  unlet g:instr
+enddef
+
 " Disassemble instructions for ISN_JUMP_IF_ARG_NOT_SET
 def Test_disassemble_ifargnotset()
   var lines =<< trim END
