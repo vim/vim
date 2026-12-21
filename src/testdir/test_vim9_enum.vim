@@ -640,6 +640,19 @@ def Test_enum_basic()
 enddef
 
 " Test for type() and typename() of an enum {{{1
+" A "{" line in an enum body is not a block.
+def Test_enum_body_curly_brace()
+  var lines =<< trim END
+    vim9script
+    enum E
+      {
+      A
+      }
+    endenum
+  END
+  v9.CheckSourceFailure(lines, 'E1418: Invalid enum value declaration: {', 3)
+enddef
+
 def Test_enum_type()
   var lines =<< trim END
     vim9script

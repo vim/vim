@@ -519,6 +519,19 @@ def Test_class_header_syntax()
 enddef
 
 " Constructor names and arguments
+" A "{" line in a class body is not a block.
+def Test_class_body_curly_brace()
+  var lines =<< trim END
+    vim9script
+    class C
+      {
+        var x = 1
+      }
+    endclass
+  END
+  v9.CheckSourceFailure(lines, 'E1318: Not a valid command in a class: {', 3)
+enddef
+
 def Test_class_constructor_name_and_args()
   # Any method name starting with "new" is a constructor
   var lines =<< trim END
