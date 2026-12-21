@@ -84,7 +84,10 @@ num_modulus(varnumber_T n1, varnumber_T n2, int *failed)
 	if (failed != NULL)
 	    *failed = TRUE;
     }
-    return (n2 == 0) ? 0 : (n1 % n2);
+    // VARNUM_MIN % -1 would cause an FPE, the result is always zero
+    if (n2 == 0 || n2 == -1)
+	return 0;
+    return n1 % n2;
 }
 
 /*
