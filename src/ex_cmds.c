@@ -2275,16 +2275,20 @@ do_write(exarg_T *eap)
 	if (eap->cmdidx == CMD_saveas && alt_buf != NULL)
 	{
 	    buf_T	*was_curbuf = curbuf;
+	    bufref_T	alt_bufref;
 
+	    set_bufref(&alt_bufref, alt_buf);
 	    apply_autocmds(EVENT_BUFFILEPRE, NULL, NULL, FALSE, curbuf);
-	    apply_autocmds(EVENT_BUFFILEPRE, NULL, NULL, FALSE, alt_buf);
+	    if (bufref_valid(&alt_bufref))
+		apply_autocmds(EVENT_BUFFILEPRE, NULL, NULL, FALSE, alt_buf);
 #ifdef FEAT_EVAL
-	    if (curbuf != was_curbuf || aborting())
+	    if (curbuf != was_curbuf || !bufref_valid(&alt_bufref) || aborting())
 #else
-	    if (curbuf != was_curbuf)
+	    if (curbuf != was_curbuf || !bufref_valid(&alt_bufref))
 #endif
 	    {
-		// buffer changed, don't change name now
+		// buffer changed or alternate buffer was deleted, don't
+		// change name now
 		retval = FAIL;
 		goto theend;
 	    }
@@ -2305,11 +2309,14 @@ do_write(exarg_T *eap)
 	    buf_name_changed(curbuf);
 
 	    apply_autocmds(EVENT_BUFFILEPOST, NULL, NULL, FALSE, curbuf);
-	    apply_autocmds(EVENT_BUFFILEPOST, NULL, NULL, FALSE, alt_buf);
-	    if (!alt_buf->b_p_bl)
+	    if (bufref_valid(&alt_bufref))
 	    {
-		alt_buf->b_p_bl = TRUE;
-		apply_autocmds(EVENT_BUFADD, NULL, NULL, FALSE, alt_buf);
+		apply_autocmds(EVENT_BUFFILEPOST, NULL, NULL, FALSE, alt_buf);
+		if (bufref_valid(&alt_bufref) && !alt_buf->b_p_bl)
+		{
+		    alt_buf->b_p_bl = TRUE;
+		    apply_autocmds(EVENT_BUFADD, NULL, NULL, FALSE, alt_buf);
+		}
 	    }
 #ifdef FEAT_EVAL
 	    if (curbuf != was_curbuf || aborting())
