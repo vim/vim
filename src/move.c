@@ -3383,6 +3383,7 @@ pagescroll(int dir, long count, int half)
 	long curscount = count;
 	// Adjust count so as to not reveal end of buffer lines.
 	if (dir == FORWARD
+		    && !use_scrolloffpad()
 		    && (curwin->w_topline + curwin->w_height + count > buflen
 #ifdef FEAT_FOLDING
 							|| hasAnyFolding(curwin)
@@ -3395,6 +3396,18 @@ pagescroll(int dir, long count, int half)
 						    curwin->w_height + count);
 	    if (n < curwin->w_height + count)
 		count = n - curwin->w_height;
+	}
+
+	// Limit end of buffer scrolling to avoid scrolling more than the cursor will move.
+	if (dir == FORWARD
+		&& use_scrolloffpad()
+		&& (prev_lnum + count > buflen
+#ifdef FEAT_FOLDING
+		    || hasAnyFolding(curwin)
+#endif
+	   ))
+	{
+	    count = plines_m_win(curwin, prev_lnum + 1, buflen, count);
 	}
 
 	// (Try to) scroll the window unless already at the end of the buffer.
