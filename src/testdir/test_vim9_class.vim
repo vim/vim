@@ -9468,6 +9468,133 @@ def Test_const_class_object_variable()
   v9.CheckSourceFailure(lines, 'E1022: Type or initialization required', 3)
 enddef
 
+" Test for changing a final or const variable from a constructor.  Only an
+" object variable of the new object, using "this", can be changed.
+def Test_constructor_change_readonly_variable()
+  # Original report: the constructor of another class changes a static const
+  # class variable and a final and const object variable of another object.
+  var lines =<< trim END
+    vim9script
+
+    class Target
+      public static const SC: number = 100
+      public final fv: number = 300
+      public const cv: number = 400
+    endclass
+
+    class Other
+      def new(tgt: Target)
+        Target.SC = 111
+        tgt.fv = 333
+        tgt.cv = 444
+      enddef
+    endclass
+
+    var inst = Target.new()
+    var before = [Target.SC, inst.fv, inst.cv]
+    var o = Other.new(inst)
+    var after = [Target.SC, inst.fv, inst.cv]
+  END
+  v9.CheckSourceFailure(lines, 'E1409: Cannot change read-only variable "SC" in class "Target"', 1)
+
+  # Changing a final object variable of another object from the constructor
+  # of another class
+  lines =<< trim END
+    vim9script
+    class Target
+      public final fv: number = 300
+    endclass
+    class Other
+      def new(tgt: Target)
+        tgt.fv = 333
+      enddef
+    endclass
+    Other.new(Target.new())
+  END
+  v9.CheckSourceFailure(lines, 'E1409: Cannot change read-only variable "fv" in class "Target"', 1)
+
+  # Changing a const object variable of another object from the constructor
+  # of another class
+  lines =<< trim END
+    vim9script
+    class Target
+      public const cv: number = 400
+    endclass
+    class Other
+      def new(tgt: Target)
+        tgt.cv = 444
+      enddef
+    endclass
+    Other.new(Target.new())
+  END
+  v9.CheckSourceFailure(lines, 'E1409: Cannot change read-only variable "cv" in class "Target"', 1)
+
+  # Changing a final or const class variable from the constructor of the
+  # same class
+  for kw in ['final', 'const']
+    lines =<< trim eval END
+      vim9script
+      class A
+        static {kw} sv: number = 1
+        def new()
+          A.sv = 2
+        enddef
+      endclass
+      A.new()
+    END
+    v9.CheckSourceFailure(lines, 'E1409: Cannot change read-only variable "sv" in class "A"', 1)
+  endfor
+
+  # Changing a final or const object variable of another object of the same
+  # class from the constructor
+  for kw in ['final', 'const']
+    lines =<< trim eval END
+      vim9script
+      class A
+        {kw} v: number = 1
+        def new(other: A = null_object)
+          if other != null
+            other.v = 2
+          endif
+        enddef
+      endclass
+      A.new(A.new())
+    END
+    v9.CheckSourceFailure(lines, 'E1409: Cannot change read-only variable "v" in class "A"', 2)
+  endfor
+
+  # Changing a final or const object variable of the new object, also one
+  # defined in a parent class, works
+  lines =<< trim END
+    vim9script
+    class A
+      final fv: number = 1
+      const cv: number = 2
+      def new()
+        this.fv = 10
+        this.cv = 20
+      enddef
+      def newWith(this.fv, this.cv)
+      enddef
+    endclass
+    class B extends A
+      final bfv: number = 3
+      def new()
+        this.fv = 30
+        this.cv = 40
+        this.bfv = 50
+      enddef
+    endclass
+    var a = A.new()
+    assert_equal([10, 20], [a.fv, a.cv])
+    a = A.newWith(5, 6)
+    assert_equal([5, 6], [a.fv, a.cv])
+    var b = B.new()
+    assert_equal([30, 40, 50], [b.fv, b.cv, b.bfv])
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " Test for compiling class/object methods using :defcompile
 def Test_defcompile_class()
   # defcompile all the classes in the current script
