@@ -2135,6 +2135,44 @@ def Test_getqflist_return_type()
   d->assert_equal({items: []})
 enddef
 
+" The return type of a funcref or partial of a builtin function that depends
+" on the arguments
+def Test_typename_builtin_partial()
+  CheckFeature quickfix
+
+  # getqflist() returns a Dict when called with an argument, a List without
+  var lines =<< trim END
+    var F: func: dict<any> = function('getqflist', [{id: 0}])
+    assert_equal('func(): dict<any>', typename(F))
+    assert_equal(getqflist({id: 0}), F())
+    var G: func: dict<any> = function('getqflist')
+    assert_equal('func(?[unknown]): unknown', typename(G))
+    var H: func: list<dict<any>> = function('getqflist')
+    assert_equal(getqflist(), H())
+  END
+  v9.CheckSourceDefAndScriptSuccess(lines)
+
+  # The examples from the issue: getqflist() is declared to return
+  # dict<any> when called with an argument
+  lines =<< trim END
+    var F: func: list<any> = function('getqflist', [{id: 0}])
+  END
+  v9.CheckSourceDefExecAndScriptFailure(lines, 'E1012: Type mismatch; expected func(...): list<any> but got func(): dict<any>', 1)
+  lines =<< trim END
+    var F: func: dict<number> = function('getqflist', [{id: 0}])
+  END
+  v9.CheckSourceDefExecAndScriptFailure(lines, 'E1012: Type mismatch; expected func(...): dict<number> but got func(): dict<any>', 1)
+
+  # getloclist() returns a List with one argument and a Dict with two
+  lines =<< trim END
+    var L = function('getloclist', [0])
+    assert_equal('func(?[unknown]): unknown', typename(L))
+    var D = function('getloclist', [0, {id: 0}])
+    assert_equal('func(): dict<any>', typename(D))
+  END
+  v9.CheckSourceDefAndScriptSuccess(lines)
+enddef
+
 def Test_getreg()
   var lines = ['aaa', 'bbb', 'ccc']
   setreg('a', lines)
