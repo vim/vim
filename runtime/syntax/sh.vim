@@ -273,7 +273,7 @@ endif
 
 " Note that the following function can be invoked as many times as necessary
 " provided that (1) all its invocations occur before the handwritten syntax
-" items (viz "shOperator", "shRedir", "shQuickComment"), contained in the
+" items (viz "shCtrlOpr" etc., "shRedir", "shQuickComment"), contained in the
 " generated "sh*CmdArg*" items, are defined so that these items can then take
 " ":syn-priority" over the generic "\S" argument item (whereas other items are
 " to be queued in "s:todo" for later definition), AND (2) these constraints
@@ -309,12 +309,12 @@ fun! s:GenerateCmdOptAndArgItems(dict) abort
     call add(s:todo[0], 'syn match ' . cmdAnyRedir . ' "' . s:RedirectionHeadChars() . '" contained transparent contains=shRedir skipwhite nextgroup=@shRedirWordList,' . cmdAnyRedir . 'Word')
     call add(s:todo[0], 'syn match ' . cmdArgRedir . ' "\%(\\\=\d\+\)\=[<>]&" contained transparent contains=shRedir skipwhite nextgroup=@' . cmdArgsOnly . ',' . cmdArgRedir . 'FileDescriptor')
     call add(s:todo[0], 'syn match ' . cmdAnyRedir . ' "\%(\\\=\d\+\)\=[<>]&" contained transparent contains=shRedir skipwhite nextgroup=@' . cmdOptsArgs . ',' . cmdAnyRedir . 'FileDescriptor')
-    call add(s:todo[0], 'syn match ' . cmdArgRedir . 'FileDescriptor "\<\d\+" contained transparent contains=shFileDescriptor skipwhite nextgroup=shOperator,shQuickComment,@' . cmdArgsOnly)
-    call add(s:todo[0], 'syn match ' . cmdAnyRedir . 'FileDescriptor "\<\d\+" contained transparent contains=shFileDescriptor skipwhite nextgroup=shOperator,shQuickComment,@' . cmdOptsArgs)
-    call add(s:todo[0], 'syn match ' . cmdArgRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+" contained contains=shEscape skipwhite nextgroup=shOperator,shQuickComment,@' . cmdArgsOnly)
-    call add(s:todo[0], 'syn match ' . cmdAnyRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+" contained contains=shEscape skipwhite nextgroup=shOperator,shQuickComment,@' . cmdOptsArgs)
-    call add(s:todo[0], 'syn match ' . cmdArgRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+[&;|]" contained contains=shEscape,shOperator')
-    call add(s:todo[0], 'syn match ' . cmdAnyRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+[&;|]" contained contains=shEscape,shOperator')
+    call add(s:todo[0], 'syn match ' . cmdArgRedir . 'FileDescriptor "\<\d\+" contained transparent contains=shFileDescriptor skipwhite nextgroup=@shCtrlOprList2,shQuickComment,@' . cmdArgsOnly)
+    call add(s:todo[0], 'syn match ' . cmdAnyRedir . 'FileDescriptor "\<\d\+" contained transparent contains=shFileDescriptor skipwhite nextgroup=@shCtrlOprList2,shQuickComment,@' . cmdOptsArgs)
+    call add(s:todo[0], 'syn match ' . cmdArgRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+" contained contains=shEscape skipwhite nextgroup=@shCtrlOprList2,shQuickComment,@' . cmdArgsOnly)
+    call add(s:todo[0], 'syn match ' . cmdAnyRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+" contained contains=shEscape skipwhite nextgroup=@shCtrlOprList2,shQuickComment,@' . cmdOptsArgs)
+    call add(s:todo[0], 'syn match ' . cmdArgRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+[&;|]" contained contains=shEscape,@shCtrlOprList2')
+    call add(s:todo[0], 'syn match ' . cmdAnyRedir . 'Word "\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+[&;|]" contained contains=shEscape,@shCtrlOprList2')
 
     " Line continuation.
     call add(s:todo[1], 'syn match ' . cmdArgOnly . 'WrapLineOperator "\\$" contained transparent contains=shWrapLineOperator skipnl skipwhite nextgroup=@' . cmdArgsOnly)
@@ -330,8 +330,8 @@ fun! s:GenerateCmdOptAndArgItems(dict) abort
     exec 'syn match ' . itemGroup . ' "' . itemPattern . '" skipwhite nextgroup=@' . cmdOptsArgs
 
     exec 'syn cluster shStatementList add=' . itemGroup
-    exec 'syn cluster ' . cmdArgsOnly . ' contains=' . cmdArgOnly . ',shOperator,' . cmdArgRedir . ',' . cmdArgOnly . 'WrapLineOperator,shQuickComment'
-    exec 'syn cluster ' . cmdOptsArgs . ' contains=' . cmdOpt . ',' . cmdArg . ',shOperator,' . cmdAnyRedir . ',' . cmdArg . 'WrapLineOperator,shQuickComment'
+    exec 'syn cluster ' . cmdArgsOnly . ' contains=' . cmdArgOnly . ',@shCtrlOprList2,' . cmdArgRedir . ',' . cmdArgOnly . 'WrapLineOperator,shQuickComment'
+    exec 'syn cluster ' . cmdOptsArgs . ' contains=' . cmdOpt . ',' . cmdArg . ',@shCtrlOprList2,' . cmdAnyRedir . ',' . cmdArg . 'WrapLineOperator,shQuickComment'
 
     if !exists("g:skip_sh_syntax_inits")
         if has_key(a:dict, 'argGroup')
@@ -370,24 +370,26 @@ syn cluster shErrorList	contains=shDoError,shIfError,shInError,shCaseError,shEsa
 if exists("b:is_kornshell") || exists("b:is_bash")
     syn cluster ErrorList add=shDTestError
 endif
-syn cluster shArithParenList	contains=shArithmetic,shArithParen,shCaseEsac,shComment,shDeref,shDerefVarArray,shDo,shDerefSimple,shEscape,shExpr,shNumber,shOperator,shPosnParm,shExSingleQuote,shExDoubleQuote,shHereString,shSingleQuote,shDoubleQuote,@shStatementList,shVariable,shTest,shCtrlSeq,shSpecial,shParen,bashSpecialVariables,bashStatement,shIf,shFor
+syn cluster shArithParenList	contains=shArithmetic,shArithOpr,shArithParen,shCaseEsac,shComment,shDeref,shDerefVarArray,shDo,shDerefSimple,shEscape,shExpr,shNumber,shPosnParm,shExSingleQuote,shExDoubleQuote,shHereString,shSingleQuote,shDoubleQuote,@shStatementList,shVariable,shCtrlSeq,shSpecial,shParen,bashSpecialVariables,bashStatement,shIf,shFor
 syn cluster shArithList	contains=@shArithParenList,shParenError
 syn cluster shBracketExprList	contains=shCharClassOther,shCharClass,shCollSymb,shEqClass
 syn cluster shCaseEsacList	contains=shCaseStart,shCaseLabel,shCase,shCaseBar,shCaseIn,shComment,shDeref,shDerefSimple,shCaseCommandSub,shCaseExSingleQuote,shCaseSingleQuote,shCaseDoubleQuote,shCtrlSeq,@shErrorList,shStringSpecial,shCaseRange
-syn cluster shCaseList	contains=@shCommandSubList,shCaseEsac,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shComment,shDblBrace,shDo,shExpr,shFor,shHereDoc,shIf,shHereString,shRedir,shSetList,shSource,@shStatementList,shVariable,shCtrlSeq
+syn cluster shCaseList	contains=@shCommandSubList,shCaseEsac,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shComment,@shCtrlOprList3,shCtrlSeq,shDblBrace,shDo,shExpr,shFor,shHereDoc,shIf,shHereString,shRedir,shSetList,shSource,@shStatementList,shVariable
 if exists("b:is_kornshell") || exists("b:is_bash")
     syn cluster shCaseList	add=shForPP,shDblParen
 endif
-syn cluster shCommandSubList	contains=shArithmetic,shBracketExpr,shCmdParenRegion,shCommandSub,shComment,shCtrlSeq,shDeref,shDerefSimple,shDoubleQuote,shEscape,shExDoubleQuote,shExpr,shExSingleQuote,shHereDoc,shNumber,shOperator,shOption,shPosnParm,shHereString,shRedir,shSingleQuote,shSpecial,@shStatementList,shSubSh,shTest,shVariable,shNonComment
+syn cluster shCommandSubList	contains=shArithmetic,shBracketExpr,shCmdParenRegion,shCommandSub,shComment,@shCtrlOprList1,shCtrlSeq,shDeref,shDerefSimple,shDoubleQuote,shEscape,shExDoubleQuote,shExpr,shExSingleQuote,shHereDoc,shNumber,shOption,shPosnParm,shHereString,shRedir,shSingleQuote,shSpecial,@shStatementList,shSubSh,shTest,shVariable,shNonComment
+syn cluster shCtrlOprList1	contains=shCtrlOpr,shInvStatusOpr
+syn cluster shCtrlOprList2	contains=shCtrlOpr,shCaseClauseOpr
+syn cluster shCtrlOprList3	contains=shCtrlOpr,shCaseClauseOpr,shInvStatusOpr
 syn cluster shCurlyList	contains=shNumber,shComma,shDeref,shDerefSimple,shDerefSpecial
 " COMBAK: removing shEscape from shDblQuoteList fails ksh04:43 -- Jun 09, 2022: I don't see the problem with ksh04, so am reinstating shEscape
 syn cluster shDblQuoteList	contains=shArithmetic,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shDeref,shDerefSimple,shEscape,shPosnParm,shCtrlSeq,shSpecial,shSpecialDQ
 syn cluster shDerefList	contains=shDeref,shDerefSimple,shDerefVar,shDerefSpecial,shDerefWordError,shDerefPSR,shDerefPPS
 syn cluster shDerefVarList	contains=shDerefOffset,shDerefOp,shDerefVarArray,shDerefOpError
 syn cluster shEchoList	contains=shArithmetic,shBracketExpr,shCommandSub,shCommandSubBQ,shDerefVarArray,shSubshare,shValsub,shDeref,shDerefSimple,shEscape,shExSingleQuote,shExDoubleQuote,shSingleQuote,shDoubleQuote,shCtrlSeq,shEchoQuote,shNonComment
-syn cluster shExprList1	contains=shBracketExpr,shNumber,shOperator,shExSingleQuote,shExDoubleQuote,shSingleQuote,shDoubleQuote,shExpr,shDblBrace,shDeref,shDerefSimple,shCtrlSeq
-syn cluster shExprList2	contains=@shExprList1,@shCaseList,shTest,shFunctionNameAssignError
-" TODO: Populate "shArithOpr" with arithmetic operators.
+syn cluster shExprList1	contains=shBracketExpr,shCtrlOpr,shCtrlSeq,shDblBrace,shDeref,shDerefSimple,shExpr,shExSingleQuote,shExDoubleQuote,shNumber,shSingleQuote,shDoubleQuote
+syn cluster shExprList2	contains=@shExprList1,@shCaseList,shInvStatusOpr,shTest,shFunctionNameAssignError
 syn cluster shForList	contains=shArithmetic,shArithOpr,shDerefSimple,shDeref,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shNumber
 syn cluster shFunctionCmds	contains=shFor,shCaseEsac,shIf,shRepeat,shDblBrace,shDblParen
 if exists("b:is_ksh88") || exists("b:is_mksh")
@@ -398,7 +400,7 @@ else
     syn cluster shFunctionCmds	remove=shDblBrace,shDblParen
 endif
 syn cluster shFunctionDefList	contains=shDoError,shIfError,shFunctionKey,shFunctionOne,shFunctionThree,shFunctionCmdOne
-syn cluster shFunctionList	contains=shBracketExpr,@shCommandSubList,shCommandSubBQ,shCaseEsac,shComment,shDo,shExpr,shFor,shHereDoc,shIf,shOption,shHereString,shRedir,shSetList,shSource,@shStatementList,shVariable,shOperator,shCtrlSeq,@shFunctionDefList
+syn cluster shFunctionList	contains=shBracketExpr,@shCommandSubList,shCommandSubBQ,shCaseEsac,shComment,@shCtrlOprList1,shCtrlSeq,shDo,shExpr,shFor,@shFunctionDefList,shHereDoc,shIf,shOption,shHereString,shRedir,shSetList,shSource,@shStatementList,shVariable
 if exists("b:is_kornshell") || exists("b:is_bash")
     syn cluster shFunctionList	add=shRepeat,shDblBrace,shDblParen,shForPP
     " TODO: No syntax test.
@@ -407,17 +409,17 @@ endif
 syn cluster shHereBeginList	contains=@shCommandSubList
 syn cluster shHereList	contains=shBeginHere,shHerePayload
 syn cluster shHereListDQ	contains=shBeginHere,@shDblQuoteList,shHerePayload
-syn cluster shIdList	contains=shArithmetic,shCommandSub,shCommandSubBQ,shDerefVarArray,shSubshare,shValsub,shWrapLineOperator,shSetOption,shComment,shDeref,shDerefSimple,shHereString,shNumber,shOperator,shRedir,shExSingleQuote,shExDoubleQuote,shSingleQuote,shDoubleQuote,shExpr,shCtrlSeq,shStringSpecial,shAtExpr
+syn cluster shIdList	contains=shArithmetic,shCommandSub,shCommandSubBQ,@shCtrlOprList1,shDerefVarArray,shSubshare,shValsub,shWrapLineOperator,shSetOption,shComment,shDeref,shDerefSimple,shHereString,shNumber,shRedir,shExSingleQuote,shExDoubleQuote,shSingleQuote,shDoubleQuote,shExpr,shCtrlSeq,shStringSpecial,shAtExpr
 syn cluster shIfList	contains=@shLoopList,shDblBrace,shDblParen,@shFunctionDefList
-syn cluster shLoopList	contains=@shCaseList,@shErrorList,shCaseEsac,shConditional,shDblBrace,shExpr,shFor,shIf,shOption,shSet,@shStatementList,shTest
+syn cluster shLoopList	contains=@shCaseList,@shErrorList,shCaseEsac,shConditional,@shCtrlOprList1,shDblBrace,shExpr,shFor,shIf,shOption,shSet,@shStatementList,shTest
 if exists("b:is_kornshell") || exists("b:is_bash")
     syn cluster shLoopList	add=shForPP,shDblParen
 endif
-syn cluster shPPSLeftList	contains=shArithmetic,shBracketExpr,shCmdParenRegion,shCommandSub,shSubshare,shValsub,shCtrlSeq,shDeref,shDerefSimple,shDoubleQuote,shEscape,shExDoubleQuote,shExpr,shExSingleQuote,shHereDoc,shNumber,shOperator,shOption,shPosnParm,shHereString,shRedir,shSingleQuote,shSpecial,@shStatementList,shSubSh,shTest,shVariable
+syn cluster shPPSLeftList	contains=shArithmetic,shBracketExpr,shCmdParenRegion,shCommandSub,shSubshare,shValsub,shCtrlSeq,shDeref,shDerefSimple,shDoubleQuote,shEscape,shExDoubleQuote,shExpr,shExSingleQuote,shHereDoc,shNumber,shOption,shPosnParm,shHereString,shRedir,shSingleQuote,shSpecial,@shStatementList,shSubSh,shTest,shVariable
 syn cluster shPPSRightList	contains=shDeref,shDerefSimple,shEscape,shPosnParm
 syn cluster shRedirWordList	contains=shArithmetic,shCommandSub,shCommandSubBQ,shDeref,shDerefSimple,shSingleQuote,shDoubleQuote
 syn cluster shStatementList	contains=shStatement
-syn cluster shSubShList	contains=shBracketExpr,@shCommandSubList,shCommandSubBQ,shSubshare,shValsub,shCaseEsac,shCommandSub,shComment,shDo,shExpr,shFor,shIf,shHereString,shRedir,shSetList,shSource,@shStatementList,shVariable,shCtrlSeq,shOperator,shFunctionNameAssignError
+syn cluster shSubShList	contains=shBracketExpr,@shCommandSubList,shCommandSubBQ,shSubshare,shValsub,shCaseEsac,shCommandSub,shComment,@shCtrlOprList1,shCtrlSeq,shDo,shExpr,shFor,shFunctionNameAssignError,shIf,shHereString,shRedir,shSetList,shSource,@shStatementList,shVariable
 syn cluster shTestList	contains=shArithmetic,shBracketExpr,shCommandSub,shCommandSubBQ,shSubshare,shValsub,shCtrlSeq,shDeref,shDerefSimple,shDoubleQuote,shSpecialDQ,shExDoubleQuote,shExpr,shExSingleQuote,shNumber,shSingleQuote,shTest,shTestOpr
 syn cluster shNoZSList	contains=shSpecialNoZS
 
@@ -478,27 +480,12 @@ syn region shSubSh transparent matchgroup=shSubShRegion start="[^(]\zs(" end=")"
 syn region shExpr	matchgroup=shRange start="\[\s\@=" skip=+\\\\\|\\$\|\[+ end="\]" contains=@shTestList,shSpecial
 syn region shNoQuote	start='\S'	skip='\%(\\\\\)*\\.'	end='\ze\s' end="\ze['"]"	contained contains=shBracketExpr,shDerefSimple,shDeref,shEscape
 syn match  shAstQuote	contained	'\*\ze"'	nextgroup=shString
-syn match  shTestOpr	contained	"!"	skipwhite nextgroup=shTestOpr,shTestDoubleQuote,shTestSingleQuote
-syn match  shTestOpr	contained	"-\a\>"	skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
-syn match  shTestOpr	contained	"\\\=[<>]"	contains=shEscape skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
-if exists("b:is_kornshell") || exists("b:is_bash")
-    syn match  shTestOpr	contained	"-\%(e[fq]\|g[et]\|l[et]\|n[et]\|ot\)\>" skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
-    syn match   shTestOpr	contained	"\s\@1<=\%(!=\|==\=\)\s\@=" skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote,shTestPattern
-else
-    syn match  shTestOpr	contained	"-\%(eq\|g[et]\|l[et]\|ne\)\>" skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
-    syn match   shTestOpr	contained	"\s\@1<=\%(!=\|=\)\s\@=" skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote,shTestPattern
-endif
-if exists("b:is_kornshell") || exists("b:is_bash")
-    syn match   shDblBraceOpr	contained	"&&"	skipwhite skipnl nextgroup=shTestDoubleQuote,shTestSingleQuote
-    syn match   shDblBraceOpr	contained	"||"	skipwhite skipnl nextgroup=shTestDoubleQuote,shTestSingleQuote
-    syn match   shDblBraceOpr	contained	"=\~"	skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote,shTestPattern
-endif
 syn match  shTestPattern	contained	'\w\+'
 syn region shTestDoubleQuote	contained	start='\%(\%(\\\\\)*\\\)\@<!"' skip=+\\\\\|\\"+ end='"'	contains=shDeref,shDerefSimple,shDerefSpecial
 syn match  shTestSingleQuote	contained	'\\.'	contains=shEscape nextgroup=shTestSingleQuote
 syn match  shTestSingleQuote	contained	"'[^']*'"
 if exists("b:is_kornshell") || exists("b:is_bash")
-    syn region  shDblBrace matchgroup=Delimiter start="\[\[\s\@="	skip=+\%(\\\\\)*\\$+ end="\]\]"	contains=shAstQuote,shNoQuote,shDblBraceOpr,shComment,@shTestList
+    syn region  shDblBrace matchgroup=Delimiter start="\[\[\s\@="	skip=+\%(\\\\\)*\\$+ end="\]\]"	contains=shAstQuote,shNoQuote,shComment,shDblBraceOpr,@shTestList
     syn region  shDblParen matchgroup=Delimiter start="(("	skip=+\%(\\\\\)*\\$+ end="))"	contains=@shArithList,shComment
 endif
 
@@ -675,10 +662,41 @@ syn match   shSpecialNxt	contained	"\\[\\"'`$()#]"
 
 " Operators: {{{1
 " ==========
-syn match   shOperator	"!\|<<\|>>"		contained
-syn match   shOperator	"[&;|][&;|]\="		contained nextgroup=shQuickComment
-syn match   shOperator	"[-=/*+%]\=="		skipwhite nextgroup=shPattern
-syn match   shPattern	"\<\S\+\())\)\@="	contained contains=shExSingleQuote,shSingleQuote,shExDoubleQuote,shDoubleQuote,shDeref
+" Control operators.
+if exists("b:is_kornshell")
+    syn match   shCtrlOpr	";\|&&\=\||[|&]\="	nextgroup=shQuickComment
+    syn match   shCaseClauseOpr	";[;&]"	contained nextgroup=shQuickComment
+elseif exists("b:is_bash")
+    syn match   shCtrlOpr	";\|&&\=\||[|&]\="	nextgroup=shQuickComment
+    syn match   shCaseClauseOpr	";;&\|;[;&]"	contained nextgroup=shQuickComment
+else
+    syn match   shCtrlOpr	";\|&&\=\|||\="	nextgroup=shQuickComment
+    syn match   shCaseClauseOpr	";[;&]"	contained nextgroup=shQuickComment
+endif
+syn match   shInvStatusOpr	"!\ze\s"	skipwhite nextgroup=shStatement
+" Operators supported in arithmetic contexts.
+if exists("b:is_kornshell") || exists("b:is_bash")
+    syn match   shArithOpr	"++\=\|--\=\|&[&=]\=\||[|=]\=\|\*\*\=\|<<=\|>>=\|<[<=]\=\|>[>=]\=\|==\=\|!=\=\|[?:~^/%,]\|[^*/%+-]\=="	contained
+else
+    syn match   shArithOpr	"++\=\|--\=\|&[&=]\=\||[|=]\=\|<<=\|>>=\|<[<=]\=\|>[>=]\=\|==\=\|!=\=\|[?:~^*/%]\|[^*/%+-]\=="	contained
+endif
+" Operators supported in "test" and "[" and "[[".
+syn match   shTestOpr	"!"	contained skipwhite nextgroup=shTestOpr,shTestDoubleQuote,shTestSingleQuote
+syn match   shTestOpr	"-\a\>"	contained skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
+syn match   shTestOpr	"\\\=[<>]"	contained contains=shEscape skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
+if exists("b:is_kornshell") || exists("b:is_bash")
+    syn match   shTestOpr	"-\%(e[fq]\|g[et]\|l[et]\|n[et]\|ot\)\>"	contained skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
+    syn match   shTestOpr	"\s\@1<=\%(!=\|==\=\)\s\@="	contained skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote,shTestPattern
+else
+    syn match   shTestOpr	"-\%(eq\|g[et]\|l[et]\|ne\)\>"	contained skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
+    syn match   shTestOpr	"\s\@1<=\%(!=\|=\)\s\@="	contained skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote
+endif
+" Additional operators supported in "[[".
+if exists("b:is_kornshell") || exists("b:is_bash")
+    syn match   shDblBraceOpr	"&&"	contained skipwhite skipnl nextgroup=shTestDoubleQuote,shTestSingleQuote
+    syn match   shDblBraceOpr	"||"	contained skipwhite skipnl nextgroup=shTestDoubleQuote,shTestSingleQuote
+    syn match   shDblBraceOpr	"=\~"	contained skipwhite nextgroup=shTestDoubleQuote,shTestSingleQuote,shTestPattern
+endif
 
 " File Redirection: {{{1
 "==================
@@ -719,8 +737,8 @@ endif
 if exists("b:is_ksh93") || exists("b:is_bash")
     syn region      shVarFileDescriptor	matchgroup=Delimiter start="{" end="}"	contained
 endif
-syn match      shRedirWord	"\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+"	contained	contains=shEscape	skipwhite	nextgroup=shOperator,shQuickComment
-syn match      shRedirWord	"\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+[&;|]"	contained	contains=shEscape,shOperator
+syn match      shRedirWord	"\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+"	contained	contains=shEscape	skipwhite	nextgroup=@shCtrlOprList2,shQuickComment
+syn match      shRedirWord	"\%#=1\%(\%(\.\=\.\=/\=\%(\k\+\|\\.\)\)\@>\)\+[&;|]"	contained	contains=shEscape,@shCtrlOprList2
 " Guard against word tearing between "shCtrlSeq" & "shRedir", e.g. \1234>out.
 syn match      shNonFileDescriptor	"\\\=\d\+"	contained	contains=shCtrlSeq
 syn match      shFileDescriptor	"\<\d\+"	contained
@@ -787,6 +805,7 @@ elseif (exists("b:is_kornshell") && !exists("b:is_ksh88"))
     syn cluster shArrayValueList	contains=shArithmetic,shArithParen,shCommandSub,shDeref,shDerefSimple,shEscape,shExpr,shNumber,shExSingleQuote,shExDoubleQuote,shSingleQuote,shDoubleQuote,shSpecial,shParen,kshSpecialVariables,shParenError
     syn region  shArrayRegion	contained matchgroup=shShellVariables start="(" skip='\\\\\|\\.' end=")" contains=@shArrayValueList,shArrayValue,shComment,shArrayRegion
 endif
+syn match   shPattern	"\<\S\+\())\)\@="	contained contains=shExSingleQuote,shSingleQuote,shExDoubleQuote,shDoubleQuote,shDeref
 if exists("b:is_bash") || exists("b:is_kornshell")
     syn match shVariable	"\<\h\w*\%(\[..\{-}\]\)\=\ze\%([|^&*/%+-]\|[<^]<\|[>^]>\)\=="	contains=shDerefVarArray nextgroup=shVarAssign
     syn match shVarAssign	contained	"\%([|^&*/%+-]\|[<^]<\|[>^]>\)\=="	nextgroup=shArrayRegion,shPattern,shDeref,shDerefSimple,shDoubleQuote,shExDoubleQuote,shSingleQuote,shExSingleQuote,shVar
@@ -1067,18 +1086,18 @@ if !exists("skip_sh_syntax_inits")
     hi def link shCaseCommandSub	shCommandSub
     hi def link shCaseDoubleQuote	shDoubleQuote
     hi def link shCaseIn	shConditional
-    hi def link shQuote	shOperator
+    hi def link shQuote	shCtrlOpr
     hi def link shCaseSingleQuote	shSingleQuote
     hi def link shCaseStart	shConditional
     hi def link shCmdSubRegion	shShellVariables
     hi def link shColon	shComment
-    hi def link shDblBraceOpr	shOperator
-    hi def link shDerefOp	shOperator
+    hi def link shDblBraceOpr	shTestOpr
+    hi def link shDerefOp	shCtrlOpr
     hi def link shDerefPOL	shDerefOp
     hi def link shDerefPPS	shDerefOp
     hi def link shDerefPSR	shDerefOp
     hi def link shDeref	shShellVariables
-    hi def link shDerefDelim	shOperator
+    hi def link shDerefDelim	shCtrlOpr
     hi def link shDerefSimple	shDeref
     hi def link shDerefSpecial	shDeref
     hi def link shDerefString	shDoubleQuote
@@ -1105,15 +1124,15 @@ if !exists("skip_sh_syntax_inits")
     hi def link shPosnParm	shShellVariables
     hi def link shQuickComment	shComment
     hi def link shBQComment	shComment
-    hi def link shRange	shOperator
-    hi def link shRedir	shOperator
-    hi def link shSetListDelim	shOperator
+    hi def link shRange	shCtrlOpr
+    hi def link shRedir	shCtrlOpr
+    hi def link shSetListDelim	shCtrlOpr
     hi def link shSetOption	shOption
     hi def link shSingleQuote	shString
-    hi def link shSource	shOperator
+    hi def link shSource	shCtrlOpr
     hi def link shStringSpecial	shSpecial
     hi def link shSpecialStart	shSpecial
-    hi def link shSubShRegion	shOperator
+    hi def link shSubShRegion	shCtrlOpr
     hi def link shTest	shStatement
     hi def link shTestOpr	shConditional
     hi def link shTestPattern	shString
@@ -1121,7 +1140,7 @@ if !exists("skip_sh_syntax_inits")
     hi def link shTestSingleQuote	shString
     hi def link shTouch	shStatement
     hi def link shVariable	shSetList
-    hi def link shWrapLineOperator	shOperator
+    hi def link shWrapLineOperator	shCtrlOpr
 
     if exists("b:is_bash")
         hi def link bashAdminStatement	shStatement
@@ -1155,18 +1174,21 @@ if !exists("skip_sh_syntax_inits")
         ShLinkSynErrGroup hi def link shDTestError		Error
     endif
 
+    hi def link shArithOpr		Operator
     hi def link shArithmetic		Special
     hi def link shBracketExprDelim		Delimiter
     hi def link shCharClass		Identifier
     hi def link shCollSymb		shCharClass
     hi def link shEqClass		shCharClass
     hi def link shSnglCase		Statement
+    hi def link shCaseClauseOpr		shCtrlOpr
     hi def link shCommandSub		Special
     hi def link shCommandSubBQ		shCommandSub
     hi def link shSubshare		shCommandSub
     hi def link shValsub		shCommandSub
     hi def link shComment		Comment
     hi def link shConditional		Conditional
+    hi def link shCtrlOpr		Operator
     hi def link shCtrlSeq		Special
     hi def link shExprRegion		Delimiter
     hi def link shFunctionKey		Keyword
@@ -1179,9 +1201,9 @@ if !exists("skip_sh_syntax_inits")
     hi def link shFunctionCmdTwo	shFunctionOne
     hi def link shFunctionExprRegion	shExprRegion
     hi def link shFunctionSubShRegion	shSubShRegion
+    hi def link shInvStatusOpr		shCtrlOpr
     hi def link shNamespaceOne		Function
     hi def link shNumber		Number
-    hi def link shOperator		Operator
     hi def link shRepeat		Repeat
     hi def link shSet		Statement
     hi def link shSetList		Identifier

@@ -1,9 +1,10 @@
 #!/bin/dash
+# VIM_TEST_SETUP highlight link shArithOpr NonText
 # VIM_TEST_SETUP highlight link shColonCmdArgOnly Todo
 # VIM_TEST_SETUP highlight link shColonCmdArg Todo
 # VIM_TEST_SETUP highlight link shEchoCmdArgOnly Todo
 # VIM_TEST_SETUP highlight link shEchoCmdArg Todo
-# VIM_TEST_SETUP highlight link shOperator Visual
+# VIM_TEST_SETUP highlight link shCtrlOpr Visual
 # VIM_TEST_SETUP highlight link shCaseCommandSub NONE
 # VIM_TEST_SETUP highlight link shCommandSubBQ NONE
 # VIM_TEST_SETUP highlight link shCommandSubBQ1 NONE
@@ -12,7 +13,6 @@
 # VIM_TEST_SETUP highlight link shCommandSubBQ15 NONE
 # VIM_TEST_SETUP highlight link shCommandSubBQ31 NONE
 # VIM_TEST_SETUP highlight link shQuote NONE
-
 
 
 

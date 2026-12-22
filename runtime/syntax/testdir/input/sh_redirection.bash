@@ -1,7 +1,7 @@
 #!/bin/bash
+# VIM_TEST_SETUP highlight link shCtrlOpr Delimiter
 # VIM_TEST_SETUP highlight link shFileDescriptor Visual
 # VIM_TEST_SETUP highlight link shNonFileDescriptor NonText
-# VIM_TEST_SETUP highlight link shOperator Delimiter
 # VIM_TEST_SETUP highlight link shRedir Todo
 # VIM_TEST_SETUP highlight link shRedirWord Visual
 # VIM_TEST_SETUP highlight link shVarFileDescriptor Visual

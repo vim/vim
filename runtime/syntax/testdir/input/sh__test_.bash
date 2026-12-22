@@ -1,6 +1,6 @@
 #!/bin/bash
+# VIM_TEST_SETUP highlight link shArithOpr NonText
 # VIM_TEST_SETUP highlight link shTestOpr Todo
-
 
 
 test -a .; test -b .; test -c .; test -d .; test -e .;  test -f .
