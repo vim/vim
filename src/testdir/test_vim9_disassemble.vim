@@ -1890,6 +1890,67 @@ def Test_disassemble_for_loop_unpack()
         instr)
 enddef
 
+def s:ForLoopUnpackRest(rows: list<list<number>>, arows: list<any>)
+  for [a; rest] in rows
+    echo rest[0]
+  endfor
+  for [a; rest] in arows
+    echo rest[0]
+    rest->add(1)
+  endfor
+enddef
+
+" The variable after the semicolon has the type of the unpacked item: for
+" "list<list<number>>" it is a List, for "list<any>" it can also be a Tuple,
+" thus the List instructions must not be used.
+def Test_disassemble_for_loop_unpack_rest()
+  var instr = execute('disassemble ForLoopUnpackRest')
+  assert_match('ForLoopUnpackRest\_s*' ..
+        'for \[a; rest\] in rows\_s*' ..
+        '\d\+ STORE -1 in $0\_s*' ..
+        '\d\+ LOAD arg\[-2\]\_s*' ..
+        '\d\+ FOR $0 -> 11\_s*' ..
+        '\d\+ UNPACK 2 semicolon\_s*' ..
+        '\d\+ STORE $2\_s*' ..
+        '\d\+ STORE $3\_s*' ..
+
+        'echo rest\[0\]\_s*' ..
+        '\d\+ LOAD $3\_s*' ..
+        '\d\+ PUSHNR 0\_s*' ..
+        '\d\+ LISTINDEX\_s*' ..
+        '\d\+ ECHO 1\_s*' ..
+
+        'endfor\_s*' ..
+        '\d\+ JUMP -> 2\_s*' ..
+        '\d\+ DROP\_s*' ..
+
+        'for \[a; rest\] in arows\_s*' ..
+        '\d\+ STORE -1 in $4\_s*' ..
+        '\d\+ LOAD arg\[-1\]\_s*' ..
+        '\d\+ FOR $4 -> 27\_s*' ..
+        '\d\+ UNPACK 2 semicolon\_s*' ..
+        '\d\+ STORE $6\_s*' ..
+        '\d\+ STORE $7\_s*' ..
+
+        'echo rest\[0\]\_s*' ..
+        '\d\+ LOAD $7\_s*' ..
+        '\d\+ PUSHNR 0\_s*' ..
+        '\d\+ ANYINDEX\_s*' ..
+        '\d\+ ECHO 1\_s*' ..
+
+        'rest->add(1)\_s*' ..
+        '\d\+ LOAD $7\_s*' ..
+        '\d\+ PUSHNR 1\_s*' ..
+        '\d\+ BCALL add(argc 2)\_s*' ..
+        '\d\+ DROP\_s*' ..
+
+        'endfor\_s*' ..
+        '\d\+ JUMP -> 14\_s*' ..
+        '\d\+ DROP\_s*' ..
+        '\d\+ RETURN void',
+        instr)
+enddef
+
 def s:ForLoopContinue()
   for nr in [1, 2]
     try
