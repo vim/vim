@@ -1,4 +1,4 @@
-*usr_02.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
+*usr_02.txt*	For Vim version 9.2.  Last change: 2026 Dec 22
 
 
 		     VIM USER MANUAL	by Bram Moolenaar

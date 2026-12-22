@@ -1,4 +1,4 @@
-*vim9.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
+*vim9.txt*	For Vim version 9.2.  Last change: 2026 Dec 22
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -4951,10 +4951,6 @@ demonstrate many of those type-checking errors:
 		|E1212|: Bool required for argument {nr}
 	For a list of legacy Vim script builtin function errors see
 	|builtin-functions-errors|.
-							*E1227* *E1252*
-	The following errors were superseded by |E1530| and |E1253|:
-		E1227: List or Dictionary required for argument {nr}
-		E1252: String, List or Blob required for argument {nr}
 
 
 Categories of variables, defaults and null handling ~

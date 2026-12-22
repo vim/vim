@@ -1,4 +1,4 @@
-*eval.txt*	For Vim version 9.2.  Last change: 2026 Dec 06
+*eval.txt*	For Vim version 9.2.  Last change: 2026 Dec 22
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -993,14 +993,13 @@ Functions that can be used with a Dictionary (see |dict-functions|):
 	|deepcopy()| first) to keep the original dictionary as-is.
 
 							*E715*
-In legacy Vim script, when a dictionary is required and another type is
-provided E715 or another error may be given.  In Vim9 script, |E1206| or
-another error is given.  Examples:
+When a dictionary specifically is required but another type is provided, E715
+is given in legacy Vim script.  In Vim9 script, |E1206| is given.  Examples:
 >vim
-	echo getqflist(1)
+	echo getqflist([1])
 	" E715: Dictionary required
 	" {}
-	vim9cmd echo getqflist(1)
+	vim9cmd echo getqflist([1])
 	" E1206: Dictionary required for argument 1
 <
 
