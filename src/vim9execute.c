@@ -5959,6 +5959,12 @@ exec_instructions(ectx_T *ectx)
 		    n = tv_get_number_chk(tv2, &error);
 		    if (error)
 			goto on_error;
+		    if (n < 0 || n > 255)
+		    {
+			SOURCING_LNUM = iptr->isn_lnum;
+			semsg(_(e_invalid_value_for_blob_nr), n);
+			goto on_error;
+		    }
 		    ga_append(&b->bv_ga, (int)n);
 		    --ectx->ec_stack.ga_len;
 		}

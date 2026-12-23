@@ -401,6 +401,21 @@ func Test_blob_add()
   call assert_equal(0z001133, b)
   call assert_equal(1, add(test_null_blob(), 0x22))
 
+  for v in [256, -1, 0x100000001]
+    let lines =<< trim eval END
+      VAR b = 0z0011
+      call add(b, {v})
+    END
+    call v9.CheckLegacyAndVim9Failure(lines,
+          \ printf('E1239: Invalid value for blob: 0x%X', v))
+  endfor
+  " compiled add() of a Blob variable
+  let lines =<< trim END
+    var b: blob = 0z0011
+    add(b, 256)
+  END
+  call v9.CheckDefExecFailure(lines, 'E1239: Invalid value for blob: 0x100', 2)
+
   let lines =<< trim END
       VAR b = 0z0011
       call add(b, [9])
@@ -571,6 +586,41 @@ func Test_blob_filter()
   END
   call v9.CheckLegacyAndVim9Success(lines)
   call assert_fails('echo filter(0z10, "a10")', 'E121:')
+
+  " A callback that unlocks the Blob and empties it.  Only detected with
+  " ASan.
+  let g:fb = 0z0011223344
+  func s:Shrink(i, v)
+    unlockvar g:fb
+    if len(g:fb) > 0
+      call remove(g:fb, 0, len(g:fb) - 1)
+    endif
+    return 0
+  endfunc
+  call filter(g:fb, function('s:Shrink'))
+  call assert_equal(0z, g:fb)
+  call assert_equal(0, islocked('g:fb'))
+  delfunc s:Shrink
+
+  " A callback that unlocks the Blob and appends to it: only the bytes that
+  " were there at the start are visited, the added ones are kept.
+  for F in ['map', 'filter']
+    let g:fb = 0z1122
+    let g:calls = 0
+    func s:Grow(i, v)
+      let g:calls += 1
+      if g:calls < 100
+        unlockvar g:fb
+        call add(g:fb, 0x22)
+      endif
+      return a:v
+    endfunc
+    call call(F, [g:fb, function('s:Grow')])
+    call assert_equal(2, g:calls, F)
+    call assert_equal(0z11222222, g:fb, F)
+    delfunc s:Grow
+  endfor
+  unlet g:fb g:calls
 endfunc
 
 " map() item in blob
@@ -587,6 +637,15 @@ func Test_blob_map()
   END
   call v9.CheckLegacyAndVim9Failure(lines, 'E978:')
   call assert_fails('echo map(0z10, "a10")', 'E121:')
+
+  " a value outside 0-255 is an error
+  call v9.CheckLegacyAndVim9Failure(['VAR b = 0z0011', 'call map(b, "256")'],
+        \ 'E1239: Invalid value for blob: 0x100')
+  call v9.CheckLegacyAndVim9Failure(['VAR b = 0z0011', 'call mapnew(b, "-1")'],
+        \ 'E1239: Invalid value for blob: 0xFFFFFFFFFFFFFFFF')
+  let b = 0z0011
+  silent! call map(b, '256')
+  call assert_equal(0z0011, b)
 endfunc
 
 func Test_blob_index()
@@ -622,13 +681,20 @@ func Test_blob_insert()
       VAR b = 0zDEADBEEF
       call insert(b, -1)
   END
-  call v9.CheckLegacyAndVim9Failure(lines, 'E475:')
+  call v9.CheckLegacyAndVim9Failure(lines, 'E1239: Invalid value for blob: 0xFFFFFFFFFFFFFFFF')
 
   let lines =<< trim END
       VAR b = 0zDEADBEEF
       call insert(b, 257)
   END
-  call v9.CheckLegacyAndVim9Failure(lines, 'E475:')
+  call v9.CheckLegacyAndVim9Failure(lines, 'E1239: Invalid value for blob: 0x101')
+
+  " the value is checked before it is stored in an int
+  let lines =<< trim END
+    VAR b = 0zDEADBEEF
+    call insert(b, 0x100000000)
+  END
+  call v9.CheckLegacyAndVim9Failure(lines, 'E1239: Invalid value for blob: 0x100000000')
 
   let lines =<< trim END
       VAR b = 0zDEADBEEF
