@@ -94,6 +94,21 @@ def Test_interface_basics()
   END
   v9.CheckSourceFailure(lines, 'E1065: Command cannot be shortened: endint', 3)
 
+  # "endinterface" must be present
+  lines =<< trim END
+    vim9script
+    interface Something
+  END
+  v9.CheckSourceFailure(lines, 'E1420: Missing :endinterface', 3)
+
+  # Only the complete word "endinterface" should be recognized
+  lines =<< trim END
+    vim9script
+    interface Something
+    endinterfaces
+  END
+  v9.CheckSourceFailure(lines, 'E1345: Not a valid command in an interface: endinterfaces', 3)
+
   # Additional commands after "interface name"
   lines =<< trim END
     vim9script

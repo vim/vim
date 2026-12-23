@@ -60,6 +60,21 @@ def Test_class_basic()
   END
   v9.CheckSourceFailure(lines, 'E1065: Command cannot be shortened: endcla', 3)
 
+  # "endclass" must be present
+  lines =<< trim END
+    vim9script
+    class Something
+  END
+  v9.CheckSourceFailure(lines, 'E1420: Missing :endclass', 3)
+
+  # Only the complete word "endclass" should be recognized
+  lines =<< trim END
+    vim9script
+    class Something
+    endclasses
+  END
+  v9.CheckSourceFailure(lines, 'E1318: Not a valid command in a class: endclasses', 3)
+
   # Additional words after "endclass"
   lines =<< trim END
     vim9script
