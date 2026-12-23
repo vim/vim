@@ -2183,7 +2183,12 @@ compile_lhs_set_oc_member_type(
 	return FAIL;
     }
 
-    if (!IS_CONSTRUCTOR_METHOD(cctx->ctx_ufunc)
+    // A constructor can set a final or const object variable of the new
+    // object, using "this", but not a class variable or a variable of
+    // another object.
+    int is_this = is_object && lhs->lhs_varlen == 4
+				    && STRNCMP(var_start, "this", 4) == 0;
+    if (!(IS_CONSTRUCTOR_METHOD(cctx->ctx_ufunc) && is_this)
 	    && oc_var_check_ro(cl, m))
 	return FAIL;
 
