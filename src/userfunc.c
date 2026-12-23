@@ -7589,7 +7589,7 @@ get_current_funccal_dict(hashtab_T *ht)
  * Search hashitem in parent scope.
  */
     hashitem_T *
-find_hi_in_scoped_ht(char_u *name, hashtab_T **pht)
+find_hi_in_scoped_ht(char_u *name, hashtab_T **pht, dict_T **pdict)
 {
     funccall_T	*old_current_funccal = current_funccal;
     hashtab_T	*ht;
@@ -7610,6 +7610,8 @@ find_hi_in_scoped_ht(char_u *name, hashtab_T **pht)
 	    if (!HASHITEM_EMPTY(hi))
 	    {
 		*pht = ht;
+		if (pdict != NULL)
+		    *pdict = get_current_funccal_dict(ht);
 		break;
 	    }
 	}
