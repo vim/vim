@@ -1170,4 +1170,17 @@ func Test_delete_redefine_running_funcref()
   delfunc s:SelfDelete
 endfunc
 
+" Test that adding more :defer calls during deferred execution (reallocating
+" fc_defer) does not use freed memory (detected under ASan/valgrind).
+func Test_defer_adds_more_defers()
+  let g:defer_count = 0
+  func s:AddManyDefers()
+    defer execute('for i in range(11) | defer execute("let g:defer_count += 1") | endfor')
+  endfunc
+  call s:AddManyDefers()
+  call assert_equal(11, g:defer_count)
+  unlet g:defer_count
+  delfunc s:AddManyDefers
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab

@@ -6875,14 +6875,15 @@ theend:
     static void
 handle_defer_one(funccall_T *funccal)
 {
-    int	    idx;
-
-    for (idx = funccal->fc_defer.ga_len - 1; idx >= 0; --idx)
+    while (funccal->fc_defer.ga_len > 0)
     {
-	defer_T	    *dr = ((defer_T *)funccal->fc_defer.ga_data) + idx;
+	// Pop the entry by value so that calling the deferred function can
+	// add more ":defer" entries (reallocating fc_defer) or re-enter
+	// handle_defer_one() without invalidating "dr" or "dr.dr_argvars".
+	defer_T	    dr = ((defer_T *)funccal->fc_defer.ga_data)
+						[--funccal->fc_defer.ga_len];
 
-	if (dr->dr_name == NULL)
-	    // already being called, can happen if function does ":qa"
+	if (dr.dr_name == NULL)
 	    continue;
 
 	funcexe_T   funcexe;
@@ -6892,8 +6893,19 @@ handle_defer_one(funccall_T *funccal)
 	typval_T    rettv;
 	rettv.v_type = VAR_UNKNOWN;	// clear_tv() uses this
 
-	char_u *name = dr->dr_name;
-	dr->dr_name = NULL;
+	int	    pushed = 0;
+	if (get_vim_var_nr(VV_TESTING))
+	{
+	    if (funcargs.ga_itemsize == 0)
+		ga_init2(&funcargs, sizeof(typval_T *), 50);
+	    for (int i = 0; i < dr.dr_argcount; ++i)
+		if (ga_grow(&funcargs, 1) == OK)
+		{
+		    ((typval_T **)funcargs.ga_data)[funcargs.ga_len++] =
+							      &dr.dr_argvars[i];
+		    ++pushed;
+		}
+	}
 
 	// If the deferred function is called after an exception, then only the
 	// first statement in the function will be executed (because of the
@@ -6903,14 +6915,16 @@ handle_defer_one(funccall_T *funccal)
 	exception_state_save(&estate);
 	exception_state_clear();
 
-	call_func(name, -1, &rettv, dr->dr_argcount, dr->dr_argvars, &funcexe);
+	call_func(dr.dr_name, -1, &rettv, dr.dr_argcount, dr.dr_argvars,
+								    &funcexe);
 
 	exception_state_restore(&estate);
 
+	funcargs.ga_len -= pushed;
 	clear_tv(&rettv);
-	vim_free(name);
-	for (int i = dr->dr_argcount - 1; i >= 0; --i)
-	    clear_tv(&dr->dr_argvars[i]);
+	vim_free(dr.dr_name);
+	for (int i = dr.dr_argcount - 1; i >= 0; --i)
+	    clear_tv(&dr.dr_argvars[i]);
     }
     ga_clear(&funccal->fc_defer);
 }
