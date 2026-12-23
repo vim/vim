@@ -3369,8 +3369,9 @@ eval_variable(
 
 	    // If a list or tuple or dict variable wasn't initialized and has
 	    // meaningful type, do it now.  Not for global variables, they are
-	    // not declared.
-	    if (ht != &globvarht)
+	    // not declared.  Not for function arguments, the a: dict does not
+	    // own their values.
+	    if (ht != &globvarht && ht != get_funccal_args_ht())
 	    {
 		if (tv->v_type == VAR_DICT && tv->vval.v_dict == NULL
 					    && ((type != NULL && !was_assigned)
