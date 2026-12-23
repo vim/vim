@@ -917,6 +917,35 @@ compile_for_tuple_get_vartype(type_T *vartype, int var_list)
 }
 
 /*
+ * When compiling "for [var1, var2; rest] in expr" get the type of "rest".
+ * It is a List or Tuple with the remaining items of the List or Tuple that is
+ * unpacked, thus it has the same type, if that type is known.
+ */
+    static type_T *
+compile_for_get_rest_type(type_T *vartype)
+{
+    type_T	*row_type = NULL;
+
+    if (vartype->tt_type == VAR_LIST)
+	row_type = vartype->tt_member;
+    else if (vartype->tt_type == VAR_TUPLE
+				    && (vartype->tt_flags & TTFLAG_VARARGS)
+				    && vartype->tt_argcount == 1)
+	row_type = vartype->tt_args[0]->tt_member;
+    if (row_type == NULL)
+	return &t_any;
+
+    if (row_type->tt_type == VAR_LIST
+	    || (row_type->tt_type == VAR_TUPLE
+				    && (row_type->tt_flags & TTFLAG_VARARGS)
+				    && row_type->tt_argcount == 1))
+	return row_type;
+
+    // For a Tuple with a fixed number of items the rest has another type.
+    return &t_any;
+}
+
+/*
  * Compile "for var in expr":
  *
  * Produces instructions:
@@ -959,6 +988,7 @@ compile_for(char_u *arg_start, cctx_T *cctx)
     lvar_T	*var_lvar;	// variable for "var"
     type_T	*vartype;
     type_T	*item_type = &t_any;
+    type_T	*rest_type = &t_any;
     int		idx;
     int		prev_lnum = cctx->ctx_prev_lnum;
 
@@ -1073,6 +1103,8 @@ compile_for(char_u *arg_start, cctx_T *cctx)
 	}
 	else if (vartype->tt_type == VAR_TUPLE)
 	    item_type = compile_for_tuple_get_vartype(vartype, var_list);
+	if (semicolon)
+	    rest_type = compile_for_get_rest_type(vartype);
 
 	// CMDMOD_REV must come before the FOR instruction.
 	generate_undo_cmdmods(cctx);
@@ -1110,7 +1142,7 @@ compile_for(char_u *arg_start, cctx_T *cctx)
 	    // add type of the items
 	    for (idx = 0; idx < var_count; ++idx)
 	    {
-		type_T *type = (semicolon && idx == 0) ? vartype : item_type;
+		type_T *type = (semicolon && idx == 0) ? rest_type : item_type;
 
 		if (push_type_stack(cctx, type) == FAIL)
 		{
@@ -1128,6 +1160,8 @@ compile_for(char_u *arg_start, cctx_T *cctx)
 	    type_T		*type = &t_any;
 	    type_T		*lhs_type = &t_any;
 	    where_T		where = WHERE_INIT;
+	    type_T		*var_type = (semicolon && idx == var_count - 1)
+							? rest_type : item_type;
 
 	    p = skip_var_one(arg, FALSE);
 	    varlen = p - arg;
@@ -1187,9 +1221,9 @@ compile_for(char_u *arg_start, cctx_T *cctx)
 		    where.wt_kind = WT_VARIABLE;
 		}
 		if (lhs_type == &t_any)
-		    lhs_type = item_type;
-		else if (item_type != &t_unknown
-			&& need_type_where(item_type, lhs_type, 0, -1,
+		    lhs_type = var_type;
+		else if (var_type != &t_unknown
+			&& need_type_where(var_type, lhs_type, 0, -1,
 					    where, cctx, FALSE, FALSE) == FAIL)
 		    goto failed;
 		var_lvar = reserve_local(cctx, arg, varlen, ASSIGN_FINAL,
@@ -1198,8 +1232,6 @@ compile_for(char_u *arg_start, cctx_T *cctx)
 		    // out of memory or used as an argument
 		    goto failed;
 
-		if (semicolon && idx == var_count - 1)
-		    var_lvar->lv_type = vartype;
 		generate_STORE(cctx, ISN_STORE, var_lvar->lv_idx, NULL);
 	    }
 
