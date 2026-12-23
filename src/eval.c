@@ -2793,6 +2793,8 @@ tv_op_string(typval_T *tv1, typval_T *tv2, char_u *op UNUSED)
 
     s = tv_get_string(tv1);
     s = concat_str(s, s2);
+    if (s == NULL)
+	return FAIL;
     clear_tv(tv1);
     tv1->v_type = VAR_STRING;
     tv1->vval.v_string = s;
@@ -4710,6 +4712,12 @@ eval_concat_str(typval_T *tv1, typval_T *tv2)
 	return OK;
 
     p = concat_str(s1, s2);
+    if (p == NULL)
+    {
+	clear_tv(tv1);
+	clear_tv(tv2);
+	return FAIL;
+    }
     clear_tv(tv1);
     tv1->v_type = VAR_STRING;
     tv1->vval.v_string = p;
