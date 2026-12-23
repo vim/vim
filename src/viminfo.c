@@ -273,7 +273,12 @@ viminfo_readstring(
 	    (void)vim_fgets(virp->vir_line, 10, virp->vir_fd);
 	    return NULL;
 	}
-	(void)vim_fgets(retval, (int)len, virp->vir_fd);
+	if (vim_fgets(retval, (int)len, virp->vir_fd))
+	{
+	    // File was truncated, "retval" was not filled.
+	    vim_free(retval);
+	    return NULL;
+	}
 	s = retval + 1;	    // Skip the leading '<'
     }
     else
