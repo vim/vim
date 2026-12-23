@@ -1120,10 +1120,18 @@ barline_parse(vir_T *virp, char_u *text, garray_T *values)
 	    while (*p != '"')
 	    {
 		if (*p == NL || *p == NUL)
+		{
+		    vim_free(buf);
 		    return TRUE;  // syntax error, drop the value
+		}
 		if (*p == '\\')
 		{
 		    ++p;
+		    if (*p == NL || *p == NUL)
+		    {
+			vim_free(buf);
+			return TRUE;
+		    }
 		    if (*p == 'n')
 			s[len++] = '\n';
 		    else
@@ -1162,6 +1170,8 @@ barline_parse(vir_T *virp, char_u *text, garray_T *values)
 	    value->bv_len = len;
 	    value->bv_allocated = allocated || converted;
 	    ++values->ga_len;
+	    if (buf != NULL && (s == buf || value->bv_tofree == buf))
+		buf = NULL;
 	    if (nextp != NULL)
 	    {
 		// values following a long string
