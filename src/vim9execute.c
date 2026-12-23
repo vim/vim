@@ -5956,9 +5956,19 @@ exec_instructions(ectx_T *ectx)
 			emsg(_(e_cannot_add_to_null_blob));
 			goto on_error;
 		    }
+		    SOURCING_LNUM = iptr->isn_lnum;
+		    if (value_check_lock(b->bv_lock,
+				     (char_u *)N_("add() argument"), TRUE))
+			goto on_error;
 		    n = tv_get_number_chk(tv2, &error);
 		    if (error)
 			goto on_error;
+		    if (n < 0 || n > 255)
+		    {
+			SOURCING_LNUM = iptr->isn_lnum;
+			semsg(_(e_invalid_value_for_blob_nr), n);
+			goto on_error;
+		    }
 		    ga_append(&b->bv_ga, (int)n);
 		    --ectx->ec_stack.ga_len;
 		}
