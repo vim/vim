@@ -58,4 +58,13 @@ func Test_mzscheme()
   close!
 endfunc
 
+" A List created by range() is converted correctly
+func Test_mzscheme_range_list()
+  call MzRequire()
+  mz (define r0 (vim-eval "range(3)"))
+  mz (define r1 (vim-eval "range(1, 3)"))
+  call assert_equal([0, 1, 2], mzeval('r0'))
+  call assert_equal([1, 2, 3], mzeval('r1'))
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
