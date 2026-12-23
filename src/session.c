@@ -379,14 +379,13 @@ put_view(
 	    // Editing a file in this buffer: use ":edit file".
 	    // This may have side effects! (e.g., compressed or network file).
 	    //
-	    // Note, if a buffer for that file already exists, use :badd to
-	    // edit that buffer, to not lose folding information (:edit resets
-	    // folds in other buffers)
+	    // Reuse the existing buffer by number: :edit resets folds and
+	    // :buffer would interpret the file name as a pattern.
 	    if (fputs("if bufexists(fnamemodify(\"", fd) < 0
 		    || ses_fname(fd, wp->w_buffer, flagp, FALSE) == FAIL
-		    || fputs("\", \":p\")) | buffer ", fd) < 0
+		    || fputs("\", \":p\")) | execute 'buffer' bufadd(fnamemodify(\"", fd) < 0
 		    || ses_fname(fd, wp->w_buffer, flagp, FALSE) == FAIL
-		    || fputs(" | else | edit ", fd) < 0
+		    || fputs("\", \":p\")) | else | edit ", fd) < 0
 		    || ses_fname(fd, wp->w_buffer, flagp, FALSE) == FAIL
 		    || fputs(" | endif", fd) < 0
 		    || put_eol(fd) == FAIL)
