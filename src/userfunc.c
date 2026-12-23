@@ -7006,6 +7006,21 @@ ex_call(exarg_T *eap)
 				vim9script && type == NULL ? &type : NULL,
 						     FALSE, FALSE, &found_var);
 
+    // Keep partial, ufunc and name valid in case evaluating the arguments or
+    // running a range deletes the variable holding them.
+    if (partial != NULL)
+	++partial->pt_refcount;
+    if (ufunc != NULL)
+	++ufunc->uf_refcount;
+    if (name != tofree)
+    {
+	name = vim_strsave(name);
+	if (name == NULL)
+	    goto end;
+	vim_free(tofree);
+	tofree = name;
+    }
+
     if (*arg == '<')
     {
 	// generic function call
@@ -7072,6 +7087,8 @@ ex_call(exarg_T *eap)
     clear_evalarg(&evalarg, eap);
 
 end:
+    func_ptr_unref(ufunc);
+    partial_unref(partial);
     dict_unref(fudi.fd_dict);
     vim_free(tofree);
 }
