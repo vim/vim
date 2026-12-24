@@ -129,6 +129,25 @@ func Test_image_popup_private()
   set imageprotocol&
 endfunc
 
+" Rex uses Kitty graphics even though its terminal name starts with xterm.
+func Test_imageprotocol_xterm_rex()
+  CheckUnix
+  CheckNotGui
+
+  let save_term = &term
+  let save_imageprotocol = &imageprotocol
+  try
+    set imageprotocol&
+    set term=xterm-rex
+    call assert_equal('kitty', v:imagebackend)
+    set term=xterm-256color
+    call assert_equal('sixel', v:imagebackend)
+  finally
+    let &term = save_term
+    let &imageprotocol = save_imageprotocol
+  endtry
+endfunc
+
 " Test that image backend can be changed at runtime
 func Test_imageprotocol_switch()
   CheckNotGui
