@@ -4445,4 +4445,20 @@ def Test_nested_dict_type_check()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" Test that inferring a script variable's type from a typed dict copies
+" dv_type instead of keeping a pointer freed with the dict (detected under
+" ASan/valgrind).
+def Test_assign_inferred_dict_type_freed()
+  var lines =<< trim END
+    vim9script
+    var a: dict<list<number>> = {x: [1]}
+    var b = a
+    a = {y: [2]}
+    b = {z: [3]}
+    b = {w: [4]}
+    assert_equal({w: [4]}, b)
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " vim: ts=8 sw=2 sts=2 expandtab tw=80 fdm=marker
