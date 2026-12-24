@@ -1,7 +1,7 @@
 " These commands create the option window.
 "
 " Maintainer:	The Vim Project <https://github.com/vim/vim>
-" Last Change:	2026 Oct 31
+" Last Change:	2026 Dec 20
 " Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 
 " If there already is an option window, jump to that one.
@@ -465,6 +465,11 @@ call <SID>OptionL("whl")
 if has("termguicolors")
   call <SID>AddOption("termguicolors", gettext("use GUI colors for the terminal"))
   call <SID>BinOptionG("tgc", &tgc)
+endif
+if !has("gui_running")
+  call <SID>AddOption("cursorcells", gettext("highlight all cells of the character under the cursor"))
+  call append("$", "\t" .. s:local_to_window)
+  call <SID>BinOptionL("cuce")
 endif
 if has("syntax")
   call <SID>AddOption("cursorcolumn", gettext("highlight the screen column of the cursor"))

@@ -255,6 +255,8 @@ typedef struct
 #endif
     int		wo_list;
 #define w_p_list w_onebuf_opt.wo_list	// 'list'
+    int		wo_cuce;
+#define w_p_cuce w_onebuf_opt.wo_cuce	// 'cursorcells'
     char_u	*wo_lcs;
 #define w_p_lcs w_onebuf_opt.wo_lcs	// 'listchars'
     char_u	*wo_fcs;
@@ -4122,9 +4124,8 @@ struct window_S
 				    // time through cursupdate() to the
 				    // current virtual column
 
-#ifdef FEAT_SYN_HL
-    linenr_T	w_last_cursorline;  // where last time 'cursorline' was drawn
-#endif
+    linenr_T	w_last_cursorline;  // last line drawn with 'cursorline' or
+				    // 'cursorcells'
 
     /*
      * the next seven are used to update the Visual highlighting

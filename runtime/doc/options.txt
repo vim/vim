@@ -1,4 +1,4 @@
-*options.txt*	For Vim version 9.2.  Last change: 2026 Dec 15
+*options.txt*	For Vim version 9.2.  Last change: 2026 Dec 20
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -3007,6 +3007,15 @@ A jump table for the options with a short description can be found at |Q_op|.
 	differences between two versions of a file (see 'diff'); in diff mode,
 	inserted and deleted lines (though not characters within a line) are
 	taken into account.
+
+			*'cursorcells'* *'cuce'* *'nocursorcells'* *'nocuce'*
+'cursorcells' 'cuce'	boolean	(default off)
+			local to window
+	In the terminal, show the extra cells of the character under the
+	cursor in reverse video.  This applies to a <Tab>, even when 'list'
+	is set, and to unprintable characters displayed as "^X" or "<xx>".
+	Only affects the current window.  Has no effect in the GUI or on
+	printable double-width characters.
 
 			*'cursorcolumn'* *'cuc'* *'nocursorcolumn'* *'nocuc'*
 'cursorcolumn' 'cuc'	boolean	(default off)

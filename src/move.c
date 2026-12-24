@@ -227,16 +227,16 @@ redraw_for_cursorline(win_T *wp)
     }
 }
 
-#ifdef FEAT_SYN_HL
 /*
- * Redraw when w_virtcol changes and 'cursorcolumn' is set or 'cursorlineopt'
- * contains "screenline".
+ * Redraw when w_virtcol changes and 'cursorcolumn' or 'cursorcells' is set or
+ * 'cursorlineopt' contains "screenline".
  */
     static void
 redraw_for_cursorcolumn(win_T *wp)
 {
     if ((wp->w_valid & VALID_VIRTCOL) == 0 && !pum_visible())
     {
+#ifdef FEAT_SYN_HL
 	// When 'cursorcolumn' is set need to redraw with UPD_SOME_VALID.
 	if (wp->w_p_cuc)
 	    redraw_win_later(wp, UPD_SOME_VALID);
@@ -244,9 +244,13 @@ redraw_for_cursorcolumn(win_T *wp)
 	// UPD_VALID.
 	else if (wp->w_p_cul && (wp->w_p_culopt_flags & CULOPT_SCRLINE))
 	    redraw_win_later(wp, UPD_VALID);
+	else
+#endif
+	// When 'cursorcells' is set the cursor line needs to be redrawn.
+	if (CURSORCELLS_ACTIVE(wp))
+	    redraw_win_later(wp, UPD_VALID);
     }
 }
-#endif
 
 /*
  * Set wp->w_virtcol to a value ("vcol") that is already valid.
@@ -256,9 +260,7 @@ redraw_for_cursorcolumn(win_T *wp)
 set_valid_virtcol(win_T *wp, colnr_T vcol)
 {
     wp->w_virtcol = vcol;
-#ifdef FEAT_SYN_HL
     redraw_for_cursorcolumn(wp);
-#endif
     wp->w_valid |= VALID_VIRTCOL;
 }
 
@@ -1114,9 +1116,7 @@ validate_virtcol_win(win_T *wp)
 #endif
     getvvcol(wp, &wp->w_cursor, NULL, &(wp->w_virtcol), NULL,
 							 GETVCOL_FOR_VIRTCOL);
-#ifdef FEAT_SYN_HL
     redraw_for_cursorcolumn(wp);
-#endif
     wp->w_valid |= VALID_VIRTCOL;
 }
 
@@ -1512,9 +1512,7 @@ curs_columns(
     if (prev_skipcol != curwin->w_skipcol)
 	redraw_later(UPD_SOME_VALID);
 
-#ifdef FEAT_SYN_HL
     redraw_for_cursorcolumn(curwin);
-#endif
 #if defined(FEAT_PROP_POPUP) && defined(FEAT_TERMINAL)
     if (popup_is_popup(curwin) && curbuf->b_term != NULL)
     {

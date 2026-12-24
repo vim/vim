@@ -944,18 +944,14 @@ changed_common(
 	    if (wp->w_p_rnu && xtra != 0)
 		wp->w_last_cursor_lnum_rnu = 0;
 
-#ifdef FEAT_SYN_HL
-	    if (wp->w_p_cul && wp->w_last_cursorline >= lnum)
+	    if (wp->w_last_cursorline >= lnum)
 	    {
 		if (wp->w_last_cursorline < lnume)
-		    // If 'cursorline' was inside the change, it has already
-		    // been invalidated in w_lines[] by the loop above.
+		    // The changed lines were invalidated in w_lines[] above.
 		    wp->w_last_cursorline = 0;
 		else
-		    // If 'cursorline' was below the change, adjust its lnum.
 		    wp->w_last_cursorline += xtra;
 	    }
-#endif
 	}
 #ifdef FEAT_SEARCH_EXTRA
 	if (wp == curwin && xtra != 0 && search_hl_has_cursor_lnum >= lnum)
