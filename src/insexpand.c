@@ -310,12 +310,20 @@ typedef struct cpt_source_T
 #ifdef ELAPSED_FUNC
     elapsed_T	compl_start_tv;	    // Timestamp when match collection starts
 #endif
-    char_u  cs_flag;	    // flag indicating the type of source
+#ifdef FEAT_COMPL_FUNC
+    int		cs_findstart_done; // start column already determined
+    callback_T	cs_cb;	    // owned callback for F, F{func} or o
+#endif
+    char_u	*cs_entry;  // start of this source in cpt_sources_str
 } cpt_source_T;
 
 static cpt_source_T *cpt_sources_array; // Pointer to the array of completion sources
 static int	    cpt_sources_count;  // Total number of completion sources specified in the 'cpt' option
 static int	    cpt_sources_index = -1;  // Index of the current completion source being expanded
+static char_u	    *cpt_sources_str; // 'complete' used for this collection
+#ifdef FEAT_COMPL_FUNC
+static int	    cpt_use_sandbox; // belongs to the saved callbacks
+#endif
 
 // "compl_match_array" points the currently displayed list of entries in the
 // popup menu.  It is NULL when there is no popup menu.
@@ -337,8 +345,7 @@ static void ins_compl_fixRedoBufForLeader(char_u *ptr_arg);
 static void ins_compl_add_list(list_T *list);
 static void ins_compl_add_dict(dict_T *dict);
 static int get_userdefined_compl_info(colnr_T curs_col, callback_T *cb, int *startcol);
-static void get_cpt_func_completion_matches(callback_T *cb);
-static callback_T *get_callback_if_cpt_func(char_u *p, int idx);
+static void get_cpt_func_completion_matches(void);
 static void fill_complete_info_dict(dict_T *di, compl_T *match, int add_match);
 #endif
 static int setup_cpt_sources(void);
@@ -2455,7 +2462,7 @@ ins_compl_item_free(compl_T *match)
 }
 
 /*
- * Free the list of completions
+ * Free the completion matches and their sources.
  */
     static void
 ins_compl_free(void)
@@ -2464,6 +2471,7 @@ ins_compl_free(void)
 
     VIM_CLEAR_STRING(compl_pattern);
     VIM_CLEAR_STRING(compl_leader);
+    cpt_sources_clear();
 
     if (compl_first_match == NULL)
 	return;
@@ -2503,12 +2511,10 @@ ins_compl_clear(void)
     compl_longest_end_col = 0;
     compl_curr_win = NULL;
     compl_curr_buf = NULL;
-    VIM_CLEAR_STRING(compl_pattern);
-    VIM_CLEAR_STRING(compl_leader);
+    ins_compl_free();
     edit_submode_extra = NULL;
     VIM_CLEAR_STRING(compl_orig_text);
     compl_enter_selects = FALSE;
-    cpt_sources_clear();
     compl_autocomplete = FALSE;
     compl_from_nonkeyword = FALSE;
 #ifdef FEAT_COMPL_FUNC
@@ -2888,7 +2894,6 @@ ins_compl_restart(void)
     compl_matches = 0;
     compl_cont_status = 0;
     compl_cont_mode = 0;
-    cpt_sources_clear();
     compl_autocomplete = FALSE;
     compl_from_nonkeyword = FALSE;
 #ifdef FEAT_COMPL_FUNC
@@ -3821,6 +3826,9 @@ set_ref_in_insexpand_funcs(int copyID)
     abort = abort || set_ref_in_callback(&ofu_cb, copyID);
     abort = abort || set_ref_in_callback(&tsrfu_cb, copyID);
     abort = abort || set_ref_in_cpt_callbacks(cpt_cb, cpt_cb_count, copyID);
+    // A saved callback may be the only reference after an option change.
+    for (int i = 0; !abort && i < cpt_sources_count; i++)
+	abort = set_ref_in_callback(&cpt_sources_array[i].cs_cb, copyID);
 
     return abort;
 }
@@ -3877,9 +3885,7 @@ expand_by_function(int type, char_u *base, callback_T *cb)
     int		save_State = State;
     int		retval;
     int		is_cpt_function = (cb != NULL);
-    int		use_sandbox = is_cpt_function
-			    && was_set_insecurely(curwin,
-					(char_u *)"complete", OPT_LOCAL);
+    int		use_sandbox = is_cpt_function && cpt_use_sandbox;
 
     if (!is_cpt_function)
     {
@@ -4097,7 +4103,6 @@ set_completion(colnr_T startcol, list_T *list)
     if (compl_started || ctrl_x_mode_not_default())
 	ins_compl_prep(' ');
     ins_compl_clear();
-    ins_compl_free();
     compl_get_longest = compl_longest;
 
     compl_direction = FORWARD;
@@ -4585,7 +4590,6 @@ typedef struct
     int		found_all;		// found all matches of a certain type.
     char_u	*dict;			// dictionary file to search
     int		dict_f;			// "dict" is an exact file name or not
-    callback_T	*func_cb;		// callback of function in 'cpt' option
 } ins_compl_next_state_T;
 
 /*
@@ -4696,8 +4700,8 @@ process_next_cpt_value(
 	else if (*st->e_cpt == 'F' || *st->e_cpt == 'o')
 	{
 	    compl_type = CTRL_X_FUNCTION;
-	    st->func_cb = get_callback_if_cpt_func(st->e_cpt, cpt_sources_index);
-	    if (!st->func_cb)
+	    if (cpt_sources_index < 0 || cpt_sources_index >= cpt_sources_count
+		 || cpt_sources_array[cpt_sources_index].cs_cb.cb_name == NULL)
 		compl_type = -1;
 	}
 #endif
@@ -5422,7 +5426,8 @@ get_callback_if_cpt_func(char_u *p, int idx)
 
     if (*p == 'F')
     {
-	if (*++p != ',' && *p != NUL)
+	// A limit on a bare F (e.g. F^2) still uses 'completefunc'.
+	if (*++p != ',' && *p != NUL && *p != '^')
 	{
 	    // 'F{func}' case
 	    if (curbuf->b_p_cpt_cb == NULL
@@ -5436,6 +5441,69 @@ get_callback_if_cpt_func(char_u *p, int idx)
     }
 
     return NULL;
+}
+
+// Compare bound containers and partials with "is", scalar arguments by value.
+    static int
+same_cpt_arg(typval_T *a, typval_T *b)
+{
+    int same;
+
+    if (a->v_type != b->v_type)
+	return FALSE;
+    if (a->v_type == VAR_LIST || a->v_type == VAR_DICT
+	    || a->v_type == VAR_BLOB || a->v_type == VAR_TUPLE
+	    || a->v_type == VAR_OBJECT || a->v_type == VAR_PARTIAL)
+	return typval_compare2(a, b, EXPR_IS, FALSE, &same) == OK && same;
+    return tv_equal(a, b, FALSE);
+}
+
+    static int
+same_cpt_callback(const callback_T *a, const callback_T *b)
+{
+    partial_T *p = a->cb_partial;
+    partial_T *q;
+
+    if (b == NULL)
+	return a->cb_name == NULL;
+    if (STRCMP(EMPTY_IF_NULL(a->cb_name), EMPTY_IF_NULL(b->cb_name)) != 0)
+	return FALSE;
+    q = b->cb_partial;
+    if (p == q)
+	return TRUE;
+
+    // Re-parsing 'complete' may create a new partial with the same
+    // binding.  Distinct dictionaries and closures must stay distinct.
+    if (p == NULL || q == NULL || p->pt_func != q->pt_func
+	    || (p->pt_func != NULL && (p->pt_func->uf_flags & FC_CLOSURE))
+	    || p->pt_dict != q->pt_dict || p->pt_obj != q->pt_obj
+	    || p->pt_argc != q->pt_argc)
+	return FALSE;
+    for (int i = 0; i < p->pt_argc; ++i)
+	if (!same_cpt_arg(&p->pt_argv[i], &q->pt_argv[i]))
+	    return FALSE;
+    return TRUE;
+}
+
+/*
+ * A findstart callback may replace a source without changing 'complete'.
+ * Compare partial bindings too, since a function can be rebound to a dict.
+ */
+    static int
+cpt_sources_changed(void)
+{
+    if (STRCMP(cpt_sources_str, curbuf->b_p_cpt) != 0)
+	return TRUE;
+
+    for (int i = 0; i < cpt_sources_count; ++i)
+    {
+	cpt_source_T *src = &cpt_sources_array[i];
+	callback_T   *cb = get_callback_if_cpt_func(src->cs_entry, i);
+
+	if (!same_cpt_callback(&src->cs_cb, cb))
+	    return TRUE;
+    }
+    return FALSE;
 }
 #endif
 
@@ -5600,7 +5668,7 @@ get_next_completion_match(int type, ins_compl_next_state_T *st, pos_T *ini)
 #ifdef FEAT_COMPL_FUNC
 	case CTRL_X_FUNCTION:
 	    if (ctrl_x_mode_normal())  // Invoked by a func in 'cpt' option
-		get_cpt_func_completion_matches(st->func_cb);
+		get_cpt_func_completion_matches();
 	    else
 		expand_by_function(type, compl_pattern.string, NULL);
 	    break;
@@ -5664,60 +5732,32 @@ strip_caret_numbers_in_place(char_u *str)
     *write = '\0';
 }
 
+#ifdef FEAT_COMPL_FUNC
 /*
- * Call functions specified in the 'cpt' option with findstart=1,
- * and retrieve the startcol.
+ * Get the start column both before collection and on refresh.  A return
+ * value of -2 skips this round, -3 also disables subsequent refreshes.
  */
     static int
-prepare_cpt_compl_funcs(void)
+cpt_get_startcol(cpt_source_T *src)
 {
-#ifdef FEAT_COMPL_FUNC
-    char_u	*cpt;
-    char_u	*p;
-    callback_T	*cb = NULL;
-    int		idx = 0;
-    int		startcol;
+    int	col = -2;
+    int	ret;
 
-    // Make a copy of 'cpt' in case the buffer gets wiped out
-    cpt = vim_strsave(curbuf->b_p_cpt);
-    if (cpt == NULL)
-	return FAIL;
-    strip_caret_numbers_in_place(cpt);
+    ret = get_userdefined_compl_info(curwin->w_cursor.col, &src->cs_cb, &col);
 
-    for (p = cpt; *p;)
+    if (ret == FAIL)
     {
-	while (*p == ',' || *p == ' ') // Skip delimiters
-	    p++;
-	if (*p == NUL)
-	    break;
-
-	cb = get_callback_if_cpt_func(p, idx);
-	if (cb)
-	{
-	    if (get_userdefined_compl_info(curwin->w_cursor.col, cb, &startcol)
-		    == FAIL)
-	    {
-		if (startcol == -3)
-		    cpt_sources_array[idx].cs_refresh_always = FALSE;
-		else
-		    startcol = -2;
-	    }
-	    else if (startcol < 0 || startcol > curwin->w_cursor.col)
-		startcol = curwin->w_cursor.col;
-	    cpt_sources_array[idx].cs_startcol = startcol;
-	}
+	if (col == -3)
+	    src->cs_refresh_always = FALSE;
 	else
-	    cpt_sources_array[idx].cs_startcol = -3;
-
-	(void)copy_option_part(&p, IObuff, IOSIZE, ","); // Advance p
-	idx++;
+	    col = -2;
     }
-
-    vim_free(cpt);
-    return OK;
-#endif
-    return FAIL;
+    else if (col < 0 || col > curwin->w_cursor.col)
+	col = curwin->w_cursor.col;
+    src->cs_startcol = col;
+    return ret;
 }
+#endif
 
 /*
  * Start the timer for the current completion source.
@@ -5787,9 +5827,11 @@ ins_compl_get_exp(pos_T *ini)
 	st.found_all = FALSE;
 	st.ins_buf = curbuf;
 	vim_free(st.e_cpt_copy);
-	// Make a copy of 'complete', in case the buffer is wiped out.
+	// Scan the same sources we prepared, even if findstart changed them.
 	st.e_cpt_copy = vim_strsave((compl_cont_status & CONT_LOCAL)
-					    ? (char_u *)"." : curbuf->b_p_cpt);
+			? (char_u *)"."
+			: (cpt_sources_str != NULL && ctrl_x_mode_normal())
+			    ? cpt_sources_str : curbuf->b_p_cpt);
 	strip_caret_numbers_in_place(st.e_cpt_copy);
 	st.e_cpt = st.e_cpt_copy == NULL ? (char_u *)"" : st.e_cpt_copy;
 
@@ -5853,8 +5895,10 @@ ins_compl_get_exp(pos_T *ini)
 	    }
 	}
 
-	if (normal_mode_strict && type == CTRL_X_FUNCTION
-		&& (compl_autocomplete || p_cto > 0))
+	int save_timeout = normal_mode_strict && type == CTRL_X_FUNCTION
+					    && (compl_autocomplete || p_cto > 0);
+
+	if (save_timeout)
 	{
 	    // LSP servers may sporadically take >1s to respond (e.g., while
 	    // loading modules), but other sources might already have matches.
@@ -5868,6 +5912,8 @@ ins_compl_get_exp(pos_T *ini)
 
 	// get the next set of completion matches
 	found_new_match = get_next_completion_match(type, &st, &start_pos);
+	if (save_timeout)
+	    compl_timeout_ms = compl_timeout_save;
 
 	// If complete() was called then compl_pattern has been reset.  The
 	// following won't work then, bail out.
@@ -5906,11 +5952,6 @@ ins_compl_get_exp(pos_T *ini)
 
 	    compl_started = FALSE;
 	}
-
-	// Restore the timeout after collecting matches from function source
-	if (normal_mode_strict && type == CTRL_X_FUNCTION
-		&& (compl_autocomplete || p_cto > 0))
-	    compl_timeout_ms = compl_timeout_save;
 
 	// For `^P` completion, reset `compl_curr_match` to the head to avoid
 	// mixing matches from different sources.
@@ -6164,7 +6205,7 @@ find_common_prefix(size_t *prefix_len, int curbuf_only)
 
 	    if (!match_limit_exceeded && (!curbuf_only
 			|| (cur_source != -1
-			    && cpt_sources_array[cur_source].cs_flag == '.')))
+			    && *cpt_sources_array[cur_source].cs_entry == '.')))
 	    {
 		char_u *str = compl->cp_str.string + ins_compl_skip(compl);
 		if (first == NULL && STRNCMP(ins_compl_leader(), str,
@@ -6955,12 +6996,13 @@ get_normal_compl_info(char_u *line, int startcol, colnr_T curs_col)
 	}
     }
 
-    // Call functions in 'complete' with 'findstart=1'
-    if (ctrl_x_mode_normal() && !(compl_cont_status & CONT_LOCAL))
+    // ^N completion, not complete() or ^X^N
+    if (ctrl_x_mode_normal() && !(compl_cont_status & CONT_LOCAL)
+						&& setup_cpt_sources() == FAIL)
     {
-	// ^N completion, not complete() or ^X^N
-	if (setup_cpt_sources() == FAIL || prepare_cpt_compl_funcs() == FAIL)
-	    return FAIL;
+	cpt_sources_clear();
+	VIM_CLEAR_STRING(compl_pattern);
+	return FAIL;
     }
 
     return OK;
@@ -7139,9 +7181,7 @@ get_userdefined_compl_info(
     pos_T	pos;
     int		save_State = State;
     int		is_cpt_function = (cb != NULL);
-    int		use_sandbox = is_cpt_function
-			    && was_set_insecurely(curwin,
-					(char_u *)"complete", OPT_LOCAL);
+    int		use_sandbox = is_cpt_function && cpt_use_sandbox;
 
     if (!is_cpt_function)
     {
@@ -7484,6 +7524,7 @@ ins_compl_start(void)
     {
 	VIM_CLEAR_STRING(compl_pattern);
 	VIM_CLEAR_STRING(compl_orig_text);
+	cpt_sources_clear();
 	did_ai = save_did_ai;
 	return FAIL;
     }
@@ -7864,6 +7905,10 @@ quote_meta(char_u *dest, char_u *src, int len)
 free_insexpand_stuff(void)
 {
     VIM_CLEAR_STRING(compl_orig_text);
+    cpt_sources_clear();
+# ifdef FEAT_COMPL_FUNC
+    VIM_CLEAR_STRING(cpt_compl_pattern);
+# endif
 # ifdef FEAT_EVAL
     free_callback(&cfu_cb);
     free_callback(&ofu_cb);
@@ -7895,53 +7940,123 @@ spell_back_to_badword(void)
     static void
 cpt_sources_clear(void)
 {
+#ifdef FEAT_COMPL_FUNC
+    for (int i = 0; i < cpt_sources_count; i++)
+	free_callback(&cpt_sources_array[i].cs_cb);
+    cpt_use_sandbox = FALSE;
+#endif
     VIM_CLEAR(cpt_sources_array);
+    VIM_CLEAR(cpt_sources_str);
     cpt_sources_index = -1;
     cpt_sources_count = 0;
 }
 
+#ifdef FEAT_COMPL_FUNC
 /*
- * Setup completion sources.
+ * Reordering preserves the start column.  Consume each result once so
+ * duplicate entries still get separate findstart calls.
+ */
+    static void
+reuse_cpt_startcol(cpt_source_T *src)
+{
+    for (int i = 0; i < cpt_sources_count; ++i)
+    {
+	cpt_source_T *old = &cpt_sources_array[i];
+
+	if (old->cs_findstart_done
+		&& same_cpt_callback(&old->cs_cb, &src->cs_cb))
+	{
+	    src->cs_startcol = old->cs_startcol;
+	    src->cs_findstart_done = TRUE;
+	    old->cs_findstart_done = FALSE;
+	    break;
+	}
+    }
+}
+#endif
+
+/*
+ * Keep the old callbacks rooted until the new sources are ready.
+ * Rebuild at most once if a findstart callback changes the sources.
  */
     static int
 setup_cpt_sources(void)
 {
-    char_u  buf[LSIZE];
-    int	    slen;
-    int	    idx = 0;
-    int	    count;
-    char_u  *p;
+    char_u	    buf[LSIZE];
+    int		    count;
+    char_u	    *cpt, *p;
+    cpt_source_T    *sources;
+#ifdef FEAT_COMPL_FUNC
+    int		    retry = FALSE;
+#endif
 
     cpt_sources_clear();
-
+#ifdef FEAT_COMPL_FUNC
+again:
+#endif
     count = get_cpt_sources_count(curbuf->b_p_cpt);
     if (count == 0)
-	return OK;
-
-    cpt_sources_array = ALLOC_CLEAR_MULT(cpt_source_T, count);
-    if (cpt_sources_array == NULL)
-	return FAIL;
-
-    for (p = curbuf->b_p_cpt; *p;)
     {
-	while (*p == ',' || *p == ' ') // Skip delimiters
-	    p++;
-	if (*p) // If not end of string, count this segment
-	{
-	    cpt_sources_array[idx].cs_flag = *p;
-	    slen = copy_option_part(&p, buf, LSIZE, ","); // Advance p
-	    if (slen > 0)
-	    {
-		char_u	*caret = vim_strchr(buf, '^');
-		if (caret != NULL)
-		    cpt_sources_array[idx].cs_max_matches
-			= atoi((char *)caret + 1);
-	    }
-	    idx++;
-	}
+	cpt_sources_clear();
+	return OK;
+    }
+    cpt = vim_strsave(curbuf->b_p_cpt);
+    if (cpt == NULL)
+	return FAIL;
+    sources = ALLOC_CLEAR_MULT(cpt_source_T, count);
+    if (sources == NULL)
+    {
+	vim_free(cpt);
+	return FAIL;
     }
 
+    p = cpt;
+    for (int idx = 0; idx < count; ++idx)
+    {
+	cpt_source_T *src = &sources[idx];
+	char_u	     *caret;
+
+	while (*p == ',' || *p == ' ')
+	    ++p;
+	src->cs_entry = p;
+	src->cs_startcol = -3;  // no function-supplied start column
+	(void)copy_option_part(&p, buf, LSIZE, ",");
+	caret = vim_strchr(buf, '^');
+	if (caret != NULL)
+	    src->cs_max_matches = atoi((char *)caret + 1);
+#ifdef FEAT_COMPL_FUNC
+	callback_T *cb = get_callback_if_cpt_func(src->cs_entry, idx);
+
+	if (cb != NULL && cb->cb_name != NULL && *cb->cb_name != NUL)
+	{
+	    copy_callback(&src->cs_cb, cb);
+	    reuse_cpt_startcol(src);
+	}
+#endif
+    }
+
+    cpt_sources_clear();
+    cpt_sources_array = sources;
+    cpt_sources_str = cpt;
     cpt_sources_count = count;
+#ifdef FEAT_COMPL_FUNC
+    cpt_use_sandbox = was_set_insecurely(curwin,
+					     (char_u *)"complete", OPT_LOCAL);
+    for (int i = 0; i < cpt_sources_count; ++i)
+    {
+	cpt_source_T *src = &cpt_sources_array[i];
+
+	if (src->cs_cb.cb_name == NULL || src->cs_findstart_done)
+	    continue;
+	src->cs_findstart_done = TRUE;
+	(void)cpt_get_startcol(src);
+	if (!retry && cpt_sources_changed())
+	{
+	    retry = TRUE;
+	    goto again;
+	}
+    }
+#endif
     return OK;
 }
 
@@ -8054,12 +8169,12 @@ remove_old_matches(void)
 #endif
 
 /*
- * Retrieve completion matches using the callback function "cb" and store the
+ * Retrieve matches using the current source's saved callback and store the
  * 'refresh:always' flag.
  */
 #ifdef FEAT_COMPL_FUNC
     static void
-get_cpt_func_completion_matches(callback_T *cb UNUSED)
+get_cpt_func_completion_matches(void)
 {
     cpt_source_T    *cpt_src = &cpt_sources_array[cpt_sources_index];
     int		    startcol = cpt_src->cs_startcol;
@@ -8075,7 +8190,7 @@ get_cpt_func_completion_matches(callback_T *cb UNUSED)
 	if (!cpt_src->cs_refresh_always)
 	    ins_compl_insert_bytes(ins_compl_leader(), -1);
 
-	expand_by_function(0, cpt_compl_pattern.string, cb);
+	expand_by_function(0, cpt_compl_pattern.string, &cpt_src->cs_cb);
 
 	if (!cpt_src->cs_refresh_always)
 	    ins_compl_delete();
@@ -8094,59 +8209,25 @@ get_cpt_func_completion_matches(callback_T *cb UNUSED)
 cpt_compl_refresh(void)
 {
 #ifdef FEAT_COMPL_FUNC
-    char_u	*cpt;
-    char_u	*p;
-    callback_T	*cb = NULL;
-    int		startcol, ret;
-
-    // Make the completion list linear (non-cyclic)
+    // Match indices refer to the saved sources, even after a :set.
     ins_compl_make_linear();
-    // Make a copy of 'cpt' in case the buffer gets wiped out
-    cpt = vim_strsave(curbuf->b_p_cpt);
-    strip_caret_numbers_in_place(cpt);
-
-    cpt_sources_index = 0;
-    for (p = cpt; *p;)
+    for (int i = 0; i < cpt_sources_count; ++i)
     {
-	while (*p == ',' || *p == ' ') // Skip delimiters
-	    p++;
-	if (*p == NUL)
-	    break;
+	cpt_source_T *src = &cpt_sources_array[i];
 
-	if (cpt_sources_array[cpt_sources_index].cs_refresh_always)
+	if (!src->cs_refresh_always)
+	    continue;
+
+	cpt_sources_index = i;
+	remove_old_matches();
+	if (cpt_get_startcol(src) == OK)
 	{
-	    cb = get_callback_if_cpt_func(p, cpt_sources_index);
-	    if (cb)
-	    {
-		remove_old_matches();
-		ret = get_userdefined_compl_info(curwin->w_cursor.col, cb,
-			&startcol);
-		if (ret == FAIL)
-		{
-		    if (startcol == -3)
-			cpt_sources_array[cpt_sources_index].cs_refresh_always
-			    = FALSE;
-		    else
-			startcol = -2;
-		}
-		else if (startcol < 0 || startcol > curwin->w_cursor.col)
-		    startcol = curwin->w_cursor.col;
-		cpt_sources_array[cpt_sources_index].cs_startcol = startcol;
-		if (ret == OK)
-		{
-		    compl_source_start_timer(cpt_sources_index);
-		    get_cpt_func_completion_matches(cb);
-		}
-	    }
+	    compl_source_start_timer(i);
+	    get_cpt_func_completion_matches();
 	}
-
-	(void)copy_option_part(&p, IObuff, IOSIZE, ","); // Advance p
-	if (may_advance_cpt_index(p))
-	    (void)advance_cpt_sources_index_safe();
     }
     cpt_sources_index = -1;
 
-    vim_free(cpt);
     // Make the list cyclic
     compl_matches = ins_compl_make_cyclic();
 #endif
