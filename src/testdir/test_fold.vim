@@ -2234,4 +2234,32 @@ func Test_foldclosed_with_winid()
   bwipe! " new
 endfunc
 
+" Test that resetting 'foldexpr' or 'foldtext' during evaluation of a compound
+" expression does not use freed memory (detected under ASan/valgrind).
+func Test_foldexpr_foldtext_reset_during_eval()
+  new
+  call setline(1, ['a', 'b', 'c'])
+  func s:FdeReset()
+    setlocal foldexpr=0
+    return 1
+  endfunc
+  setlocal foldmethod=expr foldexpr=s:FdeReset()\ +\ 1
+  call assert_equal(2, foldlevel(1))
+  call assert_equal('0', &l:foldexpr)
+
+  setlocal foldmethod=manual foldexpr&
+  1,3fold
+  func s:FdtReset()
+    setlocal foldtext=foldtext()
+    return 'x'
+  endfunc
+  setlocal foldtext=s:FdtReset()\ .\ 'y'
+  call assert_equal('xy', foldtextresult(1))
+  call assert_equal('foldtext()', &l:foldtext)
+
+  delfunc s:FdeReset
+  delfunc s:FdtReset
+  bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
