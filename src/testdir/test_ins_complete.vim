@@ -1433,6 +1433,11 @@ func Test_complete_wholeline()
   setlocal complete=.
   exe "normal ggOa\<C-X>\<C-L>\<C-X>\<C-L>\<C-X>\<C-L>"
   call assert_equal(['a1', 'b1', '', 'a1', 'b1'], getline(1, '$'))
+
+  " With empty 'complete', CTRL-E must leave the literal CTRL-L alone.
+  setlocal complete=
+  exe "normal! 4G0i\<C-X>\<C-L>\<C-E>\<Esc>"
+  call assert_equal(['a1', 'b1', '', "\<C-L>a1", 'b1'], getline(1, '$'))
   bw!
 endfunc
 
@@ -4448,50 +4453,133 @@ func Test_completeopt_preinsert()
   delfunc Omni_test
 endfunc
 
+func s:CheckCompl(keys, expected)
+  let before = getline(1, '$')
+  call feedkeys("gg0" .. a:keys .. "\<Esc>", 'tx')
+  call assert_equal(a:expected, getline(1, '$'), keytrans(a:keys))
+  undo
+  call assert_equal(before, getline(1, '$'), keytrans(a:keys))
+endfunc
+
 " Test for issue #22070: multi-line completion item with 'preinsert'
 func Test_completeopt_preinsert_multiline()
   func OmniMultiLine(findstart, base)
-    if a:findstart
-      return 0
-    endif
-    return ["fooone\nootwo"]
+    return a:findstart ? 0 : ["fooone\nootwo"]
   endfunc
-  func GetMultiLineState()
-    let g:multi_lines = getline(1, '$')
-    let g:multi_pos = [line('.'), col('.')]
-    let g:multi_preinserted = complete_info(['preinserted_text'])
-        \.preinserted_text
-  endfunc
-
-  set omnifunc=OmniMultiLine
+  new
+  setlocal omnifunc=OmniMultiLine
   set completeopt=preinsert,menuone
+  inoremap <buffer> <F5> <Cmd>let b:state = [getline(1, '$'), line('.'),
+        \ col('.'), complete_info().preinserted_text]<CR>
   if exists('&t_kD')
     let save_t_kD = &t_kD
     let &t_kD = "\<Esc>[3;*~"
   endif
-
-  for [keys, expected] in [["\<BS>", ['']], ['a', ['fa']],
-        \ ["\<Esc>", ['f']], ["\<Del>", ['f']]]
-    new
-    inoremap <buffer> <F5> <Cmd>call GetMultiLineState()<CR>
-    call feedkeys("if\<C-X>\<C-O>\<F5>" . keys, 'tx')
-    call assert_equal(['fooone', 'ootwo'], g:multi_lines,
-        \ 'keys: ' . string(keys))
-    call assert_equal([1, 2], g:multi_pos, 'keys: ' . string(keys))
-    call assert_equal("ooone\nootwo", g:multi_preinserted,
-        \ 'keys: ' . string(keys))
-    call assert_equal(expected, getline(1, '$'), 'keys: ' . string(keys))
-    bwipe!
+  " The state before the key is typed is the same for every key.
+  call feedkeys("Sf\<C-X>\<C-O>\<F5>\<Esc>", 'tx')
+  call assert_equal([['fooone', 'ootwo'], 1, 2, "ooone\nootwo"], b:state)
+  for [keys, expected] in [["\<BS>", ''], ['a', 'fa'],
+        \ ["\<Esc>", 'f'], ["\<Del>", 'f']]
+    call feedkeys("Sf\<C-X>\<C-O>" .. keys, 'tx')
+    call assert_equal([expected], getline(1, '$'), keytrans(keys))
   endfor
-
   if exists('&t_kD')
     let &t_kD = save_t_kD
   endif
+
+  " The preview includes indentation but excludes the original suffix.
+  setlocal autoindent
+  call setline(1, "   \tXY")
+  inoremap <buffer> <F4> <Cmd>call complete(3, ["f\nbar\nbaz"])<CR>
+  call s:CheckCompl("2lif\<F4>\<F5>\<C-Y>", ['  f', '  bar', "  baz \tXY"])
+  call assert_equal("\n  bar\n  baz", b:state[-1])
+  call s:CheckCompl("2lif\<F4>\<C-P>\<F5>\<C-Y>!", ["  f! \tXY"])
+  call assert_equal('', b:state[-1])
+
+  " Only the first line replaces text, including when backspacing across NL.
+  call setline(1, ['12345', 'next'])
+  inoremap <buffer> <F4> <Cmd>call complete(1, ["foo\nbar"])<CR>
+  for mode in ['R', 'gR']
+    call s:CheckCompl(mode .. "f\<F4>\<C-E>", ['f2345', 'next'])
+    call s:CheckCompl(mode .. "f\<F4>\<C-Y>\<BS>", ['foo', 'ba45', 'next'])
+  endfor
+  call s:CheckCompl("Rf\<F4>\<C-Y>" .. repeat("\<BS>", 5),
+        \ ['fo345', 'next'])
+  " A split ends completion but keeps the inserted text in the same buffer.
+  set completeopt=menuone
+  inoremap <buffer> <F5> <Cmd>split<CR>
+  call s:CheckCompl("Rf\<F4>\<F5>\<BS>", ['foo', 'ba45', 'next'])
+  bwipe!
   set completeopt&
-  set omnifunc&
   delfunc OmniMultiLine
-  delfunc GetMultiLineState
-  unlet! g:multi_lines g:multi_pos g:multi_preinserted
+endfunc
+
+func Test_preinsert_invalid_range()
+  new
+  set completeopt=menuone,preinsert
+  inoremap <buffer> <F4> <Cmd>call complete(1, [b:item])<CR>
+  inoremap <buffer> <F5> <Cmd>let b:text = complete_info().preinserted_text<CR>
+  " The leader must fit on the first line and end on a character boundary.
+  for word in ['a', "a\nb", 'a文']
+    let b:item = #{word: word, equal: 1}
+    call s:CheckCompl("ifo\<F4>\<F5>\<C-Y>", split(word, "\n"))
+    call assert_equal('', b:text)
+  endfor
+
+  " A mapping can remove the end or the start of the preview.
+  let b:item = 'foobar'
+  inoremap <buffer> <F6> <Cmd>call setline(1, 'f')<CR>
+  call s:CheckCompl("Rf\<F4>\<F6>\<F5>", ['f'])
+  call assert_equal('', b:text)
+  let b:item = "f\nbar"
+  inoremap <buffer> <F6> <Cmd>call deletebufline(bufnr(), 2)<CR>
+  call s:CheckCompl("if\<F4>\<F6>\<F5>x", ['fx'])
+  call assert_equal('', b:text)
+  call setline(1, ['', '123456'])
+  inoremap <buffer> <F4> <Cmd>call complete(7, ['foo', 'far'])<CR>
+  call s:CheckCompl("GAf\<F4>\<F6>\<Down>\<C-E>", ['f'])
+  call s:CheckCompl("GAf\<F4>\<F6>\<C-N>\<F5>\<C-Y>", ['far'])
+  call assert_equal('ar', b:text)
+  inoremap <buffer> <F6> <Cmd>call setline(2, '')<CR>
+  call s:CheckCompl("GAf\<F4>\<F6>\<C-N>", ['', 'f'])
+  bwipe!
+  set completeopt&
+endfunc
+
+func Test_preinsert_multiline_undo()
+  func CompleteMulti(findstart, base)
+    if a:findstart
+      return 0
+    endif
+    call complete_add("foo\nbar\nbaz")
+    call complete_check()
+    return []
+  endfunc
+  new
+  setlocal completefunc=CompleteMulti complete=FCompleteMulti
+  set completeopt=menuone,preinsert
+  call setline(1, 'XY')
+  " Temporary matches must restore the text present before the search.
+  for trigger in ["\<C-X>\<C-U>", "\<C-N>"]
+    call s:CheckCompl("if" .. trigger .. "\<C-Y>", ['foo', 'bar', 'bazXY'])
+  endfor
+
+  " Undo must cover lines edited before cancellation.
+  autocmd TextChangedP <buffer> ++once
+        \ let b:changed = 1 | call setline(2, 'BAR')
+  call test_override('char_avail', 1)
+  try
+    call s:CheckCompl("if\<C-X>\<C-U>\<C-E>", ['fXY'])
+  finally
+    call test_override('char_avail', 0)
+  endtry
+  call assert_equal(1, b:changed)
+  set completeopt=menuone
+  inoremap <buffer> <F4> <Cmd>call setline(3, 'b')<CR>
+  call s:CheckCompl("if\<C-X>\<C-U>\<F4>\<C-E>", ['f'])
+  bwipe!
+  set completeopt&
+  delfunc CompleteMulti
 endfunc
 
 func Test_autocomplete_completeopt_preinsert()
