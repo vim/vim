@@ -1643,4 +1643,109 @@ func Test_uniq_disallow_mutate_during_compare()
   unlet g:uniqlist
 endfunc
 
+" An exception thrown by the compare function of sort() or uniq() stops the
+" comparing: the exception is not replaced by E702 or E882 and the List is
+" not changed.  uniq() used to remove all the items after the exception.
+func UniqThrowOnTwo(a, b)
+  if a:a == 2
+    throw 'boom'
+  endif
+  return a:a == a:b ? 0 : (a:a > a:b ? 1 : -1)
+endfunc
+
+func SortThrowOnTwo(a, b)
+  if a:a == 2 || a:b == 2
+    throw 'boom'
+  endif
+  return a:a - a:b
+endfunc
+
+func SortErrorOnTwo(a, b)
+  if a:a == 2 || a:b == 2
+    return s:no_such_var
+  endif
+  return a:a - a:b
+endfunc
+
+func Test_sort_uniq_compare_throw()
+  " the example from the issue
+  let u = [1, 1, 2, 2, 3, 3]
+  let err = ''
+  try
+    call uniq(u, 'UniqThrowOnTwo')
+  catch
+    let err = v:exception
+  endtry
+  call assert_equal('boom', err)
+  call assert_equal([1, 1, 2, 2, 3, 3], u)
+
+  " sort(): exception in the first compare and in a later one
+  for l in [[3, 2, 1], [3, 1, 4, 2, 5]]
+    let s = copy(l)
+    let err = ''
+    try
+      call sort(s, 'SortThrowOnTwo')
+    catch
+      let err = v:exception
+    endtry
+    call assert_equal('boom', err)
+    call assert_equal(l, s)
+  endfor
+
+  " an error in the compare function inside :try
+  let u = [1, 1, 2, 2, 3, 3]
+  let err = ''
+  try
+    call uniq(u, 'SortErrorOnTwo')
+  catch
+    let err = v:exception
+  endtry
+  call assert_match('E121:', err)
+  call assert_equal([1, 1, 2, 2, 3, 3], u)
+  let s = [3, 1, 4, 2, 5]
+  let err = ''
+  try
+    call sort(s, 'SortErrorOnTwo')
+  catch
+    let err = v:exception
+  endtry
+  call assert_match('E121:', err)
+  call assert_equal([3, 1, 4, 2, 5], s)
+
+  let lines =<< trim END
+    vim9script
+    def Cmp(a: number, b: number): number
+      if a == 2 || b == 2
+        throw 'boom'
+      endif
+      return a - b
+    enddef
+    def Test()
+      for F in [function('uniq'), function('sort')]
+        var l = [1, 1, 3, 2, 2, 3]
+        var err = ''
+        try
+          F(l, Cmp)
+        catch
+          err = v:exception
+        endtry
+        assert_equal('boom', err)
+        assert_equal([1, 1, 3, 2, 2, 3], l)
+      endfor
+    enddef
+    Test()
+
+    var l = [1, 1, 3, 2, 2, 3]
+    var err = ''
+    try
+      uniq(l, Cmp)
+    catch
+      err = v:exception
+    endtry
+    assert_equal('boom', err)
+    assert_equal([1, 1, 3, 2, 2, 3], l)
+  END
+  call v9.CheckScriptSuccess(lines)
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab

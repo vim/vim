@@ -2344,7 +2344,7 @@ item_compare2(const void *s1, const void *s2)
     clear_tv(&argv[0]);
     clear_tv(&argv[1]);
 
-    if (res == FAIL || did_emsg > did_emsg_before)
+    if (res == FAIL || did_emsg > did_emsg_before || did_throw)
 	res = ITEM_COMPARE_FAIL;
     else
     {
@@ -2355,6 +2355,10 @@ item_compare2(const void *s1, const void *s2)
     }
     if (sortinfo->item_compare_func_err)
 	res = ITEM_COMPARE_FAIL;  // return value has wrong type
+    // An exception was thrown: stop comparing, the caller leaves the List
+    // unchanged.
+    if (did_throw)
+	sortinfo->item_compare_func_err = TRUE;
     clear_tv(&rettv);
 
     // When the result would be zero, compare the pointers themselves.  Makes
@@ -2447,7 +2451,11 @@ do_sort(list_T *l, sortinfo_T *info)
 		|| info->item_compare_partial != NULL)
 	    && item_compare2((void *)&ptrs[0], (void *)&ptrs[1])
 	    == ITEM_COMPARE_FAIL)
-	emsg(_(e_sort_compare_function_failed));
+    {
+	// An error message would discard a pending exception.
+	if (!did_throw)
+	    emsg(_(e_sort_compare_function_failed));
+    }
     else
     {
 	// Sort the array with item pointers.
@@ -2504,7 +2512,9 @@ do_uniq(list_T *l, sortinfo_T *info)
 	    ptrs[i++].item = li;
 	if (info->item_compare_func_err)
 	{
-	    emsg(_(e_uniq_compare_function_failed));
+	    // An error message would discard a pending exception.
+	    if (!did_throw)
+		emsg(_(e_uniq_compare_function_failed));
 	    break;
 	}
     }
