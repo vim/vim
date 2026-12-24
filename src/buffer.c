@@ -5967,7 +5967,7 @@ ex_buffer_all(exarg_T *eap)
 	}
 
 	// Without the ":tab" modifier only do the current tab page.
-	if (had_tab == 0 || tpnext == NULL)
+	if (had_tab == 0 || tpnext == NULL || !valid_tabpage(tpnext))
 	    break;
 	goto_tabpage_tp(tpnext, TRUE, TRUE);
     }
@@ -6018,6 +6018,9 @@ ex_buffer_all(exarg_T *eap)
 	    split_ret = win_split(0, WSP_ROOM | WSP_BELOW);
 	    ++open_wins;
 	    p_ea = p_ea_save;
+	    if (!bufref_valid(&bufref))
+		// autocommands deleted the buffer
+		break;
 	    if (split_ret == FAIL)
 		continue;
 
@@ -6055,6 +6058,8 @@ ex_buffer_all(exarg_T *eap)
 	    }
 	    else
 		handle_swap_exists(NULL);
+	    if (!bufref_valid(&bufref))
+		break;
 	}
 
 	ui_breakcheck();

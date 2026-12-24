@@ -957,4 +957,16 @@ func Test_buffer_switch_to_name_with_percent()
   exe 'bwipe! ' .. bufnr
 endfunc
 
+" Test that :ball does not use freed memory when a WinNew autocommand wipes the
+" buffer about to be opened (detected under ASan/valgrind).
+func Test_ball_WinNew_wipes_buffer()
+  new Xball_wipe
+  let b1 = bufnr()
+  enew
+  exe 'autocmd WinNew * ++once bwipe! ' .. b1
+  ball
+  call assert_false(bufexists(b1))
+  %bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
