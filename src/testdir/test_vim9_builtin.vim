@@ -5639,4 +5639,29 @@ def Test_getregion()
   v9.CheckSourceDefExecFailure(['getregionpos(getpos("a"), getpos("."))'], 'E1209:')
 enddef
 
+" Test that substitute() with a compiled replacement expression that grows
+" ec_stack does not write to freed stack memory (detected under ASan/valgrind).
+def Test_substitute_expr_grows_stack()
+  var lines =<< trim END
+    vim9script
+    def Deep(n: number): string
+      var a = 1
+      var b = 2
+      var c = 3
+      var d = 4
+      var e = 5
+      if n > 0
+        return Deep(n - 1)
+      endif
+      return 'ok'
+    enddef
+    def Run()
+      var res = substitute('a', 'a', '\=Deep(70)', '')
+      assert_equal('ok', res)
+    enddef
+    Run()
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " vim: ts=8 sw=2 sts=2 expandtab tw=80 fdm=marker
