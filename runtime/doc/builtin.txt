@@ -1,4 +1,4 @@
-*builtin.txt*	For Vim version 9.2.  Last change: 2026 Dec 23
+*builtin.txt*	For Vim version 9.2.  Last change: 2026 Dec 24
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -3720,6 +3720,9 @@ flatten({list} [, {maxdepth}])				*flatten()*
 		{maxdepth} means how deep in nested lists changes are made.
 		{list} is not modified when {maxdepth} is 0.
 		{maxdepth} must be positive number.
+							*E1108*
+		Without {maxdepth} {list} must not contain itself, also not in
+		a nested List, the result would never be done.
 
 		If there is an error the number zero is returned.
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Vim\n"
 "Report-Msgid-Bugs-To: vim-dev@vim.org\n"
-"POT-Creation-Date: 2026-12-23 14:55+0000\n"
+"POT-Creation-Date: 2026-12-24 10:17+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7461,6 +7461,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "E1107: String, List, Dict or Blob required"
+msgstr ""
+
+msgid "E1108: Cannot flatten a List that contains itself"
 msgstr ""
 
 #, c-format
