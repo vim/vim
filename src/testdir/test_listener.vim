@@ -784,6 +784,25 @@ func Test_redraw_listener_partial()
   call redraw_listener_add(#{on_start: function("s:OnRedraw", [1])})
 endfunc
 
+" A Dict bound to a redraw listener callback was freed by garbage collection.
+" Only detected with ASan or valgrind.
+func Test_redraw_listener_partial_gc()
+  CheckRunVimInTerminal
+  let lines =<< trim END
+    let v:testing = 1
+    func OnStart() dict
+      call writefile([self.text], 'XRedrawGcResult')
+    endfunc
+    call redraw_listener_add(#{on_start: function('OnStart', {'text': 'kept'})})
+  END
+  call writefile(lines, 'XTest_redraw_gc', 'D')
+  defer delete('XRedrawGcResult')
+  let buf = RunVimInTerminal('-S XTest_redraw_gc', {'rows': 6})
+  call term_sendkeys(buf, ":call test_garbagecollect_now()\<CR>:redraw!\<CR>")
+  call WaitForAssert({-> assert_equal(['kept'], readfile('XRedrawGcResult'))})
+  call StopVimInTerminal(buf)
+endfunc
+
 func Test_listener_blockwise_paste()
   new
   call setline(1, ['1', '2', '3'])
