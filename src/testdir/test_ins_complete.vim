@@ -7178,4 +7178,29 @@ func Test_autocomplete_longest_func_startcol()
   unlet g:lines g:start g:matches
 endfunc
 
+" Test that changing 'complete' inside a F{func} completion callback during
+" refresh does not use a freed callback (detected under ASan/valgrind).
+func Test_cpt_func_refresh_modifies_complete()
+  new
+  let g:cpt_calls = 0
+  func s:CptRefreshReset(findstart, base)
+    if a:findstart
+      let g:cpt_calls += 1
+      if g:cpt_calls == 2
+        setlocal complete=.
+      endif
+      return 0
+    endif
+    return #{words: ['foo', 'foobar'], refresh: 'always'}
+  endfunc
+  setlocal complete=Fs:CptRefreshReset completeopt=menuone,noselect
+  call feedkeys("if\<C-N>o\<Esc>", 'tx')
+  call assert_equal('.', &l:complete)
+  call assert_true(g:cpt_calls >= 2)
+  delfunc s:CptRefreshReset
+  unlet g:cpt_calls
+  set complete& completeopt&
+  bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab nofoldenable
