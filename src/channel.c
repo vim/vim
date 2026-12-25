@@ -4387,14 +4387,17 @@ ch_close_part_on_error(
 
     // When reading is not possible close this part of the channel.  Don't
     // close the channel yet, there may be something to read on another part.
-    // When stdout and stderr use the same FD we get the error only on one of
-    // them, also close the other.
+    // When another part uses the same FD we get the error only on one of
+    // them, also close the other parts.  With a pty the input part uses the
+    // same FD, when the slave side is closed there is nothing to write to.
     if (part == PART_OUT || part == PART_ERR)
     {
 	ch_part_T other = part == PART_OUT ? PART_ERR : PART_OUT;
 
 	if (channel->ch_part[part].ch_fd == channel->ch_part[other].ch_fd)
 	    ch_close_part(channel, other);
+	if (channel->ch_part[part].ch_fd == channel->ch_part[PART_IN].ch_fd)
+	    ch_close_part(channel, PART_IN);
     }
     ch_close_part(channel, part);
 

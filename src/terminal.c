@@ -4044,6 +4044,12 @@ term_channel_closed(channel_T *ch)
 	    term->tl_channel_closed = TRUE;
 	    did_one = TRUE;
 
+	    // When the terminal loop was never entered the cursor shape set
+	    // for the terminal was never restored.  The job cannot receive
+	    // keys anymore, thus the cursor shape of the current mode applies.
+	    if (in_terminal_loop == NULL && term->tl_buffer == curbuf)
+		ui_cursor_shape_forced(TRUE);
+
 	    VIM_CLEAR(term->tl_title);
 	    VIM_CLEAR(term->tl_status_text);
 #ifdef MSWIN

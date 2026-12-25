@@ -4806,6 +4806,15 @@ mch_call_shell_terminal(
 	    else
 		normal_cmd(&oa, TRUE);
 	}
+
+	// The terminal channel may close before the process exit is detected.
+	// A system command keeps waiting for the process in that case.
+	while (job->jv_status == JOB_STARTED)
+	{
+	    job_status(job);
+	    if (job->jv_status == JOB_STARTED)
+		ui_delay(10L, FALSE);
+	}
 	retval = job->jv_exitval;
 	ch_log(NULL, "system command finished");
 
