@@ -679,6 +679,58 @@ def Test_class_defined_twice()
   unlet g:body_executed
 enddef
 
+" A class or interface whose definition failed cannot be used
+def Test_class_failed_definition()
+  # extending a class that failed
+  var lines =<< trim END
+    vim9script
+    silent! class P extends Nosuch
+      var n = 1
+    endclass
+    class C extends P
+    endclass
+  END
+  v9.CheckSourceFailureList(lines, ['E1353: Class name not found: Nosuch',
+        'E1441: Cannot use "P", its definition failed'], 4)
+
+  # implementing an interface that failed
+  lines =<< trim END
+    vim9script
+    silent! interface I extends Nosuch
+      def M(): number
+    endinterface
+    class C implements I
+    endclass
+  END
+  v9.CheckSourceFailureList(lines, ['E1353: Class name not found: Nosuch',
+        'E1441: Cannot use "I", its definition failed'], 4)
+
+  # creating an object of a class that failed, at script level and in a
+  # compiled function
+  lines =<< trim END
+    vim9script
+    silent! class C extends Nosuch
+      var n = 1
+    endclass
+    var o = C.new()
+  END
+  v9.CheckSourceFailureList(lines, ['E1353: Class name not found: Nosuch',
+        'E1441: Cannot use "C", its definition failed'], 4)
+
+  lines =<< trim END
+    vim9script
+    silent! class C extends Nosuch
+      var n = 1
+    endclass
+    def F()
+      var o = C.new()
+    enddef
+    F()
+  END
+  v9.CheckSourceFailureList(lines, ['E1353: Class name not found: Nosuch',
+        'E1441: Cannot use "C", its definition failed'], 4)
+enddef
+
 " Returning null_object from a method with return type "any"
 def Test_returning_null_object()
   # this was causing an internal error
