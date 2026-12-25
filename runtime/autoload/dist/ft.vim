@@ -3,7 +3,7 @@ vim9script
 # Vim functions for file type detection
 #
 # Maintainer:		The Vim Project <https://github.com/vim/vim>
-# Last Change:		2026 Dec 20
+# Last Change:		2026 Dec 25
 # Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 
 # These functions are moved here from runtime/filetype.vim to make startup
@@ -2207,6 +2207,8 @@ const ft_from_ext = {
   "gjs": "javascript.glimmer",
   # Go (Google)
   "go": "go",
+  # Go template
+  "gotmpl": "gotmpl",
   # GP scripts (2.0 and onward)
   "gp": "gp",
   # GrADS scripts
