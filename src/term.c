@@ -6126,6 +6126,9 @@ handle_csi(
 	}
 	else
 	{
+	    if (kitty_protocol_state != KKPS_ENABLED
+				       && kitty_protocol_state != KKPS_DISABLED)
+		check_map_kitty_esc();
 	    kitty_protocol_state = KKPS_ENABLED;
 
 	    // Reset seenModifyOtherKeys just in case some key combination has
