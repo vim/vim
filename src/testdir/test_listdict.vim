@@ -283,6 +283,28 @@ func Test_string_items()
   call assert_equal([[0, 'á'], [1, 'b'], [2, 'ツ']], r)
 endfunc
 
+func Test_sequence_items_edit_result()
+  for source in [[0, 255], (0, 255), 0z00FF, 'áツ']
+    let pairs = items(source)
+    let value = pairs[1][1]
+    let pair = remove(pairs, 1)
+    call assert_equal(1, remove(pair, 0))
+    call insert(pair, 'new')
+    call add(pair, 42)
+    call reverse(pair)
+    call assert_equal([42, value, 'new'], pair)
+    call assert_equal(1, len(pairs))
+  endfor
+
+  let shared = [1]
+  for source in [[shared], (shared,)]
+    let pairs = items(source)
+    call assert_true(pairs[0][1] is shared)
+    call add(pairs[0][1], 2)
+    call assert_equal(shared, source[0])
+  endfor
+endfunc
+
 " Test removing items in list
 func Test_list_func_remove()
   let lines =<< trim END
