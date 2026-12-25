@@ -353,6 +353,7 @@ def s:GetFilenameChecks(): dict<list<string>>
     goaccess: ['goaccess.conf'],
     gomod: ['go.mod'],
     gosum: ['go.sum', 'go.work.sum'],
+    gotmpl: ['file.gotmpl'],
     gowork: ['go.work'],
     gp: ['file.gp', '.gprc'],
     gpg: ['/.gnupg/options', '/.gnupg/gpg.conf', '/usr/any/gnupg/options.skel', 'any/.gnupg/gpg.conf', 'any/.gnupg/options', 'any/usr/any/gnupg/options.skel'],
