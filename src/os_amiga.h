@@ -99,6 +99,10 @@ typedef long off_t;
 # define ftruncate(fd, len) (0)
 #endif
 
+#if defined(__AROS__) && !defined(PTRDIFF_MAX)
+# define PTRDIFF_MAX INTPTR_MAX
+#endif
+
 #include <time.h>	// for strftime() and others
 
 /*
