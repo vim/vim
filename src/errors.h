@@ -3635,8 +3635,10 @@ EXTERN char e_type_nested_too_deep[]
 	INIT(= N_("E1439: Type nested too deep"));
 EXTERN char e_class_variable_str_used_before_initialized[]
 	INIT(= N_("E1440: Class variable \"%s\" used before it is initialized"));
+EXTERN char e_cannot_use_str_definition_failed[]
+	INIT(= N_("E1441: Cannot use \"%s\", its definition failed"));
 #endif
-// E1441 - E1499 unused (reserved for Vim9 class support)
+// E1442 - E1499 unused (reserved for Vim9 class support)
 EXTERN char e_cannot_mix_positional_and_non_positional_str[]
 	INIT(= N_("E1500: Cannot mix positional and non-positional arguments: %s"));
 EXTERN char e_fmt_arg_nr_unused_str[]
