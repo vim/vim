@@ -2253,6 +2253,8 @@ channel_write_new_lines(buf_T *buf)
 invoke_callback(channel_T *channel, callback_T *callback, typval_T *argv)
 {
     typval_T	rettv;
+    int		save_textlock;
+    int		save_ex_normal_lock;
 
     if (safe_to_invoke_callback == 0)
 	iemsg("Invoking callback when it is not safe");
@@ -2260,7 +2262,16 @@ invoke_callback(channel_T *channel, callback_T *callback, typval_T *argv)
     argv[0].v_type = VAR_CHANNEL;
     argv[0].vval.v_channel = channel;
 
+    // Channel callbacks can run while an <expr> mapping is evaluating.  That
+    // mapping sets textlock, but the callback is unrelated and must still be
+    // able to change text.
+    save_textlock = textlock;
+    save_ex_normal_lock = ex_normal_lock;
+    textlock = 0;
+    ex_normal_lock = 0;
     call_callback(callback, -1, &rettv, 2, argv);
+    textlock = save_textlock;
+    ex_normal_lock = save_ex_normal_lock;
     clear_tv(&rettv);
     channel_need_redraw = TRUE;
 }
@@ -4032,6 +4043,8 @@ channel_close(channel_T *channel, int invoke_close_cb)
 	{
 	      typval_T	argv[1];
 	      typval_T	rettv;
+	      int	save_textlock;
+	      int	save_ex_normal_lock;
 
 	      // Increment the refcount to avoid the channel being freed
 	      // halfway.
@@ -4040,7 +4053,13 @@ channel_close(channel_T *channel, int invoke_close_cb)
 					 (char *)channel->ch_close_cb.cb_name);
 	      argv[0].v_type = VAR_CHANNEL;
 	      argv[0].vval.v_channel = channel;
+	      save_textlock = textlock;
+	      save_ex_normal_lock = ex_normal_lock;
+	      textlock = 0;
+	      ex_normal_lock = 0;
 	      call_callback(&channel->ch_close_cb, -1, &rettv, 1, argv);
+	      textlock = save_textlock;
+	      ex_normal_lock = save_ex_normal_lock;
 	      clear_tv(&rettv);
 	      channel_need_redraw = TRUE;
 

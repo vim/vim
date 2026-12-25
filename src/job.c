@@ -1050,6 +1050,8 @@ job_cleanup(job_T *job)
     {
 	typval_T	argv[3];
 	typval_T	rettv;
+	int		save_textlock;
+	int		save_ex_normal_lock;
 
 	// Invoke the exit callback. Make sure the refcount is > 0.
 	ch_log(job->jv_channel, "Invoking exit callback %s",
@@ -1059,7 +1061,16 @@ job_cleanup(job_T *job)
 	argv[0].vval.v_job = job;
 	argv[1].v_type = VAR_NUMBER;
 	argv[1].vval.v_number = job->jv_exitval;
+	// Job callbacks can run while an <expr> mapping is evaluating.  That
+	// mapping sets textlock, but the callback is unrelated and must still
+	// be able to change text.
+	save_textlock = textlock;
+	save_ex_normal_lock = ex_normal_lock;
+	textlock = 0;
+	ex_normal_lock = 0;
 	call_callback(&job->jv_exit_cb, -1, &rettv, 2, argv);
+	textlock = save_textlock;
+	ex_normal_lock = save_ex_normal_lock;
 	clear_tv(&rettv);
 	--job->jv_refcount;
 	channel_need_redraw = TRUE;
