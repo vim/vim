@@ -952,7 +952,6 @@ typedef struct {
 json_decode_item(js_read_T *reader, typval_T *res, int options)
 {
     char_u	*p;
-    char_u	*key_copy;
     int		i;
     int		len;
     int		retval;
@@ -1310,20 +1309,6 @@ json_decode_item(js_read_T *reader, typval_T *res, int options)
 		    retval = FAIL;
 		    goto theend;
 		}
-		if (top_item->jd_key == key_buf)
-		{
-		    // Keep a copy: a nested object would overwrite key_buf.
-		    key_copy = vim_strsave(key_buf);
-		    if (key_copy == NULL)
-		    {
-			retval = FAIL;
-			goto theend;
-		    }
-		    clear_tv(cur_item);
-		    cur_item->v_type = VAR_STRING;
-		    cur_item->vval.v_string = key_copy;
-		    top_item->jd_key = key_copy;
-		}
 	    }
 	}
 
@@ -1389,6 +1374,11 @@ item_end:
 		break;
 
 	    case JSON_OBJECT:
+		// A nested object may have reused key_buf while decoding the
+		// value.  Restore the key from this object's saved typval.
+		if (cur_item != NULL && top_item->jd_key == key_buf)
+		    top_item->jd_key = tv_get_string_buf_chk(
+					       &top_item->jd_key_tv, key_buf);
 		if (cur_item != NULL
 			&& dict_has_key(top_item->jd_tv.vval.v_dict,
 						(char *)top_item->jd_key))
