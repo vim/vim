@@ -4090,6 +4090,9 @@ typedef struct
     int to; // Same thing as "from"
 } hl_override_T;
 
+typedef struct sgrid_S sgrid_T;
+typedef struct screen_S screen_T;
+
 /*
  * Structure which contains all information that belongs to a window
  *
@@ -4210,6 +4213,7 @@ struct window_S
     bool	w_do_win_fix_cursor;// if true cursor may be invalid
 
 #ifdef FEAT_PROP_POPUP
+    sgrid_T	*w_popup_grid;
     int		w_popup_flags;	    // POPF_ values
     int		w_popup_blend;	    // 0-100: transparency level for popup with opacitys
     int		w_popup_handled;    // POPUP_HANDLE[0-9] flags

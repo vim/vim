@@ -188,6 +188,7 @@ void mbyte_im_set_active(int active_arg);
 # endif
 # include "regexp.pro"
 # include "register.pro"
+# include "render.pro"
 # include "scriptfile.pro"
 # include "screen.pro"
 # include "session.pro"
