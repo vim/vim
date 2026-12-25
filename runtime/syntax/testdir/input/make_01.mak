@@ -1,5 +1,7 @@
 # comment
 
+.NOTINTERMEDIATE:
+
 a = b
 $(a) = 1
 
