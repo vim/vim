@@ -1453,6 +1453,9 @@ unserialize_uep(bufinfo_T *bi, int *error, char_u *file_name)
 	    array = U_ALLOC_LINE(sizeof(undoline_T) * uep->ue_size);
 	if (array == NULL)
 	{
+	    // ue_array is NULL, so make sure the cleanup in u_freeentry() does
+	    // not try to index it with the huge ue_size value.
+	    uep->ue_size = 0;
 	    *error = TRUE;
 	    return uep;
 	}
