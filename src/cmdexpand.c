@@ -3033,6 +3033,15 @@ set_one_cmd_context(
 	}
     }
 
+    // Still touching the "++opt" argument of ":source"?
+    if (ea.cmdidx == CMD_source && !forceit && STRNCMP(arg, "++", 2) == 0
+			    && vim_strpbrk(arg, (char_u *)" \t|") == NULL)
+    {
+	xp->xp_context = EXPAND_SOURCEOPT;
+	xp->xp_pattern = arg + 2;
+	return NULL;
+    }
+
     if (ea.cmdidx == CMD_write || ea.cmdidx == CMD_update)
     {
 	if (*arg == '>')			// append
@@ -3423,6 +3432,18 @@ get_behave_arg(expand_T *xp UNUSED, int idx)
 }
 
 /*
+ * Function given to ExpandGeneric() to obtain the "++opt" arguments of the
+ * ":source" command.
+ */
+    static char_u *
+get_sourceopt_name(expand_T *xp UNUSED, int idx)
+{
+    if (idx == 0)
+	return (char_u *)"clear";
+    return NULL;
+}
+
+/*
  * Function given to ExpandGeneric() to obtain the possible arguments of the
  * ":filetype {plugin,indent}" command.
  */
@@ -3609,6 +3630,7 @@ ExpandOther(
 	{EXPAND_SCRIPTNAMES, get_scriptnames_arg, TRUE, FALSE},
 #endif
 	{EXPAND_RETAB, get_retab_arg, TRUE, TRUE},
+	{EXPAND_SOURCEOPT, get_sourceopt_name, FALSE, TRUE},
     };
     int	i;
     int ret = FAIL;
