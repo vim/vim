@@ -136,6 +136,17 @@ ses_arglist(
 }
 
 /*
+ * Return TRUE if the contents of buffer "buf" can't be restored by editing its
+ * name.  An "acwrite" buffer is read with BufReadCmd autocommands, thus
+ * ":edit" can restore it.
+ */
+    static int
+ses_bt_nofilename(buf_T *buf)
+{
+    return bt_nofilename(buf) && buf->b_p_bt[0] != 'a';
+}
+
+/*
  * Return non-zero if window "wp" is to be stored in the Session.
  */
     static int
@@ -149,7 +160,7 @@ ses_do_win(win_T *wp)
 # endif
     if (wp->w_buffer->b_fname == NULL
 	    // When 'buftype' is "nofile" can't restore the window contents.
-	    || bt_nofilename(wp->w_buffer))
+	    || ses_bt_nofilename(wp->w_buffer))
 	return (ssop_flags & SSOP_BLANK);
     if (bt_help(wp->w_buffer))
 	return (ssop_flags & SSOP_HELP);
@@ -374,7 +385,7 @@ put_view(
 # endif
 	// Load the file.
 	else if (wp->w_buffer->b_ffname != NULL
-		&& !bt_nofilename(wp->w_buffer))
+		&& !ses_bt_nofilename(wp->w_buffer))
 	{
 	    // Editing a file in this buffer: use ":edit file".
 	    // This may have side effects! (e.g., compressed or network file).
@@ -825,7 +836,7 @@ makeopens(
 	    if (ses_do_win(wp)
 		    && wp->w_buffer->b_ffname != NULL
 		    && !bt_help(wp->w_buffer)
-		    && !bt_nofilename(wp->w_buffer))
+		    && !ses_bt_nofilename(wp->w_buffer))
 	    {
 		if (need_tabnext && put_line(fd, "tabnext") == FAIL)
 		    goto fail;
