@@ -2825,6 +2825,46 @@ func Test_prop_normal_gj_gk_gM_with_outer_virtual_text()
   call StopVimInTerminal(buf)
 endfunc
 
+" "gj" and "gk" skip screen lines that only show inline virtual text after
+" the end of the line.
+func Test_prop_inserts_text_after_eol_gj_gk()
+  vnew
+  vertical resize 40
+  setlocal wrap nonumber
+  call setline(1, ['short line.', 'next line', 'short line.'])
+  call prop_type_add('theprop', {})
+  call prop_add(1, 12, {'type': 'theprop', 'text': repeat('virtual ', 15)})
+  call prop_add(3, 12, {'type': 'theprop', 'text': repeat('virtual ', 15)})
+
+  call cursor(1, 11)
+  normal! gj
+  call assert_equal([2, 9], [line('.'), col('.')])
+  normal! gj
+  call assert_equal([3, 11], [line('.'), col('.')])
+  normal! gk
+  call assert_equal([2, 9], [line('.'), col('.')])
+  normal! gk
+  call assert_equal([1, 11], [line('.'), col('.')])
+  normal! 2gj
+  call assert_equal([3, 11], [line('.'), col('.')])
+
+  " an empty line with virtual text only
+  call setline(2, '')
+  call prop_add(2, 1, {'type': 'theprop', 'text': repeat('virtual ', 15)})
+  call cursor(1, 3)
+  normal! gj
+  call assert_equal([2, 1], [line('.'), col('.')])
+  normal! gj
+  call assert_equal([3, 3], [line('.'), col('.')])
+  normal! gk
+  call assert_equal([2, 1], [line('.'), col('.')])
+  normal! gk
+  call assert_equal([1, 3], [line('.'), col('.')])
+
+  call prop_type_delete('theprop')
+  bwipe!
+endfunc
+
 func Test_prop_inserts_text_visual_block()
   CheckScreendump
   CheckRunVimInTerminal
