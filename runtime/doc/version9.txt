@@ -52756,7 +52756,7 @@ Options: ~
 'imageprotocol'		Image backend to use for what terminal
 'modelinestrict'	Only allow safe options to be set from a modeline.
 'pumopt'		Additional options for the popup menu.
-'scrolloffpad'		Vertically center cursor at end of file.
+'scrolloffpad'		Allow 'scrolloff' padding past end of file.
 'statuslineopt'		Extra window-local options for the 'statusline', to
 			configure the height.
 't_BS'			Begin synchronized update.

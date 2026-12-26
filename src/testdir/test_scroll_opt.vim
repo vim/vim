@@ -2326,4 +2326,76 @@ func Test_botline_cache_invalidated_on_option_change()
   let &cmdheight = save_cmdheight
 endfunc
 
+func Test_scrolloffpad_near_eof()
+  new
+  resize 20
+  setlocal scrolloff=5 scrolloffpad=1 wrap nosmoothscroll
+  call setline(1, range(1, 40))
+
+  " Keep five rows below the cursor all the way to EOF.
+  normal! 35G
+  for lnum in range(36, 40)
+    normal! j
+    call assert_equal(15, winline(), 'line ' .. lnum)
+  endfor
+
+  " Moving down past wrapped text must not scroll the window backwards.
+  for [height, off, lnum, rows, sms] in
+        \ [[20, 9, 40, 11, 0], [19, 10, 38, 20, 0],
+        \  [8, 5, 38, 6, 1], [11, 6, 36, 6, 1]]
+    let &l:smoothscroll = sms
+    execute 'resize ' .. height
+    let &l:scrolloff = off
+    call setline(lnum, repeat('x', winwidth(0) * rows))
+    normal! gg
+    let prev = winsaveview()
+    for i in range(2, 40)
+      normal! j
+      redraw
+      let view = winsaveview()
+      call assert_true(view.topline > prev.topline ||
+            \ (view.topline == prev.topline && view.skipcol >= prev.skipcol),
+            \ printf('so=%d line %d', off, i))
+      let prev = view
+    endfor
+    call setline(lnum, 'x')
+  endfor
+
+  " Only the visible part of the top line counts towards 'scrolloff'.
+  resize 8
+  setlocal smoothscroll scrolloff=3
+  call setline(38, repeat('x', winwidth(0) * 5))
+  normal! Gzz
+  call assert_equal(4, winline())
+  normal! k
+  call assert_equal(4, winline())
+
+  " A closed fold reaching EOF needs the same padding as a short line.
+  if has('folding')
+    setlocal foldmethod=manual foldenable
+    35,40fold
+    normal! gg34G
+    redraw
+    normal! j
+    call assert_equal(5, winline())
+  endif
+
+  " A column change can cross the bottom edge without changing line number.
+  let save_display = &display
+  try
+    set display=lastline
+    setlocal scrolloff=0 scrolloffpad=0
+    call setline(8, repeat('x', winwidth(0) * 4))
+    normal! gg8G
+    redraw
+    normal! gj
+    call assert_equal(8, winline())
+    normal! $
+    call assert_equal(8, winline())
+  finally
+    let &display = save_display
+  endtry
+  bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
