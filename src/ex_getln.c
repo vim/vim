@@ -3633,6 +3633,14 @@ realloc_cmdbuff(int len)
 	// to point into the newly allocated memory.
 	if (i >= 0 && i <= ccline.cmdlen)
 	    ccline.xpc->xp_pattern = ccline.cmdbuff + i;
+	else if (i >= 0 && i < plen)
+	{
+	    // xp_pattern pointed into the old cmdbuff past the shortened
+	    // cmdlen (e.g. via setcmdline()); clamp to the end of the new
+	    // cmdbuff so it does not dangle after freeing p.
+	    ccline.xpc->xp_pattern = ccline.cmdbuff + ccline.cmdlen;
+	    ccline.xpc->xp_pattern_len = 0;
+	}
     }
 
     vim_free(p);

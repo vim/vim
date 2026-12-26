@@ -365,6 +365,14 @@ nextwild(
 	int	difflen;
 	int	v = OK;
 
+	if (xp->xp_pattern != NULL && xp->xp_pattern >= ccline->cmdbuff
+		&& xp->xp_pattern <= ccline->cmdbuff + ccline->cmdlen)
+	    i = (int)(xp->xp_pattern - ccline->cmdbuff);
+	if (i > ccline->cmdpos)
+	    i = ccline->cmdpos;
+	if (i + xp->xp_pattern_len > ccline->cmdpos)
+	    xp->xp_pattern_len = ccline->cmdpos - i;
+
 	difflen = (int)plen - xp->xp_pattern_len;
 	if (ccline->cmdlen + difflen + 4 > ccline->cmdbufflen)
 	{
