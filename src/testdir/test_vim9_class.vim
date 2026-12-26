@@ -1326,6 +1326,15 @@ def Test_class_default_new()
     assert_equal('', a.r)
   END
   v9.CheckSourceSuccess(lines)
+
+  # The default constructor has an argument for each object variable, more
+  # than fit in the initial execution stack.  Only detected with ASan or
+  # valgrind.
+  lines = ['vim9script', 'class A']
+        + range(500)->mapnew((_, i) => $'  var v{i} = {i}')
+        + ['endclass', 'assert_equal(499, A.new().v499)',
+           'assert_equal(7, A.new(7).v0)']
+  v9.CheckSourceSuccess(lines)
 enddef
 
 " Constructors with "this.name" arguments and their type checks

@@ -130,7 +130,7 @@ runs:
         if ${{ contains(fromJSON(inputs.extra), 'proto') }}; then
           PKGS+=( python3-clang )
         fi
-        sudo apt-get update && sudo apt-get upgrade -y --allow-downgrades && sudo apt-get install -y --allow-downgrades "${PKGS[@]}"
+        sudo apt-get update && sudo apt-get install -y "${PKGS[@]}"
 
     - name: Install gcc-${{ env.GCC_VER }}
       if: inputs.compiler == 'gcc'

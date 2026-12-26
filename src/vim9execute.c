@@ -2754,7 +2754,13 @@ execute_storerange(isn_T *iptr, ectx_T *ectx)
 	    n2 = tv_get_number_chk(tv_idx2, NULL);
 	bloblen = blob_len(tv_dest->vval.v_blob);
 
-	if (check_blob_index(bloblen, n1, FALSE) == FAIL
+	if (tv->v_type != VAR_BLOB || tv->vval.v_blob == NULL)
+	{
+	    // With type "any" the value was not checked at compile time.
+	    emsg(_(e_slice_requires_list_or_blob_value));
+	    status = FAIL;
+	}
+	else if (check_blob_index(bloblen, n1, FALSE) == FAIL
 		|| check_blob_range(bloblen, n1, n2, FALSE) == FAIL)
 	    status = FAIL;
 	else
@@ -6907,11 +6913,22 @@ call_def_function(
     CLEAR_FIELD(ectx);
     ectx.ec_dfunc_idx = ufunc->uf_dfunc_idx;
     ga_init2(&ectx.ec_stack, sizeof(typval_T), 500);
-    if (GA_GROW_FAILS(&ectx.ec_stack, 20))
+
     {
-	funcdepth_decrement();
-	return FAIL;
+	dfunc_T	*dfunc = ((dfunc_T *)def_functions.ga_data)
+							+ ufunc->uf_dfunc_idx;
+	int	argcount = MAX(total_argc, ufunc->uf_args.ga_len);
+	// "+ 1" for the varargs list
+	int	stack_sz = argcount + 1 + STACK_FRAME_SIZE
+				+ dfunc->df_varcount + dfunc->df_has_closure;
+
+	if (GA_GROW_FAILS(&ectx.ec_stack, stack_sz))
+	{
+	    funcdepth_decrement();
+	    return FAIL;
+	}
     }
+
     ga_init2(&ectx.ec_trystack, sizeof(trycmd_T), 10);
     ga_init2(&ectx.ec_funcrefs, sizeof(partial_T *), 10);
     ectx.ec_did_emsg_before = did_emsg_before;
