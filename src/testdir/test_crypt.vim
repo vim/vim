@@ -544,4 +544,67 @@ func Test_crypt_sodium_long_line()
   set cryptmethod&
 endfunc
 
+" Reading an xchacha20/xchacha20v2 encrypted file with a fileencoding
+" conversion must reserve room for the conversion result.  The decrypted
+" buffer is smaller than the encrypted read size and has no expansion room,
+" so the backward converter used to write outside of it (also with the
+" default 'fileencodings' fallback to latin1).
+func Test_crypt_sodium_fileencoding()
+  CheckFeature sodium
+
+  let text = [repeat("\xe9", 5000), 'last']
+  let expected = [repeat("\u00e9", 5000), 'last']
+  for cm in ['xchacha20', 'xchacha20v2']
+    exe 'set cryptmethod=' .. cm
+    call delete('Xcrypt_sodium_fenc')
+    new Xcrypt_sodium_fenc
+    call setline(1, text)
+    try
+      call feedkeys(":X\<CR>foobar\<CR>foobar\<CR>", 'xt')
+    catch /^Vim\%((\a\+)\)\=:E1230:/ " sodium_mlock() not possible, may happen at Github CI
+      throw 'Skipped: sodium_mlock() not possible'
+    endtry
+    w!
+    bwipe!
+    " default 'fileencodings' falls back to latin1 for the raw 0xE9 bytes
+    call feedkeys(":new Xcrypt_sodium_fenc\<CR>foobar\<CR>", 'xt')
+    call assert_equal(expected, getline(1, '$'), cm .. ' default fileencodings')
+    set key=
+    bwipe!
+    call feedkeys(":new ++enc=latin1 Xcrypt_sodium_fenc\<CR>foobar\<CR>", 'xt')
+    call assert_equal(expected, getline(1, '$'), cm .. ' ++enc=latin1')
+    set key=
+    bwipe!
+  endfor
+  call delete('Xcrypt_sodium_fenc')
+  set cryptmethod&
+endfunc
+
+" An incomplete UTF-8 character at the end of a decryption block must be
+" kept when the block ends at a line boundary (linerest is zero).
+func Test_crypt_sodium_utf8_split_at_eol()
+  CheckFeature sodium
+
+  let text = [repeat('a', 8189), "\u65e5" .. repeat('b', 1000)]
+  for cm in ['xchacha20', 'xchacha20v2']
+    exe 'set cryptmethod=' .. cm
+    call delete('Xcrypt_sodium_split')
+    new Xcrypt_sodium_split
+    call setline(1, text)
+    try
+      call feedkeys(":X\<CR>foobar\<CR>foobar\<CR>", 'xt')
+    catch /^Vim\%((\a\+)\)\=:E1230:/ " sodium_mlock() not possible, may happen at Github CI
+      throw 'Skipped: sodium_mlock() not possible'
+    endtry
+    w!
+    bwipe!
+    call feedkeys(":new Xcrypt_sodium_split\<CR>foobar\<CR>", 'xt')
+    call assert_equal(text, getline(1, '$'), cm)
+    set key=
+    bwipe!
+  endfor
+  call delete('Xcrypt_sodium_split')
+  set cryptmethod&
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
