@@ -1,4 +1,4 @@
-*editing.txt*	For Vim version 9.2.  Last change: 2026 Aug 13
+*editing.txt*	For Vim version 9.2.  Last change: 2026 Dec 23
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -1222,9 +1222,11 @@ ZZ			Write current file, if modified, and close the current
 			window (same as ":x").
 			If there are several windows for the current file,
 			only the current window is closed.
+			If this was the last |edit-window| Vim quits.
 
 							*ZQ*
 ZQ			Quit without checking for changes (same as ":q!").
+			If this was the last |edit-window| Vim quits.
 
 
 MULTIPLE WINDOWS AND BUFFERS				*window-exit*
