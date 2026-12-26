@@ -1,4 +1,4 @@
-*filetype.txt*	For Vim version 9.2.  Last change: 2026 Oct 01
+*filetype.txt*	For Vim version 9.2.  Last change: 2026 Dec 23
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -906,6 +906,16 @@ You can enable folding of Luau block constructs using |fold-expr| by: >
 
 	let g:luau_folding = 1
 <
+MAKE					*ft-make-plugin* *g:make_folding*
+
+You can enable folding of Makefile conditionals (ifeq, ifneq, ifdef, ifndef,
+else, endif and define/endef) using |fold-expr| by: >
+
+	let g:make_folding = 1
+<
+Nested conditionals produce nested folds.  The branches of an if/else
+conditional can be folded separately.
+
 MAIL							*ft-mail-plugin*
 
 Options:
