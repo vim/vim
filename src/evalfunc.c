@@ -4433,10 +4433,10 @@ f_balloon_split(typval_T *argvars, typval_T *rettv UNUSED)
     static void
 f_base64_decode(typval_T *argvars, typval_T *rettv)
 {
-    if (check_for_string_arg(argvars, 0) == FAIL)
+    if (rettv_blob_alloc(rettv) == FAIL)
 	return;
 
-    if (rettv_blob_alloc(rettv) == FAIL)
+    if (check_for_string_arg(argvars, 0) == FAIL)
 	return;
 
     char_u *str = tv_get_string_chk(&argvars[0]);
@@ -4450,11 +4450,11 @@ f_base64_decode(typval_T *argvars, typval_T *rettv)
     static void
 f_base64_encode(typval_T *argvars, typval_T *rettv)
 {
-    if (check_for_blob_arg(argvars, 0) == FAIL)
-	return;
-
     rettv->v_type = VAR_STRING;
     rettv->vval.v_string = NULL;
+
+    if (check_for_blob_arg(argvars, 0) == FAIL)
+	return;
 
     blob_T *blob = argvars->vval.v_blob;
     if (blob != NULL)

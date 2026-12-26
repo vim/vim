@@ -1427,11 +1427,11 @@ f_blob2str(typval_T *argvars, typval_T *rettv)
     long	idx;
     int		validate_utf8 = FALSE;
 
-    if (check_for_blob_arg(argvars, 0) == FAIL
-	    || check_for_opt_dict_arg(argvars, 1) == FAIL)
+    if (rettv_list_alloc(rettv) == FAIL)
 	return;
 
-    if (rettv_list_alloc(rettv) == FAIL)
+    if (check_for_blob_arg(argvars, 0) == FAIL
+	    || check_for_opt_dict_arg(argvars, 1) == FAIL)
 	return;
 
     blob = argvars->vval.v_blob;
@@ -1571,11 +1571,11 @@ f_str2blob(typval_T *argvars, typval_T *rettv)
     list_T	*list;
     listitem_T	*li;
 
-    if (check_for_list_arg(argvars, 0) == FAIL
-	    || check_for_opt_dict_arg(argvars, 1) == FAIL)
+    if (rettv_blob_alloc(rettv) == FAIL)
 	return;
 
-    if (rettv_blob_alloc(rettv) == FAIL)
+    if (check_for_list_arg(argvars, 0) == FAIL
+	    || check_for_opt_dict_arg(argvars, 1) == FAIL)
 	return;
 
     blob = rettv->vval.v_blob;
