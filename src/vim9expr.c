@@ -3541,20 +3541,17 @@ compile_expr6(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 		tv1->vval.v_number = tv1->vval.v_number - tv2->vval.v_number;
 	    else
 	    {
-		// concatenate constant strings
+		// concatenate constant strings, either may be null_string
 		char_u *s1 = tv1->vval.v_string;
 		char_u *s2 = tv2->vval.v_string;
-		size_t len1 = STRLEN(s1);
+		char_u *p = concat_str(s1, s2);
 
-		tv1->vval.v_string = alloc(len1 + STRLEN(s2) + 1);
-		if (tv1->vval.v_string == NULL)
+		if (p == NULL)
 		{
-		    vim_free(s1);
 		    clear_ppconst(ppconst);
 		    return FAIL;
 		}
-		mch_memmove(tv1->vval.v_string, s1, len1);
-		STRCPY(tv1->vval.v_string + len1, s2);
+		tv1->vval.v_string = p;
 		vim_free(s1);
 		vim_free(s2);
 	    }
@@ -3631,7 +3628,7 @@ compile_expr5(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 	{
 	    type_T	*t = get_type_on_stack(cctx, 0);
 
-	    if (need_type(t, &t_number, 0, 0, 0, cctx, FALSE, FALSE) == FAIL)
+	    if (need_type(t, &t_number, 0, -1, 0, cctx, FALSE, FALSE) == FAIL)
 	    {
 		emsg(_(e_bitshift_ops_must_be_number));
 		return FAIL;
@@ -3687,7 +3684,7 @@ compile_expr5(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 	else
 	{
 	    if (need_type(get_type_on_stack(cctx, 0), &t_number, 0,
-					     0, 0, cctx, FALSE, FALSE) == FAIL)
+					    -1, 0, cctx, FALSE, FALSE) == FAIL)
 	    {
 		emsg(_(e_bitshift_ops_must_be_number));
 		return FAIL;
@@ -4082,8 +4079,8 @@ type_has_object_any(type_T *type)
  *      EVAL expr1
  * end:
  */
-    int
-compile_expr1(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
+    static int
+compile_expr1_inner(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 {
     char_u	*p;
     int		ppconst_used = ppconst->pp_used;
@@ -4259,6 +4256,35 @@ compile_expr1(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 	cctx->ctx_skip = save_skip;
     }
     return OK;
+}
+
+/*
+ * Compile an "expr1", see compile_expr1_inner().  Every nested expression
+ * passes here, limit the recursion like compile_parenthesis() does.
+ */
+    int
+compile_expr1(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
+{
+    static int	recurse = 0;
+    int		ret;
+
+    // At least at 10000 we run out of stack and crash.  On MS-Windows the
+    // stack is smaller (1 Mbyte with MSVC, 2 Mbyte with MinGW).
+    if (recurse ==
+#ifdef MSWIN
+		    300
+#else
+		    1000
+#endif
+		    )
+    {
+	semsg(_(e_expression_too_recursive_str), *arg);
+	return FAIL;
+    }
+    ++recurse;
+    ret = compile_expr1_inner(arg, cctx, ppconst);
+    --recurse;
+    return ret;
 }
 
 /*

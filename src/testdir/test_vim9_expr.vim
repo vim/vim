@@ -213,6 +213,24 @@ func Test_expr1_ternary_fails()
 	\ 'Z()'], 'E119:', 4)
 endfunc
 
+" Nesting of List, Dict, calls and ?: is limited when compiling
+def Test_expr1_nesting_limit()
+  var e = repeat('[', 1500) .. '1' .. repeat(']', 1500)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+  e = repeat('[', 5000) .. '1' .. repeat(']', 5000)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+  e = repeat('{a: ', 1500) .. '1' .. repeat('}', 1500)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+  e = repeat('abs(', 1500) .. '1' .. repeat(')', 1500)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+  e = repeat('true ? ', 1500) .. '1' .. repeat(' : 0', 1500)
+  v9.CheckDefFailure(['var x = ' .. e], 'E1169: Expression too recursive: ', 1)
+
+  # 100 levels are fine
+  e = repeat('[', 100) .. '1' .. repeat(']', 100)
+  v9.CheckDefSuccess(['var x = ' .. e, 'assert_equal(1, flattennew(x)[0])'])
+enddef
+
 def Test_expr1_falsy()
   var lines =<< trim END
       assert_equal(v:true, v:true ?? 456)
@@ -1826,6 +1844,51 @@ endfunc
 " def Test_expr5()
 " enddef
 
+" bitwise shift with an operand of type "any"
+def Test_expr5_any_operand()
+  var lines =<< trim END
+    vim9script
+    def Shl(a: any, b: any): number
+      return a << b
+    enddef
+    def Shr(a: any, b: any): number
+      return a >> b
+    enddef
+    assert_equal(8, Shl(1, 3))
+    assert_equal(2, Shr(8, 2))
+    g:shift_a = 1
+    g:shift_b = 3
+    def G(): number
+      return g:shift_a << g:shift_b
+    enddef
+    assert_equal(8, G())
+    unlet g:shift_a g:shift_b
+  END
+  v9.CheckScriptSuccess(lines)
+
+  # The type check must look at the operand, not at a stale stack slot.
+  # A wrong result here is only detected with ASan.
+  lines =<< trim END
+    vim9script
+    def F(a: any, n: number): any
+      var t = n + n
+      return a << 1
+    enddef
+    F('str', 3)
+  END
+  v9.CheckScriptFailure(lines, 'E1012: Type mismatch; expected number but got string', 2)
+
+  lines =<< trim END
+    vim9script
+    def F(b: any, n: number): any
+      var t = n + (n + n)
+      return 1 << b
+    enddef
+    F('str', 3)
+  END
+  v9.CheckScriptFailure(lines, 'E1012: Type mismatch; expected number but got string', 2)
+enddef
+
 " test addition, subtraction, concatenation
 def Test_expr6()
   var lines =<< trim END
@@ -2054,6 +2117,18 @@ def Test_expr6_vim9script_channel()
   endif
 enddef
 
+" ".." of constant strings when one is null_string
+def Test_expr6_null_string_constant()
+  var lines =<< trim END
+    assert_equal('a', 'a' .. null_string)
+    assert_equal('a', null_string .. 'a')
+    assert_equal('', null_string .. null_string)
+    assert_equal('ab', 'a' .. null_string .. 'b')
+    assert_equal('x', ((): string => 'x' .. null_string)())
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+enddef
+
 def Test_expr6_float()
   var lines =<< trim END
       assert_equal(66.0, 60.0 + 6.0)
@@ -2155,6 +2230,43 @@ def Test_expr6_list_add()
 enddef
 
 " test multiply, divide, modulo
+" v:numbermin divided by -1 does not fit in a Number
+def Test_expr7_numbermin()
+  var lines =<< trim END
+      VAR n = v:numbermin
+      VAR m = -1
+      call assert_equal(v:numbermax, n / m)
+      call assert_equal(0, n % m)
+      VAR k = n
+      LET k /= m
+      call assert_equal(v:numbermax, k)
+      LET k = n
+      LET k %= m
+      call assert_equal(0, k)
+      VAR l = [n]
+      LET l[0] %= m
+      call assert_equal([0], l)
+  END
+  v9.CheckLegacyAndVim9Success(lines)
+
+  lines =<< trim END
+      vim9script
+      def Div(a: any, b: any): any
+        return a / b
+      enddef
+      def Mod(a: any, b: any): any
+        return a % b
+      enddef
+      def Folded(): number
+        return (-9223372036854775807 - 1) % -1
+      enddef
+      assert_equal(v:numbermax, Div(v:numbermin, -1))
+      assert_equal(0, Mod(v:numbermin, -1))
+      assert_equal(0, Folded())
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
 def Test_expr7()
   var lines =<< trim END
       assert_equal(36, 6 * 6)

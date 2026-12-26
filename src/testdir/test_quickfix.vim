@@ -6908,6 +6908,56 @@ func Test_hardlink_fname()
   call Xtest_hardlink_fname('l')
 endfunc
 
+" A relative file name in a new list is resolved in the current directory, not
+" in the one of the previous list.
+func Xtest_relative_fname_after_cd(cchar)
+  call s:setup_commands(a:cchar)
+  call mkdir('Xqfcd/a', 'pR')
+  call mkdir('Xqfcd/b', 'p')
+  let save_cwd = getcwd()
+  set efm=%f:%l:%m
+  cd Xqfcd/a
+  Xexpr 'Xfile:1:a'
+  cd ../b
+  Xexpr 'Xfile:1:b'
+  call assert_equal("\n 1 Xfile:1: b", execute('Xlist'))
+  call g:Xsetlist([#{filename: 'Xother', lnum: 1}])
+  cd ../a
+  call g:Xsetlist([#{filename: 'Xother', lnum: 1, text: 'a'}])
+  call assert_equal("\n 1 Xother:1: a", execute('Xlist'))
+  set efm&
+  exe 'cd ' .. save_cwd
+  call g:Xsetlist([], 'f')
+endfunc
+
+func Test_relative_fname_after_cd()
+  call Xtest_relative_fname_after_cd('c')
+  call Xtest_relative_fname_after_cd('l')
+endfunc
+
+" A file name added by an autocommand in another directory while :vimgrep
+" loads a file does not change the file name of the matches.
+func Test_vimgrep_fname_after_autocmd_cd()
+  call mkdir('Xvgrcd/a', 'pR')
+  call mkdir('Xvgrcd/b', 'p')
+  call writefile(['match'], 'Xvgrcd/a/Xfile')
+  call writefile(['match'], 'Xvgrcd/b/Xfile')
+  let save_cwd = getcwd()
+  cd Xvgrcd/a
+  augroup QF_Test
+    au!
+    au BufReadPost Xfile lcd ../b | call setqflist([#{filename: 'Xfile', lnum: 1}])
+  augroup END
+  lvimgrep /match/ Xfile
+  call assert_equal("\n 1 Xfile:1 col 1-6: match", execute('llist'))
+  augroup QF_Test
+    au!
+  augroup END
+  exe 'cd ' .. save_cwd
+  call setqflist([], 'f')
+  call setloclist(0, [], 'f')
+endfunc
+
 " Test for checking if correct number of tests are deleted
 " and current list stays the same after setting Xhistory
 " to a smaller number. Do roughly the same for growing the stack.
@@ -7417,6 +7467,92 @@ endfunc
 func Test_resize_stack_while_jumping()
   call Xtest_resize_stack_while_jumping('c')
   call Xtest_resize_stack_while_jumping('l')
+endfunc
+
+" Test for garbage collection while a location list stack is waiting to be
+" freed.  The use of freed memory was only detected with valgrind or ASan.
+func Test_gc_deferred_loclist_free()
+  let lines =<< trim END
+    let wincount = winnr('$')
+    new
+    call setloclist(0, [], ' ', {'title': 'old',
+          \ 'context': {'key': ['a', 'b']},
+          \ 'items': [{'filename': 'Xa', 'lnum': 1, 'user_data': {'u': [1]}}]})
+    augroup QfGcFree
+      au!
+      au QuickFixCmdPost lgetexpr ++once close | call test_garbagecollect_now()
+    augroup END
+    " Use a String, a List for :lgetexpr would be freed by the garbage
+    " collection
+    lgetexpr 'Xa:1:one'
+    call assert_equal(wincount, winnr('$'))
+    augroup QfGcFree
+      au!
+    augroup END
+    augroup! QfGcFree
+  END
+  call v9.CheckSourceSuccess(lines)
+  %bw!
+endfunc
+
+" Test that 'chistory' and 'lhistory' cannot be changed from an autocommand
+" triggered while entries are added to a list.  Resizing the stack moved the
+" list that was being changed.  The use of freed memory was only detected with
+" valgrind or ASan.
+func Xtest_bufnew_resize_stack(cchar)
+  call s:setup_commands(a:cchar)
+
+  augroup QfResize
+    au!
+    au BufNew Xnewbuf ++once let g:resize_err = ''
+          \ | try | exe 'Xsethist 70' | catch | let g:resize_err = v:exception
+          \ | endtry
+  augroup END
+  call g:Xsetlist([{'filename': 'Xnewbuf', 'lnum': 1, 'text': 'a'}])
+  call assert_match('E1544:', g:resize_err)
+  call assert_equal(10, a:cchar == 'c' ? &chistory : &lhistory)
+  call assert_equal(['a'], map(g:Xgetlist(), 'v:val.text'))
+
+  augroup QfResize
+    au!
+  augroup END
+  augroup! QfResize
+  unlet g:resize_err
+  call g:Xsetlist([], 'f')
+  %bw!
+endfunc
+
+func Test_bufnew_resize_stack()
+  call Xtest_bufnew_resize_stack('c')
+  call Xtest_bufnew_resize_stack('l')
+endfunc
+
+" Test for the 'quickfixtextfunc' function replacing the list while the
+" quickfix window is filled.  The use of freed memory was only detected with
+" valgrind or ASan.
+func Xtest_qftf_replaces_list(cchar)
+  call s:setup_commands(a:cchar)
+
+  func Xqftf_replace(info)
+    call g:Xsetlist([{'filename': 'Xz', 'lnum': 1, 'text': 'new'}], 'r')
+    return []
+  endfunc
+  Xgetexpr ['Xa:1:one', 'Xb:2:two', 'Xc:3:three']
+  set quickfixtextfunc=Xqftf_replace
+  Xopen
+  call assert_equal(['Xz|1| new'], getline(1, '$'))
+  call assert_equal(['new'], map(g:Xgetlist(), 'v:val.text'))
+
+  set quickfixtextfunc&
+  Xclose
+  delfunc Xqftf_replace
+  call g:Xsetlist([], 'f')
+  %bw!
+endfunc
+
+func Test_qftf_replaces_list()
+  call Xtest_qftf_replaces_list('c')
+  call Xtest_qftf_replaces_list('l')
 endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab

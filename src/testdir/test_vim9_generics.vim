@@ -2032,6 +2032,29 @@ def Test_generic_function_call_nested()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" A global generic function defined in a :def function can be called, also
+" after the script is sourced again (its types were freed, ASan only).
+func Test_generic_global_func_defined_in_def()
+  let lines =<< trim END
+    vim9script
+    def Outer()
+      def g:NGen<T>(a: T): T
+        return a
+      enddef
+    enddef
+    if !exists('*g:NGen')
+      Outer()
+    endif
+  END
+  call writefile(lines, 'XngenScript.vim', 'D')
+  source XngenScript.vim
+  vim9cmd assert_equal(5, g:NGen<number>(5))
+  source XngenScript.vim
+  vim9cmd assert_equal('func(string): string', typename(g:NGen<string>))
+  vim9cmd assert_equal('a', g:NGen<string>('a'))
+  delfunction g:NGen
+endfunc
+
 " Test for an imported generic function foo#MyFunc<T>
 def Test_generic_import()
   var lines =<< trim END
@@ -4330,6 +4353,37 @@ def Test_generic_func_very_long_type_args()
   lines[3] = substitute(lines[3], 'TYPES', types, '')
   v9.CheckSourceFailure(lines, 'E117: Unknown function: LongLegacyFn<number, number', 4)
   delfunc g:LongLegacyFn
+enddef
+
+" A generic function that calls itself with a deeper type argument gives an
+" error instead of running out of stack space.
+def Test_generic_func_recursive_type_arg()
+  var lines =<< trim END
+    vim9script
+    def Grow<T>(n: number, x: T): number
+      if n <= 0
+        return 0
+      endif
+      return 1 + Grow<list<T>>(n - 1, [x])
+    enddef
+    Grow<number>(3, 1)
+  END
+  v9.CheckSourceFailure(lines, "E132: Function call depth is higher than 'maxfuncdepth'", 4)
+
+  lines =<< trim END
+    vim9script
+    def A<T>(n: number, x: T): number
+      if n <= 0
+        return 0
+      endif
+      return 1 + B<list<T>>(n - 1, [x])
+    enddef
+    def B<U>(n: number, x: U): number
+      return A<U>(n, x)
+    enddef
+    A<number>(3, 1)
+  END
+  v9.CheckSourceFailure(lines, "E132: Function call depth is higher than 'maxfuncdepth'", 1)
 enddef
 
 " Test for an invalid type argument after valid ones in a def function, the

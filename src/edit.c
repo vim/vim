@@ -162,6 +162,7 @@ edit(
     int		old_topfill = -1;
 #endif
     int		inserted_space = FALSE;     // just inserted a space
+    int		redo_compl_indent = -1;	    // base indent for completion redo
     int		replaceState = MODE_REPLACE;
     int		nomove = FALSE;		    // don't move cursor on return
 #ifdef FEAT_JOB_CHANNEL
@@ -677,6 +678,13 @@ edit(
 	    } while (c == K_IGNORE || c == K_NOP);
 	}
 
+	// An interrupt may have discarded the closing completion marker.
+	if (redo_compl_indent >= 0 && !KeyStuffed)
+	{
+	    AppendCharToRedobuff(K_COMPL_MARKER);
+	    redo_compl_indent = -1;
+	}
+
 	// Don't want K_CURSORHOLD for the second key, e.g., after CTRL-V.
 	did_cursorhold = TRUE;
 	if (c != K_CURSORHOLD && c != K_COMPLETE_DELAY)
@@ -814,6 +822,31 @@ edit(
 #ifdef FEAT_DIGRAPHS
 	c = do_digraph(c);
 #endif
+
+	// Preserve the match's relative indentation on redo.
+	if (redo_compl_indent >= 0 && c != K_COMPL_MARKER)
+	{
+	    AppendCharToRedobuff(c);
+	    if (c == NL)
+	    {
+		if (open_line(FORWARD,
+			OPENLINE_KEEPTRAIL | OPENLINE_FORCE_INDENT,
+			redo_compl_indent, NULL) == FAIL && !p_im)
+		    goto doESCkey;
+		inserted_space = FALSE;
+	    }
+	    else
+	    {
+		if (c == Ctrl_V)
+		{
+		    c = get_literal(FALSE);
+		    clear_showcmd();
+		    redo_literal(c);
+		}
+		ins_char(c);
+	    }
+	    continue;
+	}
 
 	if ((c == Ctrl_V || c == Ctrl_Q) && ctrl_x_mode_cmdline())
 	    goto docomplete;
@@ -1338,6 +1371,23 @@ doESCkey:
 	    auto_format(FALSE, TRUE);
 	    break;
 
+	case K_COMPL_MARKER:
+	    if (!KeyStuffed || stop_arrow() == FAIL)
+		continue;
+	    AppendCharToRedobuff(K_COMPL_MARKER);
+	    if (redo_compl_indent < 0)
+	    {
+		can_si_back = FALSE;	// no longer just after "O"
+		redo_compl_indent = get_indent();
+		continue;
+	    }
+	    redo_compl_indent = -1;
+	    ins_format_completion(c);
+	    auto_format(FALSE, TRUE);
+	    // Check the completed word as in ins_compl_stop().
+	    c = KEY_COMPLETE;
+	    break;
+
 	case K_KENTER:	// <Enter>
 	    c = CAR;
 	    // FALLTHROUGH
@@ -1587,10 +1637,21 @@ force_cindent:
     // NOTREACHED
 }
 
-    int
-ins_need_undo_get(void)
+/*
+ * Format the last line of a completed match for 'textwidth'.
+ */
+    void
+ins_format_completion(int c)
 {
-    return ins_need_undo;
+    int prev_col = curwin->w_cursor.col;
+
+    // Put the cursor on the last character of the match.
+    if (prev_col > 0)
+	dec_cursor();
+    if (!arrow_used && !ins_need_undo && c != Ctrl_E)
+	insertchar(NUL, 0, -1);
+    if (prev_col > 0 && ml_get_curline()[curwin->w_cursor.col] != NUL)
+	inc_cursor();
 }
 
 /*
@@ -3208,7 +3269,7 @@ get_last_insert(void)
 get_last_insert_save(void)
 {
     string_T	insert = get_last_insert();
-    char_u	*s;
+    char_u	*s, *p, *q;
 
     if (insert.string == NULL)
 	return NULL;
@@ -3218,6 +3279,19 @@ get_last_insert_save(void)
 
     if (insert.length > 0 && s[insert.length - 1] == ESC)	// remove trailing ESC
 	s[--insert.length] = NUL;
+
+    // Omit completion markers from the copy.  CTRL-A needs the original keys.
+    p = vim_strbyte(s, K_SPECIAL);
+    if (p == NULL)
+	return s;
+    for (q = p; *p != NUL; ++p)
+    {
+	if (p[0] == K_SPECIAL && p[1] == KS_EXTRA && p[2] == KE_COMPL_MARKER)
+	    p += 2;
+	else
+	    *q++ = *p;
+    }
+    *q = NUL;
     return s;
 }
 

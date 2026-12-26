@@ -2868,7 +2868,8 @@ PLURAL_MSG(e_one_argument_too_many, "E1106: One argument too many",
 
 EXTERN char e_string_list_dict_or_blob_required[]
 	INIT(= N_("E1107: String, List, Dict or Blob required"));
-// E1108 unused
+EXTERN char e_cannot_flatten_list_that_contains_itself[]
+	INIT(= N_("E1108: Cannot flatten a List that contains itself"));
 EXTERN char e_list_item_nr_is_not_list[]
 	INIT(= N_("E1109: List item %d is not a List"));
 EXTERN char e_list_item_nr_does_not_contain_3_numbers[]
@@ -3148,8 +3149,7 @@ EXTERN char e_string_list_tuple_or_dict_required_for_argument_nr[]
 	INIT(= N_("E1225: String, List, Tuple or Dictionary required for argument %d"));
 EXTERN char e_list_or_blob_required_for_argument_nr[]
 	INIT(= N_("E1226: List or Blob required for argument %d"));
-EXTERN char e_list_or_dict_required_for_argument_nr[]
-	INIT(= N_("E1227: List or Dictionary required for argument %d"));
+// E1227 unused
 EXTERN char e_list_dict_or_blob_required_for_argument_nr[]
 	INIT(= N_("E1228: List, Dictionary or Blob required for argument %d"));
 EXTERN char e_expected_dictionary_for_using_key_str_but_got_str[]
@@ -3218,8 +3218,7 @@ EXTERN char e_argument_of_str_must_be_list_string_dictionary_or_blob[]
 	INIT(= N_("E1250: Argument of %s must be a List, String, Dictionary or Blob"));
 EXTERN char e_list_tuple_dict_blob_or_string_required_for_argument_nr[]
 	INIT(= N_("E1251: List, Tuple, Dictionary, Blob or String required for argument %d"));
-EXTERN char e_string_list_or_blob_required_for_argument_nr[]
-	INIT(= N_("E1252: String, List or Blob required for argument %d"));
+// E1252 unused
 EXTERN char e_string_list_tuple_or_blob_required_for_argument_nr[]
 	INIT(= N_("E1253: String, List, Tuple or Blob required for argument %d"));
 EXTERN char e_cannot_use_script_variable_in_for_loop[]

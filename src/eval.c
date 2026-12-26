@@ -84,7 +84,10 @@ num_modulus(varnumber_T n1, varnumber_T n2, int *failed)
 	if (failed != NULL)
 	    *failed = TRUE;
     }
-    return (n2 == 0) ? 0 : (n1 % n2);
+    // VARNUM_MIN % -1 would cause an FPE, the result is always zero
+    if (n2 == 0 || n2 == -1)
+	return 0;
+    return n1 % n2;
 }
 
 /*
@@ -5600,9 +5603,10 @@ eval9(
     }
 
     // Limit recursion to 1000 levels.  At least at 10000 we run out of stack
-    // and crash.  With MSVC the stack is smaller.
+    // and crash.  On MS-Windows the stack is smaller (1 Mbyte with MSVC,
+    // 2 Mbyte with MinGW).
     if (recurse ==
-#ifdef _MSC_VER
+#ifdef MSWIN
 		    300
 #else
 		    1000
