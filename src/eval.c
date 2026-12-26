@@ -1944,12 +1944,15 @@ get_lval_subscript(
 	if (!index_allowed_after_type(name, v_type, quiet))
 	    goto done;
 
-	// A NULL list/blob works like an empty list/blob, allocate one now.
+	// A NULL list/blob/dict works like an empty one, allocate it now, before
+	// "ll_tv" may point to a copy.
 	int r = OK;
 	if (v_type == VAR_LIST && lp->ll_tv->vval.v_list == NULL)
 	    r = rettv_list_alloc(lp->ll_tv);
 	else if (v_type == VAR_BLOB && lp->ll_tv->vval.v_blob == NULL)
 	    r = rettv_blob_alloc(lp->ll_tv);
+	else if (v_type == VAR_DICT && lp->ll_tv->vval.v_dict == NULL)
+	    r = rettv_dict_alloc(lp->ll_tv);
 	if (r == FAIL)
 	    goto done;
 
@@ -2009,6 +2012,17 @@ get_lval_subscript(
 	}
 	else
 	{
+	    // Keep a reference to the container while evaluating the index
+	    // expression(s), which may unlet or reassign the variable holding
+	    // lp->ll_tv and free the container.
+	    typval_T	next_container;
+
+	    copy_tv(lp->ll_tv, &next_container);
+	    next_container.v_lock = lp->ll_tv->v_lock;
+	    clear_tv(&lp->ll_container);
+	    lp->ll_container = next_container;
+	    lp->ll_tv = &lp->ll_container;
+
 	    // Get the index [expr] or the first index [expr: ].
 	    p = skipwhite(p + 1);
 	    if (*p == ':')
@@ -2400,6 +2414,7 @@ clear_lval(lval_T *lp)
 {
     vim_free(lp->ll_exp_name);
     vim_free(lp->ll_newkey);
+    clear_tv(&lp->ll_container);
     clear_type_list(&lp->ll_type_list);
 }
 
