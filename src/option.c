@@ -9529,8 +9529,17 @@ option_set_callback_func(char_u *optval UNUSED, callback_T *optcb UNUSED)
     if (*optval == '{' || (in_vim9script() && *optval == '(')
 	    || (STRNCMP(optval, "function(", 9) == 0)
 	    || (STRNCMP(optval, "funcref(", 8) == 0))
-	// Lambda expression or a funcref
-	tv = eval_expr(optval, NULL);
+    {
+	// Copy optval and lock text/buffers so eval_expr() cannot free optval
+	// (by resetting the option) or wipe the buffer holding optcb.
+	char_u *optval_copy = vim_strsave(optval);
+	if (optval_copy == NULL)
+	    return FAIL;
+	++textlock;
+	tv = eval_expr(optval_copy, NULL);
+	--textlock;
+	vim_free(optval_copy);
+    }
     else
     {
 	// treat everything else as a function name string
