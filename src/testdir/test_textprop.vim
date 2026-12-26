@@ -951,10 +951,22 @@ func Test_prop_multiline()
   call assert_equal([expect3], prop_list(3))
   let expect4 = #{type_bufnr: 0, col: 1, length: 4, type: 'comment', start: 0, end: 1, id: 0}
   call assert_equal([expect4], prop_list(4))
+  let &undolevels = &undolevels
   4del
-  let expect3.end = 1
-  call assert_equal([expect3], prop_list(3))
+  " the length no longer includes the line break
+  call assert_equal([#{type_bufnr: 0, col: 1, length: 5, type: 'comment',
+        \ start: 0, end: 1, id: 0}], prop_list(3))
   call assert_equal([expect_short], prop_list(4))
+  undo
+  call assert_equal([expect3], prop_list(3))
+  call assert_equal([expect4], prop_list(4))
+  bwipe!
+
+  " Same when deleting the last two lines of the prop.
+  call Setup_three_line_prop()
+  3,4del
+  call assert_equal([#{type_bufnr: 0, col: 4, length: 3, type: 'comment',
+        \ start: 1, end: 1, id: 0}], prop_list(2))
   bwipe!
 
   " Test appending a line below the multi-line text prop start.

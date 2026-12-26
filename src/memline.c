@@ -3862,6 +3862,12 @@ adjust_text_props_for_delete(
 		    {
 			found = TRUE;
 			prop_this.tp_flags &= ~flag;
+			// The property no longer continues in the next line,
+			// its length should not include the line break.
+			if (above && prop_this.tp_col != MAXCOL
+				&& prop_this.tp_col + prop_this.tp_len
+							      > (int)textlen)
+			    prop_this.tp_len = (int)textlen - prop_this.tp_col;
 			mch_memmove(props_start + done_this, &prop_this,
 							   sizeof(textprop_T));
 			break;
