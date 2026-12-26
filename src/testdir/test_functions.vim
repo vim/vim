@@ -5495,6 +5495,17 @@ func Test_blob2str()
   call v9.CheckLegacyAndVim9Success(lines)
 endfunc
 
+" Test for correct types returned when legacy Vim script gives errors
+func Test_legacy_errors_return_correct_types()
+  let lines =<< trim END
+    silent! call assert_equal(0z, base64_decode([]))
+    silent! call assert_equal('', base64_encode([]))
+    silent! call assert_equal(0z, str2blob(['n'], ['o']))
+    silent! call assert_equal([], blob2str(['x']))
+  END
+  call v9.CheckLegacySuccess(lines)
+endfunc
+
 " Test for uri_encode() and uri_decode() functions
 func Test_uriencoding()
   let lines =<< trim END
