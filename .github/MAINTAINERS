@@ -163,6 +163,7 @@ runtime/ftplugin/bpftrace.vim				@sgruszka
 runtime/ftplugin/c3.vim					@ttytm
 runtime/ftplugin/cabal.vim				@ribru17
 runtime/ftplugin/cedar.vim				@ribru17
+runtime/ftplugin/cel.vim				@stefanvanburen
 runtime/ftplugin/cfg.vim				@chrisbra
 runtime/ftplugin/chatito.vim				@ObserverOfTime
 runtime/ftplugin/chicken.vim				@evhan
