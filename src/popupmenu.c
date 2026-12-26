@@ -997,7 +997,7 @@ pum_redraw(void)
     int		orig_attr = -1;
     int		scroll_range = pum_size - pum_height;
     bool	override_success;
-    int		opacity_active = (p_po > 0 && p_po < 100);
+    bool	opacity_active = p_po < 100;
 
     // Use current window for highlight overrides when using 'winhighlight'
     override_success = push_highlight_overrides(curwin->w_hl, curwin->w_hl_len);

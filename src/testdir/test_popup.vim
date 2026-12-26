@@ -2622,6 +2622,29 @@ func Test_pumopt_opacity_100()
   call StopVimInTerminal(buf)
 endfunc
 
+" Test pumopt opacity:0 (fully transparent)
+func Test_pumopt_opacity_0()
+  CheckScreendump
+  let lines =<< trim END
+    set pumopt=opacity:0
+    set completeopt=menu
+    call setline(1, ['hello world', 'hello vim', 'hello opacity', 'help me'])
+    for i in range(5)
+      call append(line('$'), repeat('BACKGROUND', 8))
+    endfor
+    normal gg
+  END
+  call writefile(lines, 'Xpumoptopacity0', 'D')
+  let buf = RunVimInTerminal('-S Xpumoptopacity0', {})
+  call TermWait(buf)
+  call term_sendkeys(buf, "Gohel\<C-N>")
+  call TermWait(buf, 100)
+  call VerifyScreenDump(buf, 'Test_pumopt_opacity_0', {})
+  call term_sendkeys(buf, "\<C-E>\<Esc>u")
+  call TermWait(buf)
+  call StopVimInTerminal(buf)
+endfunc
+
 " When an opacity popup above another one is closed, moving the lower popup
 " into the old area must blend against the restored background, not the stale
 " contents of the closed popup.
