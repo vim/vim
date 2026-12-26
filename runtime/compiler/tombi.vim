@@ -18,9 +18,9 @@ endif
 
 " NO_COLOR support requires tombi 0.6.40 or later
 if !exists('s:tombi_nocolor')
-  " Expect output like: 'tombi 0.6.40' or '0.6.40'
+  " The version may be followed by a target triple.
   let s:out = trim(system('tombi --version'))
-  let s:tombi_ver = matchstr(s:out, '\v\s\d+\.\d+\.\d+$')
+  let s:tombi_ver = matchstr(s:out, '\v^%(tombi\s+)?\zs\d+\.\d+\.\d+\ze%(\s|$)')
 
   function s:VersionGE(ver, req) abort
     " Compare semantic versions a.b.c ≥ x.y.z
@@ -54,7 +54,9 @@ if s:tombi_nocolor
 else
   " Older tombi: strip ANSI color codes with sed.
   if executable('sed')
-    CompilerSet makeprg=tombi\ lint\ $*\ \|\ sed\ -E\ \"s/\\x1B(\\[[0-9;]*[JKmsu]\|\\(B)//g\"
+    " Escape both bars for :make, then escape the option for :CompilerSet.
+    let s:strip = "sed -E \"s/\e(\\[[0-9;]*[JKmsu]\\|\\(B)//g\""
+    execute 'CompilerSet makeprg=' .. escape('tombi lint $* \| ' .. s:strip, ' \|"')
   else
     echoerr "tombi compiler: tombi version < 0.6.40 requires 'sed' to strip ANSI color codes"
   endif
