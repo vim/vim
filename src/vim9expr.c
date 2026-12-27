@@ -4242,10 +4242,9 @@ compile_expr1_inner(char_u **arg, cctx_T *cctx, ppconst_T *ppconst)
 
 	    // The common type of objects of different classes is "object<any>",
 	    // which would match any object type without checking the value.
-	    // Use "any" so that the value is checked at runtime.
-	    if (type_has_object_any(*typep)
-		    && (!equal_type(type1, *typep, 0)
-					      || !equal_type(type2, *typep, 0)))
+	    // Use "any" so that the value is checked at runtime.  When both
+	    // have the same type (e.g. both are "object<any>") keep it.
+	    if (type_has_object_any(*typep) && !equal_type(type1, type2, 0))
 		*typep = &t_any;
 
 	    // jump here from JUMP_ALWAYS or JUMP_AND_KEEP_IF_TRUE

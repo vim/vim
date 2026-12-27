@@ -922,6 +922,21 @@ def Test_ternary_objects_of_different_classes()
                                   'enddef', 'Fn(true)'],
         'E1012: Type mismatch; expected list<enum<Color>> but got list<enum<Light>>', 1)
 
+  # When both values are "object<any>" the result is "object<any>" and the
+  # type is checked at compile time.  When only one of them is, the result is
+  # "any" and the type is checked at runtime.
+  v9.CheckSourceFailure(header + ['def Fn(b: bool)',
+                                  '  var x: object<any> = A.new()',
+                                  '  var y: object<any> = B.new()',
+                                  '  var n: number = b ? x : y',
+                                  'enddef', 'Fn(true)'],
+        'E1012: Type mismatch; expected number but got object<any>', 3)
+  v9.CheckSourceFailure(header + ['def Fn(b: bool)',
+                                  '  var x: object<any> = A.new()',
+                                  '  var n: number = b ? x : A.new()',
+                                  'enddef', 'Fn(false)'],
+        'E1012: Type mismatch; expected number but got object<A>', 2)
+
   # values that match the type are accepted
   var lines =<< trim END
     vim9script
