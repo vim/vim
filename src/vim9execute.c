@@ -6922,6 +6922,9 @@ call_def_function(
 	int	stack_sz = argcount + 1 + STACK_FRAME_SIZE
 				+ dfunc->df_varcount + dfunc->df_has_closure;
 
+	// Always allocate the stack, the arguments are stored in it below.
+	if (stack_sz < 20)
+	    stack_sz = 20;
 	if (GA_GROW_FAILS(&ectx.ec_stack, stack_sz))
 	{
 	    funcdepth_decrement();
