@@ -1,7 +1,7 @@
 " Vim script for testing colors
 " Maintainer:	The Vim Project <https://github.com/vim/vim>
 " Contributors:	Rafael Garcia-Suarez, Charles Campbell
-" Last Change:	2023 Aug 10
+" Last Change:	2026 Dec 27
 " Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 
 " edit this file, then do ":source %", and check if the colors match
@@ -56,18 +56,18 @@
 " Open this file in a window if it isn't edited yet.
 " Use the current window if it's empty.
 if expand('%:p') != expand('<sfile>:p')
-  let s:fname = expand('<sfile>')
-  if exists('*fnameescape')
-    let s:fname = fnameescape(s:fname)
-  else
-    let s:fname = escape(s:fname, ' \|')
-  endif
+  let s:fname = expand('<sfile>')->fnameescape()
   if &mod || line('$') != 1 || getline(1) != ''
     exe "new " . s:fname
   else
     exe "edit " . s:fname
   endif
   unlet s:fname
+endif
+
+if expand('%:p') != expand('<sfile>:p')
+  " :new failed, don't run on the current buffer
+  finish
 endif
 
 syn clear
