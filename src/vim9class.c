@@ -1777,30 +1777,23 @@ is_duplicate_enum(
 /*
  * "start" points at the '(' or '<' that begins the constructor call of an
  * enum value (e.g. "(1, 2)" or "<number>(1)").  Return a pointer just after
- * the matching ')' of the argument list, or NULL when the parentheses are
- * not balanced.  String literals are skipped so that brackets inside them do
- * not count.
+ * the ')' that ends the argument list, or NULL when the type arguments or
+ * the argument list cannot be parsed.  The arguments are skipped, not
+ * evaluated.
  */
     static char_u *
 enum_value_call_end(char_u *start)
 {
     char_u	*p = start;
-    int		depth = 0;
+    evalarg_T	evalarg;
+    typval_T	argvars[MAX_FUNC_ARGS + 1];
+    int		argcount = 0;
+    int		ret;
 
     // Optional generic type arguments "<...>".
     if (*p == '<')
     {
-	for (; *p != NUL; ++p)
-	{
-	    if (*p == '<')
-		++depth;
-	    else if (*p == '>' && --depth == 0)
-	    {
-		++p;
-		break;
-	    }
-	}
-	if (depth != 0)
+	if (skip_generic_func_type_args(&p) == FAIL)
 	    return NULL;
 	p = skipwhite(p);
     }
@@ -1808,30 +1801,13 @@ enum_value_call_end(char_u *start)
     if (*p != '(')
 	return NULL;
 
-    for (; *p != NUL; ++p)
-    {
-	if (*p == '"' || *p == '\'')
-	{
-	    int	    quote = *p;
+    // Skip the arguments: no EVAL_EVALUATE flag and no line continuation.
+    CLEAR_FIELD(evalarg);
+    ret = get_func_arguments(&p, &evalarg, 0, argvars, &argcount, FALSE);
+    while (--argcount >= 0)
+	clear_tv(&argvars[argcount]);
 
-	    for (++p; *p != NUL; ++p)
-	    {
-		if (quote == '"' && *p == '\\' && p[1] != NUL)
-		    ++p;
-		else if (quote == '\'' && *p == '\'' && p[1] == '\'')
-		    ++p;
-		else if (*p == quote)
-		    break;
-	    }
-	    if (*p == NUL)
-		return NULL;
-	}
-	else if (*p == '(')
-	    ++depth;
-	else if (*p == ')' && --depth == 0)
-	    return p + 1;
-    }
-    return NULL;
+    return ret == OK ? p : NULL;
 }
 
 /*
