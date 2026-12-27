@@ -9471,9 +9471,9 @@ indexof_eval_expr(typval_T *expr)
  * -1 if 'expr' doesn't evaluate to TRUE for any of the bytes.
  */
     static int
-indexof_blob(blob_T *b, long startidx, typval_T *expr)
+indexof_blob(blob_T *b, varnumber_T startidx, typval_T *expr)
 {
-    long	idx = 0;
+    varnumber_T	idx = 0;
 
     if (b == NULL)
 	return -1;
@@ -9493,10 +9493,10 @@ indexof_blob(blob_T *b, long startidx, typval_T *expr)
     for (idx = startidx; idx < blob_len(b); ++idx)
     {
 	set_vim_var_nr(VV_KEY, idx);
-	set_vim_var_nr(VV_VAL, blob_get(b, idx));
+	set_vim_var_nr(VV_VAL, blob_get(b, (int)idx));
 
 	if (indexof_eval_expr(expr))
-	    return idx;
+	    return (int)idx;
 
 	if (called_emsg != called_emsg_start)
 	    return -1;
@@ -9571,7 +9571,7 @@ indexof_list(list_T *l, long startidx, typval_T *expr)
     static void
 f_indexof(typval_T *argvars, typval_T *rettv)
 {
-    long	startidx = 0;
+    varnumber_T	startidx = 0;
     typval_T	save_val;
     typval_T	save_key;
     int		save_did_emsg;
@@ -9605,11 +9605,11 @@ f_indexof(typval_T *argvars, typval_T *rettv)
 	rettv->vval.v_number = indexof_blob(argvars[0].vval.v_blob, startidx,
 								&argvars[1]);
     else if (argvars[0].v_type == VAR_TUPLE)
-	rettv->vval.v_number = indexof_tuple(argvars[0].vval.v_tuple, startidx,
-								&argvars[1]);
+	rettv->vval.v_number = indexof_tuple(argvars[0].vval.v_tuple,
+						  (long)startidx, &argvars[1]);
     else
-	rettv->vval.v_number = indexof_list(argvars[0].vval.v_list, startidx,
-								&argvars[1]);
+	rettv->vval.v_number = indexof_list(argvars[0].vval.v_list,
+						  (long)startidx, &argvars[1]);
 
     restore_vimvar(VV_KEY, &save_key);
     restore_vimvar(VV_VAL, &save_val);

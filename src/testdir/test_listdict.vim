@@ -1738,6 +1738,10 @@ func Test_listdict_extend()
   let b = 0z010203
   call assert_fails("call extend(b, 0z040506, 4)", 'E979:')
   call assert_fails("call extend(b, 0z040506, -4)", 'E979:')
+  " an index above 32 bits must not wrap around (a long is 32 bits on
+  " MS-Windows)
+  call assert_fails("call extend(b, 0z040506, 0x100000000)",
+        \ 'E979: Blob index out of range: 4294967296')
   call assert_fails("call extend(b, 0z040506, 1.2)", 'E805:')
 
   lockvar b

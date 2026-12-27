@@ -576,15 +576,15 @@ blob_remove(typval_T *argvars, typval_T *rettv, char_u *arg_errmsg)
     blob_T	*b = argvars[0].vval.v_blob;
     blob_T	*newblob;
     int		error = FALSE;
-    long	idx;
-    long	end;
+    varnumber_T	idx;
+    varnumber_T	end;
     int		len;
     char_u	*p;
 
     if (b != NULL && value_check_lock(b->bv_lock, arg_errmsg, TRUE))
 	return;
 
-    idx = (long)tv_get_number_chk(&argvars[1], &error);
+    idx = tv_get_number_chk(&argvars[1], &error);
     if (error)
 	return;
 
@@ -609,7 +609,7 @@ blob_remove(typval_T *argvars, typval_T *rettv, char_u *arg_errmsg)
     }
 
     // Remove range of items, return blob with values.
-    end = (long)tv_get_number_chk(&argvars[2], &error);
+    end = tv_get_number_chk(&argvars[2], &error);
     if (error)
 	return;
     if (end < 0)
@@ -754,7 +754,7 @@ blob_filter_map(
 blob_insert_func(typval_T *argvars, typval_T *rettv)
 {
     blob_T	*b = argvars[0].vval.v_blob;
-    long	before = 0;
+    varnumber_T	before = 0;
     int		error = FALSE;
     int		val, len;
     char_u	*p;
@@ -772,7 +772,7 @@ blob_insert_func(typval_T *argvars, typval_T *rettv)
     len = blob_len(b);
     if (argvars[2].v_type != VAR_UNKNOWN)
     {
-	before = (long)tv_get_number_chk(&argvars[2], &error);
+	before = tv_get_number_chk(&argvars[2], &error);
 	if (error)
 	    return;		// type error; errmsg already given
 	if (before < 0 || before > len)
@@ -858,7 +858,7 @@ blob_extend_func(
 	typval_T	*rettv)
 {
     blob_T	*b1, *b2;
-    long	before;
+    varnumber_T	before;
     int		error = FALSE;
 
     b1 = argvars[0].vval.v_blob;
@@ -882,7 +882,7 @@ blob_extend_func(
 
 	if (argvars[2].v_type != VAR_UNKNOWN)
 	{
-	    before = (long)tv_get_number_chk(&argvars[2], &error);
+	    before = tv_get_number_chk(&argvars[2], &error);
 	    if (error)
 		goto cleanup;		// type error; errmsg already given
 	    if (before < 0)
@@ -895,7 +895,7 @@ blob_extend_func(
 	}
 	else
 	    before = b1->bv_ga.ga_len;
-	if (blob_extend(b1, b2, before) == FAIL)
+	if (blob_extend(b1, b2, (long)before) == FAIL)
 	    goto cleanup;
 
 theend:

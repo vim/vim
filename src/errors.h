@@ -2572,7 +2572,7 @@ EXTERN char e_can_only_compare_blob_with_blob[]
 EXTERN char e_invalid_operation_for_blob[]
 	INIT(= N_("E978: Invalid operation for Blob"));
 EXTERN char e_blob_index_out_of_range_nr[]
-	INIT(= N_("E979: Blob index out of range: %ld"));
+	INIT(= N_("E979: Blob index out of range: %lld"));
 # ifndef USE_INPUT_BUF
 EXTERN char e_lowlevel_input_not_supported[]
 	INIT(= N_("E980: Lowlevel input not supported"));
