@@ -36,6 +36,27 @@ func Test_tutor_link()
   endfor
 endfunc
 
+func Test_tutor_help_link()
+  new
+  syntax enable
+  setlocal syntax=tutor
+  for [target, tag] in [
+        \ ['intro', 'intro'],
+        \ ['intro|not_an_ex_command', 'intro'],
+        \ ["intro\rnot_an_ex_command", 'intro'],
+        \ ["intro\nnot_an_ex_command", 'intro'],
+        \ ['|', 'bar'],
+        \ ]
+    call setline(1, '[Help](' .. target .. ')')
+    call cursor(1, 3)
+    call tutor#FollowLink(0)
+    call assert_equal('help', &buftype)
+    call assert_match('\*' .. tag .. '\*', getline('.'))
+    helpclose
+  endfor
+  bwipe!
+endfunc
+
 func Test_mark()
   CheckScreendump
   call writefile([
