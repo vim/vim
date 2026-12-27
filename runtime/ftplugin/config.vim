@@ -6,6 +6,7 @@
 " Former maintainer:	Dan Sharp
 " Last Change: 		2009 Jan 20
 "			2024 Jan 14 by Vim Project (browsefilter)
+"			2026 Dec 27 by Vim Project (fix b:undo_ftplugin)
 
 if exists("b:did_ftplugin") | finish | endif
 
@@ -42,7 +43,10 @@ if (has("gui_win32") || has("gui_gtk")) && !exists("b:browsefilter")
 endif
 
 " Undo the stuff we changed.
-let b:undo_ftplugin = "unlet! b:browsefilter | " . b:undo_ftplugin
+let b:undo_ftplugin = "unlet! b:browsefilter"
+if !empty(s:undo_ftplugin)
+    let b:undo_ftplugin .= " | " . s:undo_ftplugin
+endif
 
 " Restore the saved compatibility options.
 let &cpo = s:save_cpo
