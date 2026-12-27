@@ -5,7 +5,7 @@ vim9script
 #               Shane-XB-Qian
 #               Andrew Radev
 #               thinca
-# Last Change:  2026 Aug 02
+# Last Change:  2026 Dec 27
 #
 # Vim script to handle jumping to the targets of several types of Vim commands
 # (:import, :packadd, :runtime, :colorscheme), and to autoloaded functions of
@@ -47,7 +47,7 @@ export def Find(editcmd: string) #{{{2
     if stridx(curfunc, '#') >= 0
         var parts = split(curfunc, '#')
         var path = $"autoload/{join(parts[0 : -2], '/')}.vim"
-        var resolved_path = globpath(&runtimepath, path, 1, 1)
+        var resolved_path = globpath(&runtimepath, path->escape('`'), 1, 1)
 
         if !resolved_path->empty()
             var function_pattern: string = $'^\s*\%(:\s*\)\=fun\%[ction]!\=\s\+\zs{curfunc}('
@@ -158,7 +158,8 @@ def HandleImportLine(editcmd: string, curline: string) #{{{2
         var subdir: string = curline =~ '^\s*import\s\+autoload\>' ? 'autoload' : 'import'
         # Matching patterns in `'wildignore'` can be slow.
         # Let's set `{nosuf}` to `true` to avoid `globpath()` to be slow.
-        filepath = globpath(&runtimepath, subdir .. '/' .. fname, true, true)
+        # escape backticks as those causes code-execution
+        filepath = globpath(&runtimepath, (subdir .. '/' .. fname)->escape('`'), true, true)
             ->get(0, '')
     endif
 
@@ -201,8 +202,8 @@ def HandlePythonImportLine(editcmd: string, curline: string) #{{{2
     ->substitute(child_match, child_sub, 'g')
     .. '.py'
 
-  var filepath: string = globpath(&runtimepath, 'python/' .. fname, true, true)
-    ->get(0, '')
+  var filepath: string = globpath(&runtimepath, ('python/' .. fname)->escape('`'), true, true)
+      ->get(0, '')
 
   if !filepath->filereadable()
     printf('E447: Can''t find file "%s" in path', fname)
