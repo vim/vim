@@ -3394,4 +3394,47 @@ func Test_set_option_termguicolors_side_effects()
   call assert_equal(t_EI, &t_EI)
 endfunc
 
+func Test_colormode_change_side_effects()
+  CheckMSWindows
+  CheckNotGui
+  CheckOption termguicolors
+
+  if has('vtp') && !has('vcon') && !has('gui_running')
+    " Win32: 'guicolors' doesn't work without virtual console.
+    throw 'Skipped: E954: termguicolors is not supported on this terminal'
+  endif
+
+  " Restore current values afterwards
+  let cmd = ["set"]
+  let cmd += [&termguicolors ? 'termguicolors' : 'notermguicolors']
+  defer execute(join(cmd, ' '))
+
+  " Load dummy values associated to color mode terminal codes
+  set t_ZH=a t_us=b t_ue=c t_so=d t_se=e t_mr=f t_md=g t_cs=h t_Co=4
+  set notermguicolors
+
+  call assert_equal("a", &t_ZH)
+  call assert_equal("b", &t_us)
+  call assert_equal("c", &t_ue)
+  call assert_equal("d", &t_so)
+  call assert_equal("e", &t_se)
+  call assert_equal("f", &t_mr)
+  call assert_equal("g", &t_md)
+  call assert_equal("h", &t_cs)
+  call assert_equal("4", &t_Co)
+
+  " Setting 'termguicolors' should reset the RGB mode values
+  set termguicolors
+  " Check the terminal codes have been modified
+  call assert_notequal("a", &t_ZH)
+  call assert_notequal("b", &t_us)
+  call assert_notequal("c", &t_ue)
+  call assert_notequal("d", &t_so)
+  call assert_notequal("e", &t_se)
+  call assert_notequal("f", &t_mr)
+  call assert_notequal("g", &t_md)
+  call assert_notequal("h", &t_cs)
+  call assert_equal("256", &t_Co)
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
