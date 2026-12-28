@@ -1530,6 +1530,25 @@ func Test_cmdline_complete_argopt()
   endif
 endfunc
 
+func Test_cmdline_complete_sourceopt()
+  call assert_equal(1, getcompletion('source ++', 'cmdline')->count('clear'))
+  call assert_equal(['clear'], getcompletion('source ++c', 'cmdline'))
+  call assert_equal(['clear'], getcompletion('5,9source ++c', 'cmdline'))
+  call assert_equal([], getcompletion('source ++x', 'cmdline'))
+  call feedkeys(":source ++c\<C-A>\<C-B>\"\<CR>", 'xt')
+  call assert_equal('"source ++clear', @:)
+
+  " a file name is needed with "!"
+  call assert_equal([], getcompletion('source! ++', 'cmdline'))
+
+  " the command after "|" is completed
+  call assert_equal(['source'], getcompletion('source ++clear|sourc', 'cmdline'))
+  call assert_equal(['source'], getcompletion('source ++clear | sourc', 'cmdline'))
+
+  " only file names without "++"
+  call assert_equal(-1, getcompletion('source ', 'cmdline')->index('clear'))
+endfunc
+
 " Unique function name for completion below
 func s:WeirdFunc()
   echo 'weird'
