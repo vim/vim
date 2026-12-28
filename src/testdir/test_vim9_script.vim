@@ -7480,4 +7480,30 @@ def Test_for_loop_nesting_script_level()
   v9.CheckSourceFailure(lines, 'E585: :while/:for nesting too deep', 52)
 enddef
 
+" Test that compiling many :def functions inside a deferred call (reallocating
+" def_functions) does not cause func_return() to use freed memory (detected
+" under ASan/valgrind).
+def Test_defer_compiles_many_def_funcs()
+  var lines =<< trim END
+    vim9script
+    def CompileMany()
+      for i in range(60)
+        execute(['def g:TmpDeferDef' .. i .. '(): number', 'return ' .. i, 'enddef'])
+        execute('defcompile g:TmpDeferDef' .. i)
+      endfor
+    enddef
+    def Inner()
+      defer CompileMany()
+    enddef
+    def Outer()
+      Inner()
+    enddef
+    Outer()
+    for i in range(60)
+      execute('delfunc! g:TmpDeferDef' .. i)
+    endfor
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " vim: ts=8 sw=2 sts=2 expandtab tw=80 fdm=marker
