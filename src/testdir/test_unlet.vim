@@ -76,4 +76,20 @@ func Test_unlet_nonexisting_key()
   unlet g:base
 endfunc
 
+" Test that :unlet from a closure respects the lock on the outer function's l:
+" dict during map()/filter() (used to cause use-after-free under ASan/valgrind).
+func Test_unlet_scoped_var_during_map_filter()
+  let x = 1
+  let y = 2
+  func Inner(k, v) closure
+    execute 'unlet ' . a:k
+    return a:v
+  endfunc
+  call assert_fails("call map(l:, function('Inner'))", 'E741:')
+  call assert_fails("call mapnew(l:, function('Inner'))", 'E741:')
+  call assert_fails("call filter(l:, function('Inner'))", 'E741:')
+  call assert_equal(1, x)
+  call assert_equal(2, y)
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
