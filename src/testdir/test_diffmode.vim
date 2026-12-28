@@ -2118,6 +2118,27 @@ def Test_diff_func()
   assert_fails('call diff(["a"], ["a"], {context: []})', 'E745: Using a List as a Number')
 enddef
 
+" Invalid diff() options must not change how the windows are compared.
+func Test_diff_invalid_options_restore_diffopt()
+  set diffopt=internal,icase
+  new
+  call setline(1, 'Hello')
+  diffthis
+  vnew
+  call setline(1, 'hello')
+  diffthis
+  call assert_equal(0, diff_hlID(1, 1))
+
+  call assert_fails('call diff(["a"], ["b"], #{output: "invalid"})', 'E106:')
+  diffupdate
+  call assert_equal(0, diff_hlID(1, 1))
+
+  diffoff!
+  bwipe!
+  bwipe!
+  set diffopt&
+endfunc
+
 " Test for using the diff() function with 'diffexpr'
 func Test_diffexpr_with_diff_func()
   CheckScreendump

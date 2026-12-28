@@ -5181,7 +5181,7 @@ f_diff(typval_T *argvars UNUSED, typval_T *rettv UNUSED)
     if (argvars[2].v_type != VAR_UNKNOWN)
 	if (parse_diff_optarg(&argvars[2], &diff_flags, &diff_algorithm,
 			&dio.dio_outfmt, &dio.dio_ctxlen) == FAIL)
-	    return;
+	    goto done;
 
     // Concatenate the List of strings into a single string using newline
     // separator.  Internal diff library expects a single string.
