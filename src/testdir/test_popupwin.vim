@@ -6494,4 +6494,24 @@ func Test_popupwin_close_and_redraw_keeps_cursor()
   call StopVimInTerminal(buf)
 endfunc
 
+" Test that popup_win_closed() does not use freed memory when a popup close
+" callback closes the next popup in the list (detected under ASan/valgrind).
+func Test_popup_win_closed_callback_closes_next()
+  new
+  call setline(1, 'hello')
+  call prop_type_add('t_winclosed', {})
+  call prop_add(1, 1, #{length: 2, type: 't_winclosed'})
+  let g:pop_id2 = popup_create('b', {})
+  let g:pop_id1 = popup_create('a', #{
+        \ textprop: 't_winclosed',
+        \ callback: {id, r -> popup_close(g:pop_id2)},
+        \ })
+  close!
+  call assert_equal({}, popup_getpos(g:pop_id1))
+  call assert_equal({}, popup_getpos(g:pop_id2))
+  call prop_type_delete('t_winclosed')
+  unlet g:pop_id1 g:pop_id2
+  call popup_clear()
+endfunc
+
 " vim: shiftwidth=2 sts=2
