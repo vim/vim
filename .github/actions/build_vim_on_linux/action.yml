@@ -208,6 +208,9 @@ runs:
         if ${{ contains(fromJSON(inputs.extra), 'uchar') }}; then
           CFLAGS="${CFLAGS} -funsigned-char"
         fi
+        if ${{ contains(fromJSON(inputs.extra), 'use_system') }}; then
+          CFLAGS="${CFLAGS} -DUSE_SYSTEM"
+        fi
         if ${{ contains(fromJSON(inputs.extra), 'testgui') }}; then
           echo "TEST=-C src testgui"
         fi

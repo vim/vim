@@ -87,6 +87,9 @@ jobs:
           - features: huge
             compiler: gcc
             extra: [no_x11_wl]
+          - features: normal
+            compiler: gcc
+            extra: [nogui, use_system]
 
     steps:
       - name: Checkout repository from GitHub
