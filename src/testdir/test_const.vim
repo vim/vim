@@ -120,6 +120,15 @@ func Test_define_l_var_with_lock()
     unlet l:here
 endfunc
 
+" Test for a heredoc with ":cons", the short form of ":const"
+func Test_cons_heredoc()
+    cons here =<< trim EOS
+      endfunc
+      \ line
+    EOS
+    call assert_equal(['endfunc', '\ line'], here)
+endfunc
+
 func Test_define_script_var_with_lock()
     const s:x = 0
     call assert_fails('let s:x = 1', 'E741:')
