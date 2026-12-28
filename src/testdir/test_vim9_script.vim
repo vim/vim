@@ -7480,4 +7480,33 @@ def Test_for_loop_nesting_script_level()
   v9.CheckSourceFailure(lines, 'E585: :while/:for nesting too deep', 52)
 enddef
 
+" Test that growing ec_stack inside execute_for() does not use freed stack
+" pointers (detected under ASan/valgrind).
+def Test_for_loop_stack_grow()
+  var lines = ['vim9script', 'def BigFor(): number']
+  for i in range(470)
+    lines += [$'  var v{i} = 0']
+  endfor
+  lines += [
+    '  var sum = 0',
+    '  for a in [1]',
+    '    for b in [1]',
+    '      for c in [1]',
+    '        for d in [1]',
+    '          for e in [1]',
+    '            for f in [1]',
+    '              sum += a + b + c + d + e + f',
+    '            endfor',
+    '          endfor',
+    '        endfor',
+    '      endfor',
+    '    endfor',
+    '  endfor',
+    '  return sum',
+    'enddef',
+    'assert_equal(6, BigFor())',
+  ]
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " vim: ts=8 sw=2 sts=2 expandtab tw=80 fdm=marker
