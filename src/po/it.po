@@ -15,8 +15,8 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: vim-dev@vim.org\n"
-"POT-Creation-Date: 2026-10-02 15:50+0200\n"
-"PO-Revision-Date: 2026-10-02 22:36+0200\n"
+"POT-Creation-Date: 2026-12-26 22:47+0100\n"
+"PO-Revision-Date: 2026-12-26 23:20+0100\n"
 "Last-Translator: Antonio Colombo <azc100@gmail.com>\n"
 "Language-Team: Italian\n"
 "Language: it\n"
@@ -481,11 +481,6 @@ msgstr ""
 "\n"
 "\tImpostata l'ultima volta da "
 
-#.
-#. * Yes this is ugly, I don't particularly like it either.  But doing it
-#. * this way has the compelling advantage that translations need not to
-#. * be touched at all.  See below what 'ok' and 'ync' are used for.
-#.
 msgid "&Ok"
 msgstr "&OK"
 
@@ -936,18 +931,6 @@ msgstr ""
 "&No\n"
 "&C Ignora"
 
-msgid "OK"
-msgstr "OK"
-
-msgid "Yes"
-msgstr "Sì"
-
-msgid "No"
-msgstr "No"
-
-msgid "Cancel"
-msgstr "Annulla"
-
 msgid "Input _Methods"
 msgstr "_Metodi di inserimento"
 
@@ -1109,6 +1092,12 @@ msgstr "nessuna corrispondenza specifica"
 
 msgid "Vim - Font Selector"
 msgstr "Vim - Selettore Caratteri"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Cancel"
+msgstr "Annulla"
 
 msgid "Name:"
 msgstr "Nome:"
@@ -2535,6 +2524,10 @@ msgstr ""
 msgid "(+%lld for BOM)"
 msgstr "(+%lld per BOM)"
 
+#, c-format
+msgid "'modelinestrict' in effect, ignoring %s"
+msgstr "'modelinestrict' attivata, ignoro %s"
+
 msgid "W17: Arabic requires UTF-8, do ':set encoding=utf-8'"
 msgstr "W17: Arabo richiede UTF-8, esegui ':set encoding=utf-8'"
 
@@ -2574,13 +2567,6 @@ msgstr "VIM: Non riesco ad aprire la finestra!\n"
 
 msgid "Need Amigados version 2.04 or later\n"
 msgstr "Serve Amigados versione 2.04 o successiva\n"
-
-#, c-format
-msgid "Need %s version %ld\n"
-msgstr "Serve %s versione %ld\n"
-
-msgid "Cannot open NIL:\n"
-msgstr "Non riesco ad aprire NIL:\n"
 
 msgid "Cannot create "
 msgstr "Non riesco a creare "
@@ -4405,6 +4391,10 @@ msgstr "E109: Manca ':' dopo '?'"
 
 msgid "E110: Missing ')'"
 msgstr "E110: Manca ')'"
+
+#, c-format
+msgid "E110: Missing ')': %s"
+msgstr "E110: Manca ')': %s"
 
 msgid "E111: Missing ']'"
 msgstr "E111: Manca ']'"
@@ -7038,6 +7028,7 @@ msgstr "E881: Contatore righe è inaspettatamente cambiato"
 msgid "E882: Uniq compare function failed"
 msgstr "E882: Funzione confronto in uniq fallita"
 
+#, c-format
 msgid "E883: Register '%c' cannot contain multiple lines"
 msgstr "E883: Il registro '%c' non può contenere più di una riga"
 
@@ -7458,6 +7449,10 @@ msgid "E999: scriptversion not supported: %d"
 msgstr "E999: scriptversion non supportata: %d"
 
 #, c-format
+msgid "E1000: Cannot declare an environment variable: %s"
+msgstr "E1000: Non si può dichiarare una variabile d'ambiente: %s"
+
+#, c-format
 msgid "E1001: Variable not found: %s"
 msgstr "E1001: Variabile non trovata: %s"
 
@@ -7527,10 +7522,6 @@ msgstr "E1015: Atteso un nome: %s"
 #, c-format
 msgid "E1016: Cannot declare a %s variable: %s"
 msgstr "E1016: Non si può dichiarare una %s variabile: %s"
-
-#, c-format
-msgid "E1016: Cannot declare an environment variable: %s"
-msgstr "E1016: Non si può dichiarare una variabile d'ambiente: %s"
 
 #, c-format
 msgid "E1017: Variable already declared: %s"
@@ -7842,6 +7833,9 @@ msgstr[1] "E1106: %d argomenti di troppo"
 
 msgid "E1107: String, List, Dict or Blob required"
 msgstr "E1107: Richiesta Stringa, Lista, Dizionario o Blob"
+
+msgid "E1108: Cannot flatten a List that contains itself"
+msgstr "E1108: Non posso appiattire una Lista che contiene se stessa"
 
 #, c-format
 msgid "E1109: List item %d is not a List"
@@ -8280,10 +8274,6 @@ msgid "E1226: List or Blob required for argument %d"
 msgstr "E1226: Lista o Blob richiesto per argomento %d"
 
 #, c-format
-msgid "E1227: List or Dictionary required for argument %d"
-msgstr "E1227: Lista o Dizionario richiesto per argomento %d"
-
-#, c-format
 msgid "E1228: List, Dictionary or Blob required for argument %d"
 msgstr "E1228: Lista, Dizionario o Blob richiesto per argomento %d"
 
@@ -8372,10 +8362,6 @@ msgstr ""
 msgid "E1251: List, Tuple, Dictionary, Blob or String required for argument %d"
 msgstr ""
 "E1251: Lista, Tupla, Dizionario, Blob o Stringa richiesto per argomento %d"
-
-#, c-format
-msgid "E1252: String, List or Blob required for argument %d"
-msgstr "E1252: Stringa, Lista o Blob richiesto per argomento %d"
 
 #, c-format
 msgid "E1253: String, List, Tuple or Blob required for argument %d"
@@ -9066,6 +9052,21 @@ msgid "E1437: Can only compare Object with Object"
 msgstr "E1437: Si può solo confrontare compare Object con Object"
 
 #, c-format
+msgid ""
+"E1438: Number of type variables of method \"%s\" differs from interface "
+"\"%s\""
+msgstr ""
+"E1438: Il numero variabili di tipo del Metodo \"%s\" è differente "
+"dall'interfaccia \"%s\""
+
+msgid "E1439: Type nested too deep"
+msgstr "E1439: Tipo troppo nidificato"
+
+#, c-format
+msgid "E1440: Class variable \"%s\" used before it is initialized"
+msgstr "E1440: Variabile di Classe \"%s\" usata prima di essere inizializzata"
+
+#, c-format
 msgid "E1500: Cannot mix positional and non-positional arguments: %s"
 msgstr ""
 "E1500: Non si possono mischiare argomenti posizionali e non posizionali: %s"
@@ -9391,8 +9392,18 @@ msgstr "E1585: Nessuna immagine backend disponibile"
 msgid "E1586: Failed changing image backends"
 msgstr "E1586: Non riesco a cambiare immagine backend"
 
+#, c-format
 msgid "E1587: Image ID %d does not exist"
 msgstr "E1587: L'ID di immagine %d non esiste"
+
+#, c-format
+msgid "E1588: Comparison operators cannot be chained, use parentheses: %s"
+msgstr "E1588: Gli operatori di confronto non possono essere concatenati, "
+"usare parentesi: %s"
+
+#, c-format
+msgid "E1589: Socket directory is not safe to use: %s"
+msgstr "E1589: Directory socket non sicura da usare: %s"
 
 #. type of cmdline window or 0
 #. result of cmdline window or 0
@@ -10107,6 +10118,10 @@ msgstr "sintassi, evidenziazione e correzione ortografica"
 
 msgid "\"dark\" or \"light\"; the background color brightness"
 msgstr "\"dark\" o \"light\"; se il colore di sfondo è scuro o chiaro"
+
+msgid "time in msec to wait for background detection at startup"
+msgstr "tempo di attesa in millisecondi per determinare lo sfondo alla "
+"partenza"
 
 msgid "type of file; triggers the FileType event when set"
 msgstr "tipo di file; se impostato, fa scattare evento FileType"
@@ -11523,13 +11538,3 @@ msgstr "Siete pregati di salvare prima il buffer."
 msgid "You discovered the command-line window! You can close it with \":q\"."
 msgstr ""
 "Avete trovato la finestra della riga-di-comando! Si può chiudere con \":q\"."
-
-#~ msgid "with GTK4 GUI (hwaccel)."
-#~ msgstr "con GUI GTK4 (hwaccel)."
-
-#~ msgid ""
-#~ "E883: Search pattern and expression register may not contain two or more "
-#~ "lines"
-#~ msgstr ""
-#~ "E883: Espressione di ricerca e registro dell'espressione non possono "
-#~ "contenere due o più righe"

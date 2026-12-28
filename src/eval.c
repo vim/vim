@@ -2793,6 +2793,8 @@ tv_op_string(typval_T *tv1, typval_T *tv2, char_u *op UNUSED)
 
     s = tv_get_string(tv1);
     s = concat_str(s, s2);
+    if (s == NULL)
+	return FAIL;
     clear_tv(tv1);
     tv1->v_type = VAR_STRING;
     tv1->vval.v_string = s;
@@ -2994,6 +2996,9 @@ eval_for_line(
 		    // the tuple being used in "tv".
 		    fi->fi_tuple = tuple;
 		    fi->fi_tuple_idx = 0;
+		    // The tuple is only referenced from "fi", tell the garbage
+		    // collector that it is in use.
+		    ++tuple->tv_for_count;
 		}
 	    }
 	    else if (tv.v_type == VAR_BLOB)
@@ -3155,7 +3160,10 @@ free_for_info(void *fi_void)
     else if (fi->fi_blob != NULL)
 	blob_unref(fi->fi_blob);
     else if (fi->fi_tuple != NULL)
+    {
+	--fi->fi_tuple->tv_for_count;
 	tuple_unref(fi->fi_tuple);
+    }
     else
 	vim_free(fi->fi_string);
     vim_free(fi);
@@ -3700,7 +3708,7 @@ eval_next_line(char_u *arg, evalarg_T *evalarg)
 	return NULL;
 
     ++evalarg->eval_break_count;
-    if (gap->ga_itemsize > 0 && ga_grow(gap, 1) == OK)
+    if (gap->ga_itemsize > 0)
     {
 	char_u *p = skipwhite(line);
 
@@ -3710,6 +3718,14 @@ eval_next_line(char_u *arg, evalarg_T *evalarg)
 	{
 	    vim_free(line);
 	    line = vim_strsave((char_u *)"");
+	}
+	if (line == NULL || ga_grow(gap, 1) == FAIL)
+	{
+	    // Out of memory: fail instead of leaving out the line.
+	    if (evalarg->eval_cookie != NULL)
+		vim_free(line);
+	    --evalarg->eval_break_count;
+	    return NULL;
 	}
 
 	((char_u **)gap->ga_data)[gap->ga_len] = line;
@@ -4710,6 +4726,12 @@ eval_concat_str(typval_T *tv1, typval_T *tv2)
 	return OK;
 
     p = concat_str(s1, s2);
+    if (p == NULL)
+    {
+	clear_tv(tv1);
+	clear_tv(tv2);
+	return FAIL;
+    }
     clear_tv(tv1);
     tv1->v_type = VAR_STRING;
     tv1->vval.v_string = p;

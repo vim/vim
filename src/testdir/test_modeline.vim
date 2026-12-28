@@ -726,4 +726,20 @@ func Test_modeline_nomodeline_skips_trailing_modelines()
 	let &ts = ts_save
 endfunc
 
+func Test_modeline_keycode()
+  CheckNotGui
+  " a modeline must not be able to set a key code, nor the sandbox
+  call writefile(['text', 'vim: set <F9>=Zqxj:'], 'Xmlkey', 'D')
+  set modeline modelines=5 nomodelinestrict
+  new
+  try
+    edit Xmlkey
+    call assert_false(v:true)
+  catch /^Vim\%((\S\+)\)\=:E520:/
+  endtry
+  call assert_fails('sandbox set <F9>=Zqxj', 'E48:')
+  bwipe!
+  set modeline& modelines&
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab

@@ -998,9 +998,10 @@ vim_findfile(void *search_ctx_arg)
 
 		/*
 		 * Expand wildcards like "*" and "$VAR".
-		 * If the path is a URL don't try this.
+		 * If the path is a URL or contains a backtick don't try this.
 		 */
-		if (path_with_url(dirptrs[0]))
+		if (path_with_url(dirptrs[0])
+			|| vim_strchr(dirptrs[0], '`') != NULL)
 		{
 		    stackp->ffs_filearray = ALLOC_ONE(char_u *);
 		    if (stackp->ffs_filearray != NULL
