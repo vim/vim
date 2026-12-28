@@ -3463,6 +3463,11 @@ hl_blend_attr_common(
 		    new_en.ae_u.gui.fg_color = blend_colors(
 			    popup_bg_rgb, base_fg, blend);
 		}
+		// blend underlying colored underline if set
+		if (char_aep != NULL
+			&& char_aep->ae_u.gui.sp_color != INVALCOLOR)
+		    new_en.ae_u.gui.sp_color = blend_colors(
+			    popup_bg_rgb, char_aep->ae_u.gui.sp_color, blend);
 	    }
 	    else
 	    {
@@ -3589,6 +3594,17 @@ hl_blend_attr_common(
 		new_en.ae_u.cterm.fg_color = blend_cterm_colors(
 			popup_aep->ae_u.cterm.bg_color, popup_bg_rgb,
 			under_fg, under_fg_rgb, fallback_fg_rgb, blend);
+		// blend cterm underlying colored underline
+		int under_ul = (char_aep != NULL)
+		    ? char_aep->ae_u.cterm.ul_color : 0;
+		guicolor_T under_ul_rgb = INVALCOLOR;
+#ifdef FEAT_TERMGUICOLORS
+		if (char_aep != NULL)
+		    under_ul_rgb = char_aep->ae_u.cterm.ul_rgb;
+#endif
+		new_en.ae_u.cterm.ul_color = blend_cterm_colors(
+			popup_aep->ae_u.cterm.bg_color, popup_bg_rgb,
+			under_ul, under_ul_rgb, fallback_fg_rgb, blend);
 	    }
 	    // Approximate cterm bg by blending with the underlying bg
 	    // in the 256-color palette and mapping to the nearest entry.
@@ -3621,6 +3637,12 @@ hl_blend_attr_common(
 			    base_fg = char_aep->ae_u.cterm.fg_rgb;
 			new_en.ae_u.cterm.fg_rgb = blend_colors(
 				popup_bg_rgb, base_fg, blend);
+			// blend rgb underlying colored underline if set
+			if (char_aep != NULL
+				&& !COLOR_INVALID(char_aep->ae_u.cterm.ul_rgb))
+			    new_en.ae_u.cterm.ul_rgb = blend_colors(
+				    popup_bg_rgb, char_aep->ae_u.cterm.ul_rgb,
+				    blend);
 		    }
 		}
 		else
