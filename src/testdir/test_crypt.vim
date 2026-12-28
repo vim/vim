@@ -544,4 +544,30 @@ func Test_crypt_sodium_long_line()
   set cryptmethod&
 endfunc
 
+func Test_crypt_sodium_fileencoding_multiblock()
+  CheckFeature sodium
+  " A 'fileencoding' conversion can expand the data past WRITEBUFSIZE.  The
+  " encrypted file must still be written in blocks the reader can decrypt.
+  for cm in ['xchacha20', 'xchacha20v2']
+    exe 'set cryptmethod=' .. cm
+    call delete('Xcrypt_mb')
+    new Xcrypt_mb
+    setlocal fileencoding=ucs-4le
+    call setline(1, repeat("\u00e9", 10000))
+    try
+      call feedkeys(":X\<CR>foobar\<CR>foobar\<CR>", 'xt')
+    catch /^Vim\%((\a\+)\)\=:E1230:/
+      throw 'Skipped: sodium_mlock() not possible'
+    endtry
+    w!
+    bwipe!
+    call feedkeys(":new ++enc=ucs-4le Xcrypt_mb\<CR>foobar\<CR>", 'xt')
+    call assert_equal(repeat("\u00e9", 10000), getline(1), cm)
+    set key=
+    bwipe!
+  endfor
+  call delete('Xcrypt_mb')
+  set cryptmethod&
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
