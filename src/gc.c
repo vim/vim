@@ -168,6 +168,9 @@ garbage_collect(int testing)
     // loopvars keep variables for loop blocks
     abort = abort || set_ref_in_loopvars(copyID);
 
+    // tuples used in a ":for" loop
+    abort = abort || set_ref_in_for_tuples(copyID);
+
     // v: vars
     abort = abort || garbage_collect_vimvars(copyID);
 

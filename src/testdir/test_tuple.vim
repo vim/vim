@@ -1048,6 +1048,31 @@ func Test_tuple_for()
   call v9.CheckSourceFailure(lines, 'E1140: :for argument must be a sequence of lists or tuples', 2)
 endfunc
 
+" Test for garbage collection while looping over a tuple that is referenced
+" only by the :for loop
+func Test_tuple_for_garbagecollect()
+  let lines =<< trim END
+    let s:out = []
+    for s:x in (1, [2], 'abc', {'k': 'v'})
+      call test_garbagecollect_now()
+      call add(s:out, string(s:x))
+    endfor
+    call assert_equal(['1', '[2]', "'abc'", "{'k': 'v'}"], s:out)
+  END
+  call v9.CheckSourceSuccess(lines)
+
+  let lines =<< trim END
+    vim9script
+    var out = []
+    for x in (1, [2], 'abc', {k: 'v'})
+      test_garbagecollect_now()
+      out->add(string(x))
+    endfor
+    assert_equal(['1', '[2]', "'abc'", "{'k': 'v'}"], out)
+  END
+  call v9.CheckSourceSuccess(lines)
+endfunc
+
 " Test for checking the tuple type in assignment and return value
 func Test_tuple_type_check()
   let lines =<< trim END
