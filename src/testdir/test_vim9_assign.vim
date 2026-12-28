@@ -2362,6 +2362,16 @@ def Test_heredoc()
   END
   v9.CheckDefAndScriptSuccess(lines)
 
+  # assign heredoc to a variable with a name that starts with ":cons"
+  lines =<< trim END
+      var cons2: list<string>
+      cons2 =<< trim TEXT
+        enddef
+      TEXT
+      assert_equal(['enddef'], cons2)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+
   # assign heredoc to curly braces name in legacy function in Vim9 script
   lines =<< trim END
       vim9script

@@ -1360,11 +1360,12 @@ get_function_body(
 		//       and ":cmd [a, b] =<< [trim] EOF"
 		//       and "lines =<< [trim] EOF" for Vim9
 		// Where "cmd" can be "let", "var", "final" or "const".
+		// In Vim9 "cons2 =<<" assigns to a variable, it is not ":cons".
 		arg = p;
 		if (checkforcmd(&arg, "let", 2)
 			|| checkforcmd(&arg, "var", 3)
 			|| checkforcmd(&arg, "final", 5)
-			|| checkforcmd(&arg, "const", 5)
+			|| checkforcmd(&arg, "const", vim9_function ? 5 : 4)
 			|| vim9_function)
 		{
 		    int		save_sc_version = current_sctx.sc_version;
