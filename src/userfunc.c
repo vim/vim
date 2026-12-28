@@ -1360,7 +1360,7 @@ get_function_body(
 		//       and ":cmd [a, b] =<< [trim] EOF"
 		//       and "lines =<< [trim] EOF" for Vim9
 		// Where "cmd" can be "let", "var", "final" or "const".
-		// ":const" cannot be shortened in a Vim9 function.
+		// In Vim9 "cons2 =<<" assigns to a variable, it is not ":cons".
 		arg = p;
 		if (checkforcmd(&arg, "let", 2)
 			|| checkforcmd(&arg, "var", 3)
