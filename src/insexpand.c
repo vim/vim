@@ -8184,9 +8184,14 @@ cpt_compl_refresh(void)
 	    cb = get_callback_if_cpt_func(p, cpt_sources_index);
 	    if (cb)
 	    {
+		callback_T cb_copy;
+
+		// Copy callback because the findstart call may modify
+		// 'complete' and free curbuf->b_p_cpt_cb.
+		copy_callback(&cb_copy, cb);
 		remove_old_matches();
-		ret = get_userdefined_compl_info(curwin->w_cursor.col, cb,
-			&startcol);
+		ret = get_userdefined_compl_info(curwin->w_cursor.col,
+			&cb_copy, &startcol);
 		if (ret == FAIL)
 		{
 		    if (startcol == -3)
@@ -8201,8 +8206,9 @@ cpt_compl_refresh(void)
 		if (ret == OK)
 		{
 		    compl_source_start_timer(cpt_sources_index);
-		    get_cpt_func_completion_matches(cb);
+		    get_cpt_func_completion_matches(&cb_copy);
 		}
+		free_callback(&cb_copy);
 	    }
 	}
 
