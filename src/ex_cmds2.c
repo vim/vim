@@ -645,11 +645,13 @@ ex_listdo(exarg_T *eap)
 	    }
 	    else if (eap->cmdidx == CMD_tabdo)
 	    {
-		// go to window "tp"
+		// go to tabpage "tp"
 		if (!valid_tabpage(tp))
 		    break;
 		goto_tabpage_tp(tp, TRUE, TRUE);
-		tp = tp->tp_next;
+		if (curtab != tp)
+		    break;  // something must be wrong
+		tp = curtab->tp_next;
 	    }
 	    else if (eap->cmdidx == CMD_bufdo)
 	    {

@@ -1091,4 +1091,16 @@ func Test_lastused_tabpage_settabvar()
   bwipe!
 endfunc
 
+" Test that :tabdo does not use freed memory when an autocommand closes the
+" tabpage being entered (detected under ASan/valgrind).
+func Test_tabdo_close_tab_in_autocmd()
+  tabonly!
+  tabnew
+  autocmd TabEnter * ++once tabclose
+  tabdo let g:tabdo_ran = 1
+  unlet! g:tabdo_ran
+  call assert_equal(1, tabpagenr('$'))
+  tabonly!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
