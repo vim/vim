@@ -3,7 +3,7 @@ vim9script
 # Vim functions for file type detection
 #
 # Maintainer:		The Vim Project <https://github.com/vim/vim>
-# Last Change:		2026 Dec 20
+# Last Change:		2026 Dec 28
 # Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 
 # These functions are moved here from runtime/filetype.vim to make startup
@@ -2149,6 +2149,9 @@ const ft_from_ext = {
   "4th": "forth",
   # Reva Forth
   "frt": "reva",
+  # Fountain screenplay markup
+  "fountain": "fountain",
+  "spmd": "fountain",
   # Framescript
   "fsl": "framescript",
   # Func
