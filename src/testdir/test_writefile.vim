@@ -1035,4 +1035,25 @@ func Test_write_BufWritePre_cd_away()
   bwipe!
 endfunc
 
+" Test that :saveas does not use freed memory when BufFilePre or BufFilePost
+" wipes the alternate buffer (detected under ASan/valgrind).
+func Test_saveas_autocmd_wipe_altbuf()
+  new Xsaveas_orig
+  call setline(1, 'hello')
+  autocmd BufFilePre * ++once bwipe! #
+  saveas! Xsaveas_new1
+  call assert_equal('Xsaveas_orig', bufname('%'))
+  call assert_false(filereadable('Xsaveas_new1'))
+  bwipe!
+
+  new Xsaveas_orig2
+  call setline(1, 'world')
+  autocmd BufFilePost * ++once bwipe! #
+  saveas! Xsaveas_new2
+  call assert_equal('Xsaveas_new2', bufname('%'))
+  call assert_equal(['world'], readfile('Xsaveas_new2'))
+  call delete('Xsaveas_new2')
+  bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
