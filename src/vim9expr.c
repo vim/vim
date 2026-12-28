@@ -2897,6 +2897,15 @@ compile_subscript(
 					  isn, sizeof(isn_T) * expr_isn_count);
 		    vim_free(isn);
 
+		    // A jump (for "?:", "||", "&&" and "??") stores an
+		    // absolute index; it jumps within its own instructions or
+		    // to just after them, adjust it for the move.
+		    isn = ((isn_T *)cctx->ctx_instr.ga_data) + expr_isn_start;
+		    for (int i = 0; i < arg_isn_count + expr_isn_count; ++i)
+			if (isn[i].isn_type == ISN_JUMP)
+			    isn[i].isn_arg.jump.jump_where += i < arg_isn_count
+					    ? -expr_isn_count : arg_isn_count;
+
 		    typep = ((type2_T *)stack->ga_data) + type_idx_start;
 		    type = typep->type_curr;
 		    decl_type = typep->type_decl;
