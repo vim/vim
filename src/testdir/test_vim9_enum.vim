@@ -493,6 +493,38 @@ def Test_enum_value_trailing_expr()
     assert_equal(')x', Fruit.Apple.s)
   END
   v9.CheckSourceSuccess(lines)
+
+  # A quote inside the {} of an interpolated string does not end the string.
+  lines =<< trim END
+    vim9script
+    enum Fruit
+      Apple($"{"x)"}")
+      var s: string
+    endenum
+    assert_equal('x)', Fruit.Apple.s)
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    enum Fruit
+      Apple($"{"x)"}").name
+    endenum
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: .name', 3)
+
+  # A trailing expression after a call with generic type arguments.
+  lines =<< trim END
+    vim9script
+    enum Pair
+      One<dict<list<number>>>({a: [1]}).name
+      var v: any
+      def new<T>(v: T)
+        this.v = v
+      enddef
+    endenum
+  END
+  v9.CheckSourceFailure(lines, 'E488: Trailing characters: .name', 3)
 enddef
 
 " Test for basic enum declaration and errors {{{1
