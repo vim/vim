@@ -755,6 +755,10 @@ func Test_lua_blob()
   call assert_equal(2, n)
   let n = luaeval('lb[6]')
   call assert_equal(v:null, n)
+  " an index above INT_MAX must not wrap around
+  call assert_equal(v:null, luaeval('lb[4294967297]'))
+  call assert_fails('lua lb[4294967297] = 9', '[string "vim chunk"]:1: index out of range')
+  call assert_equal(0z0102, b)
   if s:lua_543
     let msg = "[string \"luaeval\"]:1: method 'xyz' is not callable (a nil value)"
   elseif s:lua_53_or_later
