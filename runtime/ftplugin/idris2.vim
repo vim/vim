@@ -12,6 +12,9 @@ if exists("b:did_ftplugin")
   finish
 endif
 
+let s:cpo_save = &cpo
+set cpo&vim
+
 if get(g:, 'idris2_recommended_style',
       \ get(g:, 'filetype_recommended_style', 1))
   setlocal shiftwidth=2
@@ -36,3 +39,6 @@ setlocal wildignore+=*.ibc
 let b:undo_ftplugin = "setlocal shiftwidth< tabstop< expandtab< comments< commentstring< iskeyword< wildignore<"
 
 let b:did_ftplugin = 1
+
+let &cpo = s:cpo_save
+unlet s:cpo_save

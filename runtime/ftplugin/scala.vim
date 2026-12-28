@@ -13,6 +13,9 @@ if exists('b:did_ftplugin') || &cp
 endif
 let b:did_ftplugin = 1
 
+let s:cpo_save = &cpo
+set cpo&vim
+
 " j is fairly new in Vim, so don't complain if it's not there
 setlocal formatoptions-=t formatoptions+=croqnl
 silent! setlocal formatoptions+=j
@@ -38,5 +41,8 @@ setlocal path+=src/main/scala,src/test/scala
 setlocal suffixesadd=.scala
 
 let b:undo_ftplugin = "setlocal cms< com< et< fo< inc< inex< pa< sts< sua< sw<"
+
+let &cpo = s:cpo_save
+unlet s:cpo_save
 
 " vim:set sw=2 sts=2 ts=8 et:

@@ -13,6 +13,9 @@ endif
 " Don't load another plugin for this buffer
 let b:did_ftplugin = 1
 
+let s:cpo_save = &cpo
+set cpo&vim
+
 " Reset 'formatoptions', 'comments', 'commentstring' and 'expandtab' to undo
 " this plugin.
 let b:undo_ftplugin = "setl fo< com< cms< et<"
@@ -40,3 +43,6 @@ if (has("gui_win32") || has("gui_gtk")) && !exists("b:browsefilter")
   endif
   let b:undo_ftplugin ..= " | unlet! b:browsefilter"
 endif
+
+let &cpo = s:cpo_save
+unlet s:cpo_save

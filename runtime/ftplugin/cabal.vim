@@ -11,6 +11,9 @@ if exists('b:did_ftplugin')
 endif
 let b:did_ftplugin = 1
 
+let s:cpo_save = &cpo
+set cpo&vim
+
 if get(g:, 'cabal_recommended_style',
       \ get(g:, 'filetype_recommended_style', 1))
   setlocal expandtab
@@ -20,3 +23,6 @@ setlocal comments=:-- commentstring=--\ %s
 compiler cabal
 
 let b:undo_ftplugin = 'compiler make | setlocal com< cms< et<'
+
+let &cpo = s:cpo_save
+unlet s:cpo_save

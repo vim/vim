@@ -12,6 +12,9 @@ if exists('b:did_ftplugin')
 endif
 let b:did_ftplugin = 1
 
+let s:cpo_save = &cpo
+set cpo&vim
+
 setlocal comments=:#
 setlocal commentstring=#\ %s
 setlocal formatoptions-=t
@@ -24,3 +27,6 @@ if get(g:, 'graphql_recommended_style',
 endif
 
 let b:undo_ftplugin = 'setlocal com< cms< fo< isk< sts< sw< et<'
+
+let &cpo = s:cpo_save
+unlet s:cpo_save
