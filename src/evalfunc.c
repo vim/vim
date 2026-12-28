@@ -4486,7 +4486,7 @@ get_buf_arg(typval_T *arg)
 f_bindtextdomain(typval_T *argvars, typval_T *rettv)
 {
     rettv->v_type = VAR_BOOL;
-    rettv->vval.v_number = VVAL_TRUE;
+    rettv->vval.v_number = VVAL_FALSE;
 
     if (check_for_nonempty_string_arg(argvars, 0) == FAIL
 	    || check_for_nonempty_string_arg(argvars, 1) == FAIL)
@@ -4497,10 +4497,9 @@ f_bindtextdomain(typval_T *argvars, typval_T *rettv)
     else
     {
 	if (bindtextdomain((const char *)argvars[0].vval.v_string, (const char *)argvars[1].vval.v_string) == NULL)
-	{
 	    do_outofmem_msg((long)0);
-	    rettv->vval.v_number = VVAL_FALSE;
-	}
+	else
+	    rettv->vval.v_number = VVAL_TRUE;
     }
 
     return;
