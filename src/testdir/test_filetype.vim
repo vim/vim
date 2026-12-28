@@ -3709,4 +3709,49 @@ func Test_cucumber_backtick_dir()
   filetype plugin off
 endfunc
 
+func Test_cpp_ftplugin_override_c()
+  let save_rtp = &runtimepath
+  call mkdir('Xcpp_rtp/ftplugin', 'pR')
+
+  new
+  try
+    let &runtimepath = getcwd() .. '/Xcpp_rtp,' .. save_rtp
+    filetype plugin on
+
+    " Overriding c ftplugin without defining b:undo_ftplugin should not fail
+    call writefile(['let b:did_ftplugin = 1'], 'Xcpp_rtp/ftplugin/c.vim')
+    edit Xcpp_rtp/foo.cpp
+    call assert_equal('cpp', &filetype)
+    call assert_equal('// %s', &l:commentstring)
+    call assert_equal('setl commentstring<', b:undo_ftplugin)
+
+    " Switching away should execute b:undo_ftplugin cleanly
+    setfiletype text
+    call assert_equal('text', &filetype)
+
+    " Overriding c ftplugin with empty b:undo_ftplugin should not prepend '|'
+    call writefile([
+          \ 'let b:did_ftplugin = 1',
+          \ 'let b:undo_ftplugin = ""',
+          \ ], 'Xcpp_rtp/ftplugin/c.vim')
+    edit! Xcpp_rtp/foo.cpp
+    call assert_equal('cpp', &filetype)
+    call assert_equal('setl commentstring<', b:undo_ftplugin)
+
+    " Overriding c ftplugin with b:undo_ftplugin should preserve it
+    call writefile([
+          \ 'let b:did_ftplugin = 1',
+          \ 'let b:undo_ftplugin = "setl ts<"',
+          \ ], 'Xcpp_rtp/ftplugin/c.vim')
+    edit! Xcpp_rtp/foo.cpp
+    call assert_equal('cpp', &filetype)
+    call assert_equal('setl ts< | setl commentstring<', b:undo_ftplugin)
+  finally
+    bwipe!
+    filetype plugin off
+    filetype off
+    let &runtimepath = save_rtp
+  endtry
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
