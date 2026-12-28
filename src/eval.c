@@ -3541,6 +3541,7 @@ eval_func(
 	funcexe.fe_partial = partial;
 	if (partial != NULL)
 	{
+	    ++partial->pt_refcount;
 	    funcexe.fe_object = partial->pt_obj;
 	    if (funcexe.fe_object != NULL)
 		++funcexe.fe_object->obj_refcount;
@@ -3551,6 +3552,7 @@ eval_func(
 	if (evalarg != NULL)
 	    funcexe.fe_cctx = evalarg->eval_cctx;
 	ret = get_func_tv(s, len, rettv, arg, evalarg, &funcexe);
+	partial_unref(partial);
     }
     vim_free(s);
 
