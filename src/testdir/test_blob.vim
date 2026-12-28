@@ -839,6 +839,16 @@ func Test_blob_repeat()
   call assert_equal(0z1234, repeat(0z1234, 1))
   call assert_equal(0z12341234, repeat(0z1234, 2))
 
+  for bytes in [[0], [255], [0, 1, 0], range(256)]
+    let original = list2blob(bytes)
+    for n in [1, 3, 7, 16, 33]
+      let result = repeat(original, n)
+      call assert_equal(list2blob(repeat(bytes, n)), result)
+      let result[0] = 42
+      call assert_equal(list2blob(bytes), original)
+    endfor
+  endfor
+
   " Overflow test
   call assert_fails('call repeat(0z010203040506, 715827883)', 'E1510:')
   call assert_fails('call repeat(0z12, 4294967297)', 'E1510:')
