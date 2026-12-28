@@ -323,25 +323,32 @@ blob2string(blob_T *blob, char_u **tofree, char_u *numbuf UNUSED)
 blob2items(typval_T *argvars, typval_T *rettv)
 {
     blob_T	*blob = argvars[0].vval.v_blob;
+    list_T	*result;
+    listitem_T	*result_item;
 
-    if (rettv_list_alloc(rettv) == FAIL)
+    result = list_alloc_with_items(blob_len(blob));
+    if (result == NULL)
 	return;
-
+    rettv_list_set(rettv, result);
+    result_item = result->lv_first;
     for (int i = 0; i < blob_len(blob); i++)
     {
-	list_T	*l2 = list_alloc();
+	list_T	*l2 = list_alloc_with_items(2);
 	if (l2 == NULL)
-	    return;
-
-	if (list_append_list(rettv->vval.v_list, l2) == FAIL)
 	{
-	    list_free(l2);
+	    list_unref(result);
+	    rettv_list_set(rettv, NULL);
 	    return;
 	}
+	result_item->li_tv.v_type = VAR_LIST;
+	result_item->li_tv.vval.v_list = l2;
+	++l2->lv_refcount;
+	result_item = result_item->li_next;
 
-	if (list_append_number(l2, i) == FAIL
-		|| list_append_number(l2, blob_get(blob, i)) == FAIL)
-	    return;
+	l2->lv_first->li_tv.v_type = VAR_NUMBER;
+	l2->lv_first->li_tv.vval.v_number = i;
+	l2->lv_u.mat.lv_last->li_tv.v_type = VAR_NUMBER;
+	l2->lv_u.mat.lv_last->li_tv.vval.v_number = blob_get(blob, i);
     }
 }
 
