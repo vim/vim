@@ -7585,4 +7585,35 @@ func Test_list_replaced_when_failed_jump_closes_window()
   %bw!
 endfunc
 
+" Test that adding a quickfix entry for a buffer doesn't clear the location
+" list flag of that buffer and the other way around.
+func Test_qf_and_loclist_entries_same_buffer()
+  call writefile(['a', 'b', 'c', 'd'], 'Xsamebuf', 'D')
+  edit Xsamebuf
+  lexpr 'Xsamebuf:3:loc'
+  cexpr 'Xsamebuf:2:qf'
+  1delete
+  call assert_equal(2, getloclist(0)[0].lnum)
+  call assert_equal(1, getqflist()[0].lnum)
+  1
+  lbelow
+  call assert_equal(2, line('.'))
+
+  " Add the quickfix entry first and then the location list entry
+  call setqflist([], 'f')
+  call setloclist(0, [], 'f')
+  cexpr 'Xsamebuf:3:qf'
+  lexpr 'Xsamebuf:2:loc'
+  1delete
+  call assert_equal(2, getqflist()[0].lnum)
+  call assert_equal(1, getloclist(0)[0].lnum)
+  1
+  cbelow
+  call assert_equal(2, line('.'))
+
+  call setqflist([], 'f')
+  call setloclist(0, [], 'f')
+  %bw!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
