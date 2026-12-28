@@ -1029,7 +1029,9 @@ eval_foldexpr(win_T *wp, int *cp)
     int		use_sandbox = was_set_insecurely(wp, (char_u *)"foldexpr",
 								    OPT_LOCAL);
 
-    arg = skipwhite(wp->w_p_fde);
+    arg = vim_strsave(skipwhite(wp->w_p_fde));
+    if (arg == NULL)
+	return 0;
     current_sctx = wp->w_p_script_ctx[WV_FDE];
 
     ++emsg_off;
@@ -1040,7 +1042,9 @@ eval_foldexpr(win_T *wp, int *cp)
 
     // Evaluate the expression.  If the expression is "FuncName()" call the
     // function directly.
-    if (eval0_simple_funccal(arg, &tv, NULL, &EVALARG_EVALUATE) == FAIL)
+    int res = eval0_simple_funccal(arg, &tv, NULL, &EVALARG_EVALUATE);
+    vim_free(arg);
+    if (res == FAIL)
 	retval = 0;
     else
     {
