@@ -3536,6 +3536,21 @@ func Test_list2tuple()
   call v9.CheckSourceDefAndScriptSuccess(lines)
 endfunc
 
+func Test_tuple2list_edit_result()
+  let shared = [1, 2]
+  let t = ('key', shared, {'n': 20})
+  let l = tuple2list(t)
+  call assert_true(l[1] is shared)
+  unlet t
+  call assert_equal('key', remove(l, 0))
+  call add(l[0], 3)
+  call insert(l, 'new')
+  call add(l, 42)
+  call reverse(l)
+  call assert_equal([42, {'n': 20}, [1, 2, 3], 'new'], l)
+  call assert_equal([1, 2, 3], shared)
+endfunc
+
 " Test for tuple2list()
 func Test_tuple2list()
   let lines =<< trim END
