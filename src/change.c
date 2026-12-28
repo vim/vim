@@ -440,8 +440,16 @@ f_listener_add(typval_T *argvars, typval_T *rettv)
     // Perform any pending housekeeping and then make sure any buffered change
     // reports are flushed so that the new listener does not see out of date
     // changes.
+    bufref_T	bufref;
+    set_bufref(&bufref, buf);
     perform_listener_housekeeping();
     invoke_listeners(buf);
+    if (!bufref_valid(&bufref))
+    {
+	vim_free(lnr);
+	free_callback(&callback);
+	return;
+    }
 
     if (unbuffered)
     {
@@ -569,14 +577,17 @@ invoke_listener_set(
     linenr_T	end,
     long	added,
     list_T      *recorded_changes,
-    listener_T  *listeners)
+    listener_T  *listeners,
+    bool	is_sync)
 {
     int		save_updating_screen = updating_screen;
     listener_T	*lnr;
     typval_T	rettv;
     typval_T	argv[6];
     typval_T    val;
+    bufref_T	bufref;
 
+    set_bufref(&bufref, buf);
     argv[0].v_type = VAR_NUMBER;
     argv[0].vval.v_number = buf->b_fnum; // a:bufnr
     argv[1].v_type = VAR_NUMBER;
@@ -604,8 +615,15 @@ invoke_listener_set(
 
     for (lnr = listeners; lnr != NULL; lnr = lnr->lr_next)
     {
+	if (lnr->lr_id == 0)
+	    continue;
 	call_callback(&lnr->lr_callback, -1, &rettv, 5, argv);
 	clear_tv(&rettv);
+	// A callback may close a popup window and wipe or unload the buffer,
+	// which removes and frees all listeners.
+	if (!bufref_valid(&bufref)
+		|| (is_sync ? buf->b_sync_listener : buf->b_listener) == NULL)
+	    break;
     }
 
     --textlock;
@@ -658,7 +676,7 @@ invoke_sync_listeners(
     list_append_dict(recorded_changes, dict);
 
     invoke_listener_set(
-	buf, start, end, added, recorded_changes, buf->b_sync_listener);
+	buf, start, end, added, recorded_changes, buf->b_sync_listener, true);
 
     list_unref(recorded_changes);
 }
@@ -674,6 +692,7 @@ invoke_listeners(buf_T *buf)
     linenr_T	start = MAXLNUM;
     linenr_T	end = 0;
     linenr_T	added = 0;
+    list_T	*recorded_changes;
 
     if (buf->b_recorded_changes == NULL  // nothing changed
 	    || buf->b_listener == NULL	 // no listeners
@@ -693,12 +712,17 @@ invoke_listeners(buf_T *buf)
 	added += dict_get_number(li->li_tv.vval.v_dict, "added");
     }
 
-    invoke_listener_set(
-	buf, start, end, added, buf->b_recorded_changes, buf->b_listener);
-
-    list_unref(buf->b_recorded_changes);
+    // Detach recorded_changes before invoking callbacks so closing a popup
+    // window inside a listener cannot free the list while it is in use or
+    // leave us dereferencing a freed buf.
+    recorded_changes = buf->b_recorded_changes;
     buf->b_recorded_changes = NULL;
     buf->b_recorded_text_size = 0;
+
+    invoke_listener_set(
+	buf, start, end, added, recorded_changes, buf->b_listener, false);
+
+    list_unref(recorded_changes);
 }
 
 /*
