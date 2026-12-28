@@ -8377,6 +8377,7 @@ changedir_func(
     char_u	*acmd_fname = NULL;
     char_u	**pp;
     char_u	*tofree;
+    char_u	*new_dir_copy = NULL;
 
     if (new_dir == NULL || allbuf_locked())
 	return FALSE;
@@ -8431,6 +8432,15 @@ changedir_func(
 			    || pathcmp((char *)pdir, (char *)new_dir, -1) != 0;
     if (dir_differs)
     {
+	// Copy new_dir because DirChangedPre autocommands may run a nested
+	// :cd/:lcd/:tcd, freeing prev_dir or overwriting NameBuff.
+	new_dir_copy = vim_strsave(new_dir);
+	if (new_dir_copy == NULL)
+	{
+	    vim_free(pdir);
+	    return FALSE;
+	}
+	new_dir = new_dir_copy;
 	if (scope == CDSCOPE_WINDOW)
 	    acmd_fname = (char_u *)"window";
 	else if (scope == CDSCOPE_TABPAGE)
@@ -8443,6 +8453,7 @@ changedir_func(
 	{
 	    emsg(_(e_command_failed));
 	    vim_free(pdir);
+	    vim_free(new_dir_copy);
 	    return FALSE;
 	}
     }
@@ -8461,6 +8472,7 @@ changedir_func(
     if (dir_differs)
 	apply_autocmds(EVENT_DIRCHANGED, acmd_fname, new_dir, FALSE, curbuf);
     vim_free(tofree);
+    vim_free(new_dir_copy);
     return TRUE;
 }
 
