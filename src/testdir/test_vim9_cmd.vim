@@ -161,6 +161,19 @@ defcompile Test_defcompile_fails
 defcompile debug Test_defcompile_fails
 defcompile profile Test_defcompile_fails
 
+func Test_vim9cmd_declare_scope_in_legacy_function()
+  func s:DeclareL()
+    vim9cmd var l:x = 1
+  endfunc
+  call assert_fails('call s:DeclareL()', 'E1016: Cannot declare a l: variable: l:x')
+  func s:DeclareA()
+    vim9cmd var a:x = 1
+  endfunc
+  call assert_fails('call s:DeclareA()', 'E1016: Cannot declare a a: variable: a:x')
+  delfunc s:DeclareL
+  delfunc s:DeclareA
+endfunc
+
 def Test_cmdmod_execute()
   # "legacy" applies not only to the "exe" argument but also to the commands
   var lines =<< trim END
