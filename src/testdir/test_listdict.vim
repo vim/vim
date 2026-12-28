@@ -3054,4 +3054,13 @@ func Test_deep_nested_dict_list_mixed()
   call assert_equal({'leaf': 1}, p[0])
 endfunc
 
+" Test that reduce() does not use freed memory when the callback replaces a
+" list item in place (detected under ASan/valgrind).
+func Test_reduce_replace_item()
+  let g:reduce_list = [[1, 2], 'execute("let g:reduce_list[1] = 0")']
+  call assert_equal(['', ''], reduce(g:reduce_list, 'map'))
+  call assert_equal(0, g:reduce_list[1])
+  unlet g:reduce_list
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
