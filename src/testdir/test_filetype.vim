@@ -3709,4 +3709,39 @@ func Test_cucumber_backtick_dir()
   filetype plugin off
 endfunc
 
+func Test_config_ftplugin_override_sh()
+  let save_rtp = &runtimepath
+  call mkdir('Xconfig_rtp/ftplugin', 'pR')
+
+  new
+  try
+    let &runtimepath = getcwd() .. '/Xconfig_rtp,' .. save_rtp
+    filetype plugin on
+
+    " Overriding sh ftplugin without defining b:undo_ftplugin should not fail
+    call writefile(['let b:did_ftplugin = 1'], 'Xconfig_rtp/ftplugin/sh.vim')
+    edit Xconfig_rtp/configure.ac
+    call assert_equal('config', &filetype)
+    call assert_equal('unlet! b:browsefilter', b:undo_ftplugin)
+
+    " Switching away should execute b:undo_ftplugin cleanly
+    setfiletype text
+    call assert_equal('text', &filetype)
+
+    " Overriding sh ftplugin with b:undo_ftplugin should preserve it
+    call writefile([
+          \ 'let b:did_ftplugin = 1',
+          \ 'let b:undo_ftplugin = "setl ts<"',
+          \ ], 'Xconfig_rtp/ftplugin/sh.vim')
+    edit! Xconfig_rtp/configure.ac
+    call assert_equal('config', &filetype)
+    call assert_equal('unlet! b:browsefilter | setl ts<', b:undo_ftplugin)
+  finally
+    bwipe!
+    filetype plugin off
+    filetype off
+    let &runtimepath = save_rtp
+  endtry
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
