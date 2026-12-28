@@ -1429,6 +1429,7 @@ call_prepare(int argcount, typval_T *argvars, ectx_T *ectx)
 call_bfunc(int func_idx, int argcount, ectx_T *ectx)
 {
     typval_T	argvars[MAX_FUNC_ARGS];
+    typval_T	rettv;
     int		idx;
     int		did_emsg_before = did_emsg;
     ectx_T	*prev_ectx = current_ectx;
@@ -1449,12 +1450,21 @@ call_bfunc(int func_idx, int argcount, ectx_T *ectx)
 
     ectx->ec_where.wt_func_name = internal_func_name(func_idx);
 
+    // Use a local rettv because the builtin (e.g. substitute() with a
+    // compiled expression) may grow ectx->ec_stack and invalidate a pointer
+    // into it.
+    rettv.v_type = VAR_NUMBER;
+    rettv.vval.v_number = 0;
+    rettv.v_lock = 0;
+
     // Call the builtin function.  Set "current_ectx" so that when it
     // recursively invokes call_def_function() a closure context can be set.
     current_ectx = ectx;
-    call_internal_func_by_idx(func_idx, argvars, STACK_TV_BOT(-1));
+    call_internal_func_by_idx(func_idx, argvars, &rettv);
     current_ectx = prev_ectx;
     ectx->ec_where.wt_func_name = save_func_name;
+
+    *STACK_TV_BOT(-1) = rettv;
 
     // Clear the arguments.
     for (idx = 0; idx < argcount; ++idx)
@@ -1525,9 +1535,15 @@ call_ufunc(
     funcexe.fe_evaluate = TRUE;
     funcexe.fe_selfdict = selfdict != NULL ? selfdict : dict_stack_get_dict();
 
-    // Call the user function.  Result goes in last position on the stack.
+    // Call the user function.  Use a local rettv in case ectx->ec_stack grows
+    // during execution.
+    typval_T	rettv;
+    rettv.v_type = VAR_NUMBER;
+    rettv.vval.v_number = 0;
+    rettv.v_lock = 0;
     error = call_user_func_check(ufunc, argcount, argvars,
-			      STACK_TV_BOT(-1), &funcexe, funcexe.fe_selfdict);
+				       &rettv, &funcexe, funcexe.fe_selfdict);
+    *STACK_TV_BOT(-1) = rettv;
 
     // Clear the arguments.
     for (idx = 0; idx < argcount; ++idx)
