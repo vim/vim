@@ -1,4 +1,4 @@
-*map.txt*	For Vim version 9.2.  Last change: 2026 Jun 13
+*map.txt*	For Vim version 9.2.  Last change: 2026 Dec 23
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -1444,7 +1444,16 @@ local to the script).  But when a mapping is executed from outside of
 the script, it doesn't know in which script the function was defined.  To
 avoid this problem, use "<SID>" instead of "s:".  The same translation is done
 as for mappings.  This makes it possible to define a call to the function in
-a mapping.
+a mapping.  Example: >
+	function s:Func()
+	  echomsg 'hello from s:Func'
+	endfunction
+	nnoremap <F3> :call <SID>Func()<CR>
+<
+When the mapping is defined, Vim translates "<SID>" to the script's ID, so
+that "<SID>Func()" calls the script-local function even though the mapping is
+executed outside of the script context.  See |write-plugin| for a more
+detailed example.
 
 When a local function is executed, it runs in the context of the script it was
 defined in.  This means that new functions and mappings it defines can also
