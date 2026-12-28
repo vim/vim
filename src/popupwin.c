@@ -3163,13 +3163,25 @@ popup_create(typval_T *argvars, typval_T *rettv, create_type_T type)
 
     if (buf != NULL)
     {
+	bufref_T    bufref;
+
 	// use existing buffer
 	new_buffer = FALSE;
+	set_bufref(&bufref, buf);
 	win_init_popup_win(wp, buf);
 	set_local_options_default(wp, FALSE);
 	swap_exists_action = SEA_READONLY;
 	buffer_ensure_loaded(buf);
 	swap_exists_action = SEA_NONE;
+	if (!bufref_valid(&bufref))
+	    wp->w_buffer = NULL;
+	if (wp->w_buffer == NULL || (tp != NULL && !valid_tabpage(tp)))
+	{
+	    win_free_popup(wp);
+	    if (rettv != NULL)
+		rettv->vval.v_number = 0;
+	    return NULL;
+	}
     }
     else
     {
@@ -4052,6 +4064,8 @@ f_popup_setbuf(typval_T *argvars, typval_T *rettv UNUSED)
 	swap_exists_action = SEA_READONLY;
 	buffer_ensure_loaded(buf);
 	swap_exists_action = SEA_NONE;
+	if (!win_valid_popup(wp))
+	    return;
 	redraw_win_later(wp, UPD_NOT_VALID);
 	popup_adjust_position(wp);
 
