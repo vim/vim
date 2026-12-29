@@ -234,6 +234,7 @@ static int	  compl_length = 0;
 static linenr_T	  compl_lnum = 0;           // lnum where the completion start
 static colnr_T	  compl_col = 0;	    // column where the text starts
 					    // that is being completed
+static colnr_T	  compl_pum_col = 0;	    // column the popup menu is aligned with
 static colnr_T	  compl_ins_end_col = 0;
 // Number of newlines actually inserted with the current match.  Used to
 // track and delete a multi-line pre-inserted match.
@@ -2011,6 +2012,7 @@ ins_compl_build_pum(void)
     if (compl_match_array == NULL)
 	return -1;
 
+    compl_pum_col = compl_col;
     compl = match_head;
     i = 0;
     while (compl != NULL)
@@ -2026,6 +2028,8 @@ ins_compl_build_pum(void)
 			get_user_highlight_attr(compl->cp_user_kind_hl_id);
 	compl_match_array[i++].pum_extra = compl->cp_text[CPT_MENU] != NULL
 			    ? compl->cp_text[CPT_MENU] : compl->cp_fname;
+	compl_pum_col = MIN(compl_pum_col,
+			     compl_col - (colnr_T)ins_compl_skip(compl));
 	match_next = compl->cp_match_next;
 	compl->cp_match_next = NULL;
 	compl = match_next;
@@ -2089,7 +2093,7 @@ ins_compl_show_pum(void)
     // Position the menu at the completion start without moving the cursor
     // there, so the ruler keeps showing the real cursor column.
     col = curwin->w_cursor.col;
-    curwin->w_cursor.col = compl_col;
+    curwin->w_cursor.col = compl_pum_col;
     validate_cursor_col();
     int pum_wcol = curwin->w_wcol;
     curwin->w_cursor.col = col;

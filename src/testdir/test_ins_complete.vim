@@ -7221,6 +7221,24 @@ func Test_ins_complete_files_in_path()
   call delete('Xfilecptdir', 'rf')
 endfunc
 
+func Test_complete_cpt_func_pum_startcol()
+  func Path(findstart, base)
+    return a:findstart ? match(getline('.'), 'dir/') : ['dir/also']
+  endfunc
+  new
+  setlocal complete=.,FPath completeopt=menuone,noselect
+  inoremap <buffer> <F2> <Cmd>let g:col += [pum_getpos().col]<CR>
+
+  let g:col = []
+  call setline(1, ['alfa', 'é: dir/'])
+  call feedkeys("GAal\<C-N>\<F2>f\<F2>\<Esc>", 'tx')
+  call assert_equal([3, 7], g:col)
+
+  bwipe!
+  unlet g:col
+  delfunc Path
+endfunc
+
 func Test_complete_func_startcol_redo()
   func! CptFunc(findstart, base)
     return a:findstart ? 0 : ['foo.bar']
