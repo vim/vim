@@ -1626,4 +1626,17 @@ func Test_terminal_osc_esc_c0_at_end()
   exe buf .. 'bwipe!'
 endfunc
 
+" In a terminal of one column a double-width line had no columns left: the
+" cursor moved to column -1 and text was lost.
+func Test_terminal_double_width_one_column()
+  CheckUnix
+  call writefile(["\<Esc>#6\<Esc>[HA"], 'Xdouble_width', 'bD')
+  let buf = term_start(['cat', 'Xdouble_width'], #{term_rows: 5, term_cols: 1})
+  call WaitForAssert({-> assert_equal('A', term_getline(buf, 1))})
+  call assert_equal([1, 1], term_getcursor(buf)[0:1])
+
+  call WaitForAssert({-> assert_equal('dead', job_status(term_getjob(buf)))})
+  exe buf .. 'bwipe!'
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
