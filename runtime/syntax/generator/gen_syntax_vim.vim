@@ -1,7 +1,7 @@
 " Vim syntax file generator
 " Language:		 Vim script
 " Maintainer:	 Hirohito Higashi (h_east)
-" Last Change: 2026 Dec 16
+" Last Change: 2026 Dec 28
 
 scriptversion 4
 
@@ -567,10 +567,6 @@ function s:parse_vim_event(li)
 			let item.name = list[1]
 			call add(a:li, copy(item))
 		endfor
-
-		" "User" requires a user defined argument event.
-		" (Separately specified in vim.vim.base).
-		call filter(a:li, {idx, val -> val.name !=# 'User'})
 
 		quit!
 

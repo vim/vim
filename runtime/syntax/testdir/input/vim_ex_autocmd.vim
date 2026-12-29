@@ -1,6 +1,6 @@
 " Vim :autocmd command
 " VIM_TEST_SETUP hi link vimAutoCmdGroup Todo
-" VIM_TEST_SETUP hi link vimUserAutoEvent Title
+" VIM_TEST_SETUP hi link vimAutoCmdPattern Title
 
 
 " Define
@@ -8,22 +8,22 @@
 autocmd foogroup BufRead            *.txt echo "Foo" | echo "Bar"
 autocmd          BufRead            *.txt echo "Foo" | echo "Bar"
 autocmd          BufRead,BufNewFile *.txt echo "Foo" | echo "Bar"
-autocmd          User FooEvent            echo "Foo" | echo "Bar"
+autocmd          User                 Foo echo "Foo" | echo "Bar"
 
 autocmd foogroup BufRead            *.txt ++once echo "Foo" | echo "Bar"
 autocmd          BufRead            *.txt ++once echo "Foo" | echo "Bar"
 autocmd          BufRead,BufNewFile *.txt ++once echo "Foo" | echo "Bar"
-autocmd          User FooEvent            ++once echo "Foo" | echo "Bar"
+autocmd          User                 Foo ++once echo "Foo" | echo "Bar"
 
 autocmd foogroup BufRead            *.txt ++nested echo "Foo" | echo "Bar"
 autocmd          BufRead            *.txt ++nested echo "Foo" | echo "Bar"
 autocmd          BufRead,BufNewFile *.txt ++nested echo "Foo" | echo "Bar"
-autocmd          User FooEvent            ++nested echo "Foo" | echo "Bar"
+autocmd          User                 Foo ++nested echo "Foo" | echo "Bar"
 
 autocmd foogroup BufRead            *.txt ++once ++nested echo "Foo" | echo "Bar"
 autocmd          BufRead            *.txt ++once ++nested echo "Foo" | echo "Bar"
 autocmd          BufRead,BufNewFile *.txt ++once ++nested echo "Foo" | echo "Bar"
-autocmd          User FooEvent            ++once ++nested echo "Foo" | echo "Bar"
+autocmd          User                 Foo ++once ++nested echo "Foo" | echo "Bar"
 
 autocmd foogroup BufRead            <buffer>      ++once ++nested echo "Foo" | echo "Bar"
 autocmd foogroup BufRead            <buffer=42>   ++once ++nested echo "Foo" | echo "Bar"
@@ -34,7 +34,9 @@ autocmd          BufRead            <buffer=abuf> ++once ++nested echo "Foo" | e
 autocmd          BufRead,BufNewFile <buffer>      ++once ++nested echo "Foo" | echo "Bar"
 autocmd          BufRead,BufNewFile <buffer=42>   ++once ++nested echo "Foo" | echo "Bar"
 autocmd          BufRead,BufNewFile <buffer=abuf> ++once ++nested echo "Foo" | echo "Bar"
-autocmd          User FooEvent,BarEvent           ++once ++nested echo "Foo" | echo "Bar"
+autocmd          User               <buffer>      ++once ++nested echo "Foo" | echo "Bar"
+autocmd          User               <buffer=42>   ++once ++nested echo "Foo" | echo "Bar"
+autocmd          User               <buffer=abuf> ++once ++nested echo "Foo" | echo "Bar"
 
 autocmd foogroup BufRead            f<buffer>oo   ++once ++nested echo "Foo" | echo "Bar"
 
@@ -46,7 +48,7 @@ autocmd BufRead,BufNewFile *.txt {
   echo "Foo"
   echo "Bar"
 }
-autocmd User FooEvent {
+autocmd User Foo {
   echo "Foo"
   echo "Bar"
 }
@@ -83,7 +85,7 @@ autocmd BufRead,BufNewFile *.txt
       \ echo "Bar"
       "\ comment
       \| echo "Baz"
-autocmd User FooEvent
+autocmd User Foo     
       "\ comment
       \ echo "Foo" |
       "\ comment
@@ -119,21 +121,26 @@ autocmd *       BufRead *.txt ++once ++nested echo "Foo"
 
 autocmd! foogroup BufRead       *.txt ++once ++nested echo "Foo" | echo "Bar"
 autocmd!          BufRead       *.txt ++once ++nested echo "Foo" | echo "Bar"
-autocmd! foogroup User FooEvent       ++once ++nested echo "Foo" | echo "Bar"
-autocmd!          User FooEvent       ++once ++nested echo "Foo" | echo "Bar"
+autocmd! foogroup User            Foo ++once ++nested echo "Foo" | echo "Bar"
+autocmd!          User            Foo ++once ++nested echo "Foo" | echo "Bar"
 
 autocmd! foogroup BufRead       *.txt
 autocmd!          BufRead       *.txt
-autocmd! foogroup User FooEvent
-autocmd!          User FooEvent
+autocmd! foogroup User            Foo     
+autocmd!          User            Foo     
+
+autocmd! foogroup BufRead	<buffer>	
+autocmd!          BufRead	<buffer>	
+autocmd! foogroup User		<buffer>
+autocmd!          User		<buffer>
 
 autocmd! foogroup * *.txt
 autocmd!          * *.txt
 
 autocmd! foogroup BufRead
 autocmd!          BufRead
-autocmd! foogroup User FooEvent
-autocmd!          User FooEvent
+autocmd! foogroup User
+autocmd!          User
 
 autocmd! foogroup
 autocmd!
@@ -145,7 +152,7 @@ autocmd!foogroup
 " command -> bang -> event
 autocmd!BufRead
 " command -> bang -> user event
-autocmd!User FooEvent
+autocmd!User Foo     
 
 " FIXME: "*" and "BufRead" are valid group names, however, :help :augroup
 " explicitly directs the user NOT to shadow event names
@@ -165,8 +172,8 @@ autocmd          * *.txt
 
 autocmd foogroup BufRead
 autocmd          BufRead
-autocmd foogroup User FooEvent
-autocmd          User FooEvent
+autocmd foogroup User Foo     
+autocmd          User Foo     
 
 autocmd foogroup
 autocmd
@@ -182,11 +189,11 @@ doautoall <nomodeline> BufRead
 
 doautoall <nomodeline> foogroup BufRead *.txt
 
-doautoall User FooEvent
-doautoall foogroup User FooEvent
-doautoall <nomodeline> User FooEvent
+doautoall User Foo     
+doautoall foogroup User Foo     
+doautoall <nomodeline> User Foo     
 
-doautoall <nomodeline> foogroup User FooEvent
+doautoall <nomodeline> foogroup User Foo     
 
 doautoall <nomodeline> foogroup BufRead *.txt | echo "Foo"
 doautoall <nomodeline> foogroup BufRead *.txt " comment
@@ -202,12 +209,11 @@ doautocmd <nomodeline> BufRead
 
 doautocmd <nomodeline> foogroup BufRead *.txt
 
-doautocmd User FooEvent
-doautocmd User FooEvent,BarEvent
-doautocmd foogroup User FooEvent
-doautocmd <nomodeline> User FooEvent
+doautocmd User Foo     
+doautocmd foogroup User Foo     
+doautocmd <nomodeline> User Foo     
 
-doautocmd <nomodeline> foogroup User FooEvent
+doautocmd <nomodeline> foogroup User Foo     
 
 doautocmd <nomodeline> foogroup BufRead *.txt | echo "Foo"
 doautocmd <nomodeline> foogroup BufRead *.txt | " comment
