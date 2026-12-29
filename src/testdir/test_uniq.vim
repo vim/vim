@@ -607,4 +607,36 @@ func Test_uniq_undo()
   bw!
 endfunc
 
+" Test that :uniq with an invalid argument does not add an undo state
+func Test_uniq_invalid_arg_no_undo_state()
+  new
+  call setline(1, ['bb', 'aa', 'aa'])
+  " Start a new undo state for the next change
+  let &undolevels = &undolevels
+  let seq = undotree().seq_last
+  call assert_fails('%uniq c', 'E475:')
+  call assert_fails('%uniq /\%(/', 'E53:')
+  call assert_equal(seq, undotree().seq_last)
+  call assert_equal(['bb', 'aa', 'aa'], getline(1, '$'))
+
+  " A valid :uniq does add one
+  %uniq
+  call assert_equal(seq + 1, undotree().seq_last)
+  undo
+  call assert_equal(['bb', 'aa', 'aa'], getline(1, '$'))
+  bw!
+endfunc
+
+" Test that :uniq does nothing when the text cannot be saved for undo
+func Test_uniq_undo_save_fails()
+  new
+  call setline(1, ['bb', 'aa', 'aa'])
+  setlocal nomodified readonly
+  " The buffer gets shorter just before the text is saved
+  autocmd FileChangedRO <buffer> ++once setlocal noreadonly | 2,3delete
+  call assert_fails('%uniq', 'E881:')
+  call assert_equal(['bb'], getline(1, '$'))
+  bw!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab

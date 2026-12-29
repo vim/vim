@@ -381,8 +381,6 @@ ex_sort(exarg_T *eap)
     if (count <= 1)
 	return;
 
-    if (u_save((linenr_T)(eap->line1 - 1), (linenr_T)(eap->line2 + 1)) == FAIL)
-	return;
     sortbuf1 = NULL;
     sortbuf2 = NULL;
     regmatch.regprog = NULL;
@@ -473,6 +471,9 @@ ex_sort(exarg_T *eap)
 	emsg(_(e_invalid_argument));
 	goto sortend;
     }
+
+    if (u_save((linenr_T)(eap->line1 - 1), (linenr_T)(eap->line2 + 1)) == FAIL)
+	goto sortend;
 
     // From here on "sort_nr" is used as a flag for any integer number
     // sorting.
@@ -668,8 +669,6 @@ ex_uniq(exarg_T *eap)
     if (count <= 1)
 	return;
 
-    if (u_save((linenr_T)(eap->line1 - 1), (linenr_T)(eap->line2 + 1)) == FAIL)
-	return;
     sortbuf1 = NULL;
     regmatch.regprog = NULL;
 
@@ -728,6 +727,9 @@ ex_uniq(exarg_T *eap)
 	    goto uniqend;
 	}
     }
+
+    if (u_save((linenr_T)(eap->line1 - 1), (linenr_T)(eap->line2 + 1)) == FAIL)
+	goto uniqend;
 
     // Find the length of the longest line.
     for (lnum = eap->line1; lnum <= eap->line2; ++lnum)
