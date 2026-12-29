@@ -390,7 +390,10 @@ f_bufadd(typval_T *argvars, typval_T *rettv)
     if (in_vim9script() && check_for_string_arg(argvars, 0) == FAIL)
 	return;
 
-    name = tv_get_string(&argvars[0]);
+    name = tv_get_string_chk(&argvars[0]);
+    if (name == NULL)
+	return;  // type error; errmsg already given
+
     rettv->vval.v_number = buflist_add(*name == NUL ? NULL : name, 0);
 }
 

@@ -4060,6 +4060,17 @@ func Test_bufadd_bufload()
   call delete('XotherName')
 endfunc
 
+" bufadd() should not create a buffer when it gives an error
+func Test_bufadd_wrong_type()
+  let last = bufnr('$')
+  call assert_fails('call bufadd([])', 'E730:')
+  call assert_fails('call bufadd({})', 'E731:')
+  call assert_fails('call bufadd(function("tr"))', 'E729:')
+  silent! let nr = bufadd({})
+  call assert_equal(0, nr)
+  call assert_equal(last, bufnr('$'))
+endfunc
+
 func Test_state()
   CheckRunVimInTerminal
 
