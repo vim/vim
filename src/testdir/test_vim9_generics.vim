@@ -1892,6 +1892,44 @@ def Test_generic_nested_def()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" A bad type list on a nested generic def does not end the outer function.
+func Test_generic_nested_def_bad_type_list()
+  let lines =<< trim END
+    def Outer()
+      def Inner<T()
+      enddef
+      let g:after_inner = 1
+    enddef
+  END
+  call writefile(lines, 'XnestedBadT', 'D')
+  call assert_fails('source XnestedBadT',
+        \ ['E1553: Missing comma after type in generic function: <T()'])
+  call assert_false(exists('g:after_inner'))
+  call assert_false(exists('*Outer'))
+
+  " under :silent! the outer function is defined and fails to compile
+  let v:errmsg = ''
+  silent! source XnestedBadT
+  call assert_equal('E1553: Missing comma after type in generic function: <T()',
+        \ v:errmsg)
+  call assert_false(exists('g:after_inner'))
+  call assert_fails('call Outer()', 'E1553:')
+  delfunc Outer
+
+  " white space before the type list
+  let lines =<< trim END
+    vim9script
+    def Outer()
+      def Inner <T>()
+      enddef
+      g:after_inner = 1
+    enddef
+    defcompile Outer
+  END
+  call v9.CheckSourceFailure(lines, 'E476: Invalid command: def Inner <T>()', 1)
+  call assert_false(exists('g:after_inner'))
+endfunc
+
 " Test for type substitution in a generic function call.  Only the generic types
 " should be substituted.  Other "any" types should be ignored.
 def Test_generic_type_substitution()

@@ -1233,17 +1233,22 @@ get_function_body(
 	    if (is_function_cmd(&p)
 		    || (eap->cmdidx == CMD_def && checkforcmd(&p, "def", 3)))
 	    {
+		bool	bad_type_list = false;
+
 		if (*p == '!')
 		    p = skipwhite(p + 1);
 		p += eval_fname_script(p);
 		vim_free(trans_function_name(&p, NULL, TRUE, 0));
-		if (vim9_function && *p == '<')
+		if (vim9_function && *skipwhite(p) == '<')
 		{
-		    // skip generic function
+		    // Skip the type list of a generic function.  When it is
+		    // invalid an error was given, still count the level to find
+		    // the end of this function.
+		    p = skipwhite(p);
 		    if (skip_generic_func_type_args(&p) == FAIL)
-			goto theend;
+			bad_type_list = true;
 		}
-		if (*skipwhite(p) == '(')
+		if (bad_type_list || *skipwhite(p) == '(')
 		{
 		    if (nesting == MAX_FUNC_NESTING - 1)
 			emsg(_(e_function_nesting_too_deep));
