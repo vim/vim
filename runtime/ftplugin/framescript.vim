@@ -1,7 +1,7 @@
 " Vim ftplugin file
-" Language:             FrameScript
-" Previous Maintainer:  Nikolai Weibull <now@bitwi.se>
-" Latest Revision:      2008-07-19
+" Language:		FrameScript
+" Previous Maintainer:	Nikolai Weibull <now@bitwi.se>
+" Last Change:		2026 Dec 29
 
 if exists("b:did_ftplugin")
   finish
@@ -11,19 +11,20 @@ let b:did_ftplugin = 1
 let s:cpo_save = &cpo
 set cpo&vim
 
-let b:undo_ftplugin = "setl com< cms< fo< inc< | unlet! b:matchwords"
+let b:undo_ftplugin = "setl com< cms< fo< inc< | unlet! b:match_words"
 
 setlocal comments=s1:/*,mb:*,ex:*/,:// commentstring=/*\ %s\ */
 setlocal formatoptions-=t formatoptions+=croql
 setlocal include=^\\s*<#Include
 
 if exists("loaded_matchit")
-  let s:not_end = '\c\%(\<End\)\@<!'
+  let b:match_ignorecase = 1
   let b:match_words =
-        \ s:not_end . '\<If\>:\c\<ElseIf\>:\c\<Else\>:\c\<EndIf\>,' .
-        \ s:not_end . '\<Loop\>:\c\<EndLoop\>' .
-        \ s:not_end . '\<Sub\>:\c\<EndSub\>'
-  unlet s:not_end
+        \ '\<If\>:\<ElseIf\>:\<Else\>:\<EndIf\>,' ..
+        \ '\<Loop\>:\<EndLoop\>,' ..
+        \ '\<Sub\>:\<EndSub\>,' ..
+        \ '\<Function\>:\<EndFunc\%(tion\)\=\>,' ..
+        \ '\<Event\>:\<EndEvent\>'
 endif
 
 let &cpo = s:cpo_save 
