@@ -3,7 +3,7 @@ vim9script
 # Vim runtime support library
 #
 # Maintainer:   The Vim Project <https://github.com/vim/vim>
-# Last Change:  2026 Jul 01
+# Last Change:  2026 Dec 29
 
 export def IsSafeExecutable(filetype: string, executable: string): bool
   if empty(exepath(executable))
@@ -100,32 +100,36 @@ elseif executable('xdg-open')
   os_viewer = 'xdg-open'
 endif
 
-def Viewer(): string
-  # g:Openprg could be a string of program + its arguments, test if first
-  # argument is executable
+def ViewerArgv(): list<string>
+  # g:Openprg could be a string of program + its arguments.  The program
+  # itself may contain spaces, so accumulate words until the result is an
+  # executable; the remaining words are its arguments.  Returns the argument
+  # list with the program as the first item.
   var user_viewer = get(g:, "Openprg", get(g:, "netrw_browsex_viewer", ""))
 
-  # Take care of an off-by-one check for "for" too
-  if executable(trim(user_viewer))
-    return user_viewer
+  if !empty(trim(user_viewer))
+    var pieces = split(user_viewer, '\s\+\zs')
+    var prog = ''
+    var i = 0
+    while i < len(pieces)
+      prog ..= pieces[i]
+      i += 1
+      if executable(trim(prog))
+        return [trim(prog)] + mapnew(pieces[i :], (_, v) => trim(v))
+      endif
+    endwhile
   endif
-
-  var args = split(user_viewer, '\s\+\zs')
-  var viewer = get(args, 0, '')
-
-  for arg in args[1 :]
-    if executable(trim(viewer))
-      return user_viewer
-    endif
-
-    viewer ..= arg
-  endfor
 
   if os_viewer == null
     echoerr "No program to open this path found. See :help Open for more information."
+    return []
   endif
 
-  return os_viewer
+  return [os_viewer]
+enddef
+
+def Viewer(): string
+  return join(ViewerArgv())
 enddef
 
 export def Open(file: string)
@@ -138,7 +142,15 @@ export def Open(file: string)
     defer setbufvar('%', '&shell', &shell)
     setlocal shell&
   endif
-  if has('unix') && !has('win32unix') && !exists('$WSL_DISTRO_NAME')
+  if exists('$WSL_DISTRO_NAME')
+    var argv = ViewerArgv()
+    if !empty(argv)
+      job_start(argv + [file], {
+            \ 'stoponexit': '', 'in_io': 'null', 'out_io': 'null', 'err_io': 'null'})
+      return
+    endif
+  endif
+  if has('unix') && !has('win32unix')
     Launch($"{Viewer()} {shellescape(file)}")
   else
     Launch($"{Viewer()} {shellescape(file, 1)}")
