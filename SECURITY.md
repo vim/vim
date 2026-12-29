@@ -15,3 +15,7 @@ If you want to report a security issue, please privately disclose the issue eith
 - Do not flood us with a list of issues. Report them one by one to ensure to not overwhelm us with the work load.
 - Do **not** submit AI-generated reports without carefully reviewing them first. Low-quality or
   speculative reports waste maintainer time and will be closed without action, and repeat offenders **will be banned**.
+- If you use AI to generate a report, also provide a reviewed and tested fix, submitted via the private fork.
+- Consult the [Vim CNA security policy][1] to determine whether your issue qualifies as a security vulnerability.
+
+[1]: https://www.vim.org/security-policy.php
