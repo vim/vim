@@ -1626,4 +1626,20 @@ func Test_terminal_osc_esc_c0_at_end()
   exe buf .. 'bwipe!'
 endfunc
 
+" An OSC number that does not fit in an int must not wrap around to the number
+" of another command: 4294967298 is 2 when using 32 bits, which sets the title.
+func Test_terminal_osc_number_overflow()
+  CheckUnix
+  call writefile(["\<Esc>]2;one\<C-G>\<Esc>]4294967298;two\<C-G>done"],
+        \ 'Xosc_overflow', 'bD')
+  " The title is cleared when the job ends, use "-" to keep it running.
+  let buf = term_start(['cat', 'Xosc_overflow', '-'])
+  call WaitForAssert({-> assert_equal('done', term_getline(buf, 1))})
+  call assert_equal('one', term_gettitle(buf))
+
+  call job_stop(term_getjob(buf))
+  call WaitForAssert({-> assert_equal('dead', job_status(term_getjob(buf)))})
+  exe buf .. 'bwipe!'
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
