@@ -1469,6 +1469,51 @@ func Test_complete_with_cindent()
   bw!
 endfunc
 
+" 'autocomplete' with 'cindent'
+func Test_autocomplete_cindent()
+  func Omni(findstart, base)
+    return a:findstart ? col('.') - 1 : ['foo', 'bar']
+  endfunc
+  new
+  setlocal omnifunc=Omni complete=o completeopt=menuone autocomplete cindent
+  inoremap <buffer> <F5> <Cmd>let g:col = pum_getpos().col<CR>
+  call test_override('char_avail', 1)
+
+  call setline(1, ['{', ''])
+  call feedkeys("ggo}\<F5>\<C-N>\<Esc>", 'xt')
+  call assert_equal(['{', '}foo', ''], getline(1, '$'))
+  call assert_equal(1, g:col)
+
+  " no reindent when no key was typed
+  %delete _
+  call setline(1, ['switch (x) {', '        case 1:', '}'])
+  call feedkeys("2GA\<Esc>", 'xt')
+  call assert_equal('        case 1:', getline(2))
+  call feedkeys("2GAx\<BS>\<Esc>", 'xt')
+  call assert_equal('        case 1:', getline(2))
+
+  " later keys still reindent
+  %delete _
+  call setline(1, ['switch (x) {', ''])
+  call feedkeys("GAcase 1:\<Esc>", 'xt')
+  call assert_equal("\tcase 1:", getline(2))
+
+  " first key typed while 'autocompletedelay' is pending
+  let save_acl = &autocompletedelay
+  set autocompletedelay=100
+  setlocal cinkeys+=^B
+  %delete _
+  call setline(1, ['switch (x) {', '        case 1:', '}'])
+  call feedkeys("2GA\<C-B>\<Esc>", 'xt')
+  call assert_equal("\tcase 1:\<C-B>", getline(2))
+  let &autocompletedelay = save_acl
+
+  call test_override('char_avail', 0)
+  bw!
+  unlet g:col
+  delfunc Omni
+endfunc
+
 " Test for <CTRL-X> <CTRL-V> completion. Complete commands and functions
 func Test_complete_cmdline()
   new
