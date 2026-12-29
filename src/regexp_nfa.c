@@ -5820,7 +5820,10 @@ nfa_set_firstset(nfa_regprog_T *prog)
 
     prog->has_firstset = FALSE;
     if (prog->regstart != NUL || prog->reganch || (has_mbyte && !enc_utf8)
-	    || nfa_nofirstset_for_testing)
+#ifdef FEAT_EVAL
+	    || nfa_nofirstset_for_testing
+#endif
+	    )
 	return;
     vim_memset(prog->firstset, 0, sizeof(prog->firstset));
     for (ic = 0; ic < 2; ++ic)
