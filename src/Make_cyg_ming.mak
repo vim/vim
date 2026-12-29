@@ -1171,11 +1171,7 @@ ifeq (yes, $(MAP))
 LFLAGS += -Wl,-Map=$(TARGET).map
 endif
 
-# The default stack size on Windows is 2 MB.  With the default stack size, the
-# following tests fail with the clang address sanitizer:
-#   Test_listdict_compare, Test_listdict_compare_complex, Test_deep_recursion,
-#   Test_map_error, Test_recursive_define, Test_recursive_addstate
-# To increase the stack size to 16MB, uncomment the following line:
+# To increase the stack size to 16MB:
 ifneq ($(findstring clang,$(CC)),)
   ifeq ($(VIMDLL),yes)
     EXELFLAGS += -Wl,--stack,16777216
