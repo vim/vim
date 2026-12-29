@@ -450,6 +450,17 @@ func Test_blob_empty()
   call assert_true(empty(test_null_blob()))
 endfunc
 
+" Reading a null Blob argument of a legacy function must not allocate a Blob
+" for it.  The leak is only detected with ASan or valgrind.
+func Test_blob_null_argument()
+  func s:Arg(v)
+    return [a:v, a:v is test_null_blob()]
+  endfunc
+  call assert_equal([0z, 1], s:Arg(test_null_blob()))
+  call assert_equal([0z, 1], call('s:Arg', [test_null_blob()]))
+  delfunc s:Arg
+endfunc
+
 " Test removing items in blob
 func Test_blob_func_remove()
   let lines =<< trim END
