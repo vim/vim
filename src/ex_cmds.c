@@ -377,10 +377,6 @@ ex_sort(exarg_T *eap)
     int		format_found = 0;
     int		change_occurred = FALSE; // Buffer contents changed.
 
-    // Sorting one line is really quick!
-    if (count <= 1)
-	return;
-
     sortbuf1 = NULL;
     sortbuf2 = NULL;
     regmatch.regprog = NULL;
@@ -471,6 +467,10 @@ ex_sort(exarg_T *eap)
 	emsg(_(e_invalid_argument));
 	goto sortend;
     }
+
+    // Sorting one line is really quick!
+    if (count <= 1)
+	goto sortend;
 
     if (u_save((linenr_T)(eap->line1 - 1), (linenr_T)(eap->line2 + 1)) == FAIL)
 	goto sortend;
@@ -665,10 +665,6 @@ ex_uniq(exarg_T *eap)
     colnr_T	end_col;
     int		change_occurred = FALSE; // Buffer contents changed.
 
-    // Uniq one line is really quick!
-    if (count <= 1)
-	return;
-
     sortbuf1 = NULL;
     regmatch.regprog = NULL;
 
@@ -727,6 +723,10 @@ ex_uniq(exarg_T *eap)
 	    goto uniqend;
 	}
     }
+
+    // Uniq one line is really quick!
+    if (count <= 1)
+	goto uniqend;
 
     if (u_save((linenr_T)(eap->line1 - 1), (linenr_T)(eap->line2 + 1)) == FAIL)
 	goto uniqend;

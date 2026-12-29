@@ -1410,12 +1410,15 @@ func Test_sort_cmd()
     endif
   endfor
 
-  " Needs at least two lines for this test
-  call setline(1, ['line1', 'line2'])
-  call assert_fails('sort no', 'E474:')
-  call assert_fails('sort c', 'E475:')
-  call assert_fails('sort #pat%', 'E654:')
-  call assert_fails('sort /\%(/', 'E53:')
+  " Invalid arguments should fail on both multi-line and single-line ranges
+  for lines in [['line1', 'line2'], ['only']]
+    enew!
+    call setline(1, lines)
+    call assert_fails('sort no', 'E474:')
+    call assert_fails('sort c', 'E475:')
+    call assert_fails('sort #pat%', 'E654:')
+    call assert_fails('sort /\%(/', 'E53:')
+  endfor
 
   enew!
 endfunc
@@ -1527,6 +1530,25 @@ func Test_sort_followed_by_cmd()
   %sort | let var = "sortcmdtest"
   call assert_equal(var, "sortcmdtest")
   call assert_equal(['aa', 'bb', 'cc'], getline(1, '$'))
+  " Single-line buffer and single-line range (with and without bar in pattern)
+  enew!
+  call setline(1, ['only'])
+  setlocal nomodified
+  let var = ''
+  %sort | let var = 'one_line'
+  call assert_equal('one_line', var)
+  call assert_equal(['only'], getline(1, '$'))
+  call assert_false(&modified)
+  let var = ''
+  1,1sort /a|b/ | let var = 'one_line_pat'
+  call assert_equal('one_line_pat', var)
+  let var = ''
+  1,1sort /a\|b/ | let var = 'one_line_alt'
+  call assert_equal('one_line_alt', var)
+  call assert_false(&modified)
+  let var = 'unchanged'
+  call assert_fails('1,1sort no | let var = "after_err"', 'E474:')
+  call assert_equal('unchanged', var)
   " Test for :sort followed by a comment
   call setline(1, ['3b', '1c', '2a'])
   %sort /\d\+/ " sort alphabetically
@@ -1547,6 +1569,8 @@ endfunc
 " Test for :sort with no last search pattern
 func Test_sort_with_no_last_search_pat()
   let lines =<< trim [SCRIPT]
+    call setline(1, ['1c'])
+    call assert_fails('sort //', 'E35:')
     call setline(1, ['3b', '1c', '2a'])
     call assert_fails('sort //', 'E35:')
     call writefile(v:errors, 'Xresult')
