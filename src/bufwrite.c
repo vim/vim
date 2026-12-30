@@ -31,6 +31,8 @@ struct bw_info
 #ifdef FEAT_CRYPT
     buf_T	*bw_buffer;	// buffer being written
     int		bw_finish;	// finish encrypting
+    char_u	*bw_crypt_pending; // leftover converted bytes to encrypt
+    int		bw_crypt_pendlen; // nr of bytes in bw_crypt_pending
 #endif
     char_u	bw_rest[CONV_RESTLEN]; // not converted bytes
     int		bw_restlen;	// nr of bytes in bw_rest[]
@@ -510,15 +512,74 @@ buf_write_bytes(struct bw_info *ip)
 	}
 	else
 	{
-	    char_u *outbuf;
+	    char_u  *outbuf;
+	    int	    off = 0;
+	    int	    enclen;
 
-	    len = crypt_encode_alloc(curbuf->b_cryptstate, buf, len, &outbuf,
-								ip->bw_finish);
-	    if (len == 0)
-		return OK;  // Crypt layer is buffering, will flush later.
-	    wlen = write_eintr(ip->bw_fd, outbuf, len);
-	    vim_free(outbuf);
-	    return (wlen < len) ? FAIL : OK;
+	    // The encrypted file is read back in fixed WRITEBUFSIZE-sized
+	    // blocks (see readfile()).  A 'fileencoding' conversion can make
+	    // the data here larger than WRITEBUFSIZE, so emit the encrypted
+	    // messages in WRITEBUFSIZE-sized plaintext chunks and carry the
+	    // remainder over to the next call.  The final, possibly smaller,
+	    // chunk is written when finishing.
+	    if (ip->bw_crypt_pending == NULL)
+	    {
+		ip->bw_crypt_pending = alloc(WRITEBUFSIZE);
+		if (ip->bw_crypt_pending == NULL)
+		    return FAIL;
+		ip->bw_crypt_pendlen = 0;
+	    }
+
+	    while (ip->bw_crypt_pendlen + (len - off) >= WRITEBUFSIZE)
+	    {
+		int	take = WRITEBUFSIZE - ip->bw_crypt_pendlen;
+		char_u	*from;
+
+		if (ip->bw_crypt_pendlen > 0)
+		{
+		    mch_memmove(ip->bw_crypt_pending + ip->bw_crypt_pendlen,
+						       buf + off, (size_t)take);
+		    from = ip->bw_crypt_pending;
+		}
+		else
+		    from = buf + off;
+		enclen = crypt_encode_alloc(curbuf->b_cryptstate, from,
+					       WRITEBUFSIZE, &outbuf, FALSE);
+		if (enclen > 0)
+		{
+		    wlen = write_eintr(ip->bw_fd, outbuf, enclen);
+		    vim_free(outbuf);
+		    if (wlen < enclen)
+			return FAIL;
+		}
+		off += take;
+		ip->bw_crypt_pendlen = 0;
+	    }
+
+	    if (len - off > 0)
+	    {
+		mch_memmove(ip->bw_crypt_pending + ip->bw_crypt_pendlen,
+					       buf + off, (size_t)(len - off));
+		ip->bw_crypt_pendlen += len - off;
+	    }
+
+	    if (ip->bw_finish)
+	    {
+		// Write the last chunk; crypt_encode_alloc() returns 0 for an
+		// empty chunk and then nothing needs to be written.
+		enclen = crypt_encode_alloc(curbuf->b_cryptstate,
+			      ip->bw_crypt_pending, ip->bw_crypt_pendlen,
+							       &outbuf, TRUE);
+		if (enclen > 0)
+		{
+		    wlen = write_eintr(ip->bw_fd, outbuf, enclen);
+		    vim_free(outbuf);
+		    if (wlen < enclen)
+			return FAIL;
+		}
+		ip->bw_crypt_pendlen = 0;
+	    }
+	    return OK;
 	}
 # endif
     }
@@ -733,6 +794,8 @@ buf_write(
 #ifdef FEAT_CRYPT
     write_info.bw_buffer = buf;
     write_info.bw_finish = FALSE;
+    write_info.bw_crypt_pending = NULL;
+    write_info.bw_crypt_pendlen = 0;
 #endif
 
     // After writing a file changedtick changes but we don't want to display
@@ -2561,6 +2624,9 @@ nofail:
 	vim_free(buffer);
     vim_free(fenc_tofree);
     vim_free(write_info.bw_conv_buf);
+#ifdef FEAT_CRYPT
+    vim_free(write_info.bw_crypt_pending);
+#endif
 #ifdef USE_ICONV
     if (write_info.bw_iconv_fd != (iconv_t)-1)
     {
