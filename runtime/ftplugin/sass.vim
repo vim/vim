@@ -10,6 +10,9 @@ if exists("b:did_ftplugin")
 endif
 let b:did_ftplugin = 1
 
+let s:cpo_save = &cpo
+set cpo&vim
+
 let b:undo_ftplugin = "setl com< cms< def< inc< inex< ofu< sua<"
 
 setlocal comments=://
@@ -40,5 +43,8 @@ function! SassIncludeExpr(file) abort
   endif
   return a:file
 endfunction
+
+let &cpo = s:cpo_save
+unlet s:cpo_save
 
 " vim:set sw=2:

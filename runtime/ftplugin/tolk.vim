@@ -10,6 +10,9 @@ if exists("b:did_ftplugin")
 endif
 let b:did_ftplugin = 1
 
+let s:cpo_save = &cpo
+set cpo&vim
+
 setlocal commentstring=//\ %s
 
 if get(g:, 'tolk_recommended_style',
@@ -22,3 +25,6 @@ if get(g:, 'tolk_recommended_style',
 endif
 
 let b:undo_ftplugin = "setlocal commentstring< tabstop< shiftwidth< expandtab< softtabstop< cindent<"
+
+let &cpo = s:cpo_save
+unlet s:cpo_save

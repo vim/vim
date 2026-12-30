@@ -11,6 +11,9 @@ if exists("b:did_ftplugin")
 endif
 let b:did_ftplugin = 1
 
+let s:cpo_save = &cpo
+set cpo&vim
+
 setlocal commentstring=//\ %s
 setlocal comments=s1:/*,mb:*,ex:*/,://
 setlocal formatoptions+=croqn
@@ -55,3 +58,6 @@ if (has("gui_win32") || has("gui_gtk")) && !exists("b:browsefilter")
   endif
   let b:undo_ftplugin ..= " | unlet! b:browsefilter"
 endif
+
+let &cpo = s:cpo_save
+unlet s:cpo_save
