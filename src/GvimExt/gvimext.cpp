@@ -105,9 +105,26 @@ getGvimName(char *name, BOOL runtime)
     static void
 getGvimInvocation(char *name)
 {
-    getGvimName(name, FALSE);
-    // avoid that Vim tries to expand wildcards in the file names
-    strcat(name, " --literal");
+    char	buf[BUFSIZE];
+
+    getGvimName(buf, FALSE);
+    // Surround the executable path with quotes and avoid that Vim tries to
+    // expand wildcards in the file names.  The quotes are needed because
+    // InvokeSingleGvim() passes the command line to CreateProcess() with
+    // lpApplicationName set to NULL: without them Windows could start an
+    // executable at an earlier path when the path contains a space, e.g.
+    // "C:\Program.exe" instead of "C:\Program Files\...\gvim.exe".
+    if (strlen(buf) + 13 < BUFSIZE)	// 2 quotes + " --literal" + NUL
+    {
+	name[0] = '"';
+	strcpy(name + 1, buf);
+	strcat(name, "\" --literal");
+    }
+    else
+    {
+	strcpy(name, buf);
+	strcat(name, " --literal");
+    }
 }
 
     static void
