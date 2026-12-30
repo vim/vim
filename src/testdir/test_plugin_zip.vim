@@ -351,3 +351,23 @@ def g:Test_zip_fname_evil_path3()
   assert_match('Path Traversal Attack', mess)
   bw!
 enddef
+
+def g:Test_zip_psquote()
+  # s:PSQuote() must neutralise typographic single quotes (U+2018-U+201B),
+  # which PowerShell treats as string delimiters, so a crafted archive or
+  # entry name cannot break out of the single-quoted PowerShell argument.
+  runtime autoload/zip.vim
+  var info = getscriptinfo({name: 'autoload[/\\]zip\.vim'})
+  assert_true(!empty(info), 'zip.vim not sourced')
+  var PSQuote = function($'<SNR>{info[0].sid}_PSQuote')
+
+  for cp in [0x2018, 0x2019, 0x201a, 0x201b]
+    var q = nr2char(cp)
+    # doubled inside the result, wrapped in ASCII single quotes
+    assert_equal($"'a{q}{q}b'", PSQuote($"a{q}b"))
+  endfor
+
+  var q19 = nr2char(0x2019)
+  var evil = $"x{q19} ; Write-Output pwned #"
+  assert_equal(count(evil, q19) * 2, count(PSQuote(evil), q19))
+enddef

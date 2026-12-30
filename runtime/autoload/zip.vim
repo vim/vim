@@ -1,6 +1,6 @@
 " zip.vim: Handles browsing zipfiles
 " AUTOLOAD PORTION
-" Date:		2026 Aug 19
+" Date:		2026 Dec 30
 " Version:	34
 " Maintainer:	This runtime file is looking for a new maintainer.
 " Former Maintainer:	Charles E Campbell
@@ -163,7 +163,7 @@ function! s:ZipBrowsePS(zipfile)
   " Equivalent `unzip -Z1 -- zipfile`
   let cmds = [
         \ 'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
-        \ '$zip = [System.IO.Compression.ZipFile]::OpenRead(' . s:PSEscape(a:zipfile) . ');',
+        \ '$zip = [System.IO.Compression.ZipFile]::OpenRead(' . s:PSQuote(a:zipfile) . ');',
         \ '$zip.Entries | ForEach-Object { $_.FullName };',
         \ '$zip.Dispose()'
         \ ]
@@ -178,10 +178,10 @@ function! s:ZipReadPS(zipfile, fname, tempfile)
   endif
   let cmds = [
         \ 'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
-        \ '$zip = [System.IO.Compression.ZipFile]::OpenRead(' . s:PSEscape(a:zipfile) . ');',
-        \ '$fileEntry = $zip.Entries | Where-Object { $_.FullName -eq ' . s:PSEscape(a:fname) . ' };',
+        \ '$zip = [System.IO.Compression.ZipFile]::OpenRead(' . s:PSQuote(a:zipfile) . ');',
+        \ '$fileEntry = $zip.Entries | Where-Object { $_.FullName -eq ' . s:PSQuote(a:fname) . ' };',
         \ '$stream = $fileEntry.Open();',
-        \ '$fileStream = [System.IO.File]::Create(' . s:PSEscape(a:tempfile) . ');',
+        \ '$fileStream = [System.IO.File]::Create(' . s:PSQuote(a:tempfile) . ');',
         \ '$stream.CopyTo($fileStream);',
         \ '$fileStream.Close();',
         \ '$stream.Close();',
@@ -197,7 +197,7 @@ function! s:ZipUpdatePS(zipfile, fname)
     call s:Mess('Error', "***error*** PowerShell cannot update files in archive subfolders")
     return ':'
   endif
-  return 'Compress-Archive -Path ' . s:PSEscape(a:fname) . ' -Update -DestinationPath ' . s:PSEscape(a:zipfile)
+  return 'Compress-Archive -Path ' . s:PSQuote(a:fname) . ' -Update -DestinationPath ' . s:PSQuote(a:zipfile)
 endfunction
 
 function! s:ZipExtractFilePS(zipfile, fname)
@@ -209,10 +209,10 @@ function! s:ZipExtractFilePS(zipfile, fname)
   endif
   let cmds = [
         \ 'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
-        \ '$zip = [System.IO.Compression.ZipFile]::OpenRead(' . s:PSEscape(a:zipfile) . ');',
-        \ '$fileEntry = $zip.Entries | Where-Object { $_.FullName -eq ' . s:PSEscape(a:fname) . ' };',
+        \ '$zip = [System.IO.Compression.ZipFile]::OpenRead(' . s:PSQuote(a:zipfile) . ');',
+        \ '$fileEntry = $zip.Entries | Where-Object { $_.FullName -eq ' . s:PSQuote(a:fname) . ' };',
         \ '$stream = $fileEntry.Open();',
-        \ '$fileStream = [System.IO.File]::Create(' . s:PSEscape(a:fname) . ');',
+        \ '$fileStream = [System.IO.File]::Create(' . s:PSQuote(a:fname) . ');',
         \ '$stream.CopyTo($fileStream);',
         \ '$fileStream.Close();',
         \ '$stream.Close();',
@@ -226,8 +226,8 @@ function! s:ZipDeleteFilePS(zipfile, fname)
   " Equivalent to `zip -d zipfile fname`
   let cmds = [
         \ 'Add-Type -AssemblyName System.IO.Compression.FileSystem;',
-        \ '$zip = [System.IO.Compression.ZipFile]::Open(' . s:PSEscape(a:zipfile) . ', ''Update'');',
-        \ '$entry = $zip.Entries | Where-Object { $_.Name -eq ' . s:PSEscape(a:fname) . ' };',
+        \ '$zip = [System.IO.Compression.ZipFile]::Open(' . s:PSQuote(a:zipfile) . ', ''Update'');',
+        \ '$entry = $zip.Entries | Where-Object { $_.Name -eq ' . s:PSQuote(a:fname) . ' };',
         \ 'if ($entry) { $entry.Delete(); $zip.Dispose() }',
         \ 'else { $zip.Dispose() }'
         \ ]
@@ -313,7 +313,7 @@ fun! zip#Browse(zipfile)
 endfun
 
 " ---------------------------------------------------------------------
-" ZipBrowseSelect: {{{2
+" s:ZipBrowseSelect: {{{2
 fun! s:ZipBrowseSelect()
   let dict = s:SetSaneOpts()
   defer s:RestoreOpts(dict)
@@ -603,9 +603,10 @@ fun! s:Escape(fname, isfilt = 0)
   return qnameq
 endfun
 
-" s:PSEscape: Escape a string for Powershell, shellescape() does not work here {{{2
-fun! s:PSEscape(str)
-  return "'" .. substitute(a:str, "'", "''", 'g') .. "'"
+" s:PSQuote: Quote a string for Powershell {{{2
+fun! s:PSQuote(str)
+  let pat = '[\u2018-\u201b]'
+  return substitute(a:str, pat, '&&', 'g')->string()
 endfun
 
 " ---------------------------------------------------------------------
