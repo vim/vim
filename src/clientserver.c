@@ -677,6 +677,26 @@ cmdsrv_main(
 }
 
 /*
+ * Return true if "str" contains a control character (0x00 - 0x1f or 0x7f).
+ * Such a character must not reach the generated ":drop" command: the current
+ * directory and file names are only escaped with PATH_ESC_CHARS (a backslash
+ * prefix), but server_to_input_buf() runs replace_termcodes() with 'cpoptions'
+ * flag 'B' set, so the backslash is kept literally and a raw CR, NL or ESC
+ * still terminates the command line in getcmdline() - which would allow
+ * command injection through the working directory or a file name.
+ */
+    static bool
+has_control_char(char_u *str)
+{
+    char_u	*p;
+
+    for (p = str; *p != NUL; ++p)
+	if (*p < 0x20 || *p == 0x7f)
+	    return true;
+    return false;
+}
+
+/*
  * Build a ":drop" command to send to a Vim server.
  */
     static char_u *
@@ -717,6 +737,12 @@ build_drop_cmd(
 	vim_free(cwd);
 	return NULL;
     }
+    if (has_control_char(cwd))
+    {
+	emsg(_(e_cannot_use_control_character_in_name));
+	vim_free(cwd);
+	return NULL;
+    }
     cdp.string = vim_strsave_escaped_ext(cwd,
 # ifdef BACKSLASH_IN_FILENAME
 	    (char_u *)"",  // rem_backslash() will tell what chars to escape
@@ -741,6 +767,13 @@ build_drop_cmd(
     GA_CONCAT_LITERAL(&ga, "drop");
     for (i = 0; i < filec; i++)
     {
+	if (has_control_char((char_u *)filev[i]))
+	{
+	    emsg(_(e_cannot_use_control_character_in_name));
+	    vim_free(cdp.string);
+	    vim_free(ga.ga_data);
+	    return NULL;
+	}
 	// On Unix the shell has already expanded the wildcards, don't want to
 	// do it again in the Vim server.  On MS-Windows only escape
 	// non-wildcard characters.

@@ -3857,3 +3857,7 @@ EXTERN char e_comparison_operators_cannot_be_chained_str[]
 EXTERN char e_unsafe_socket_directory_str[]
 	INIT(= N_("E1589: Socket directory is not safe to use: %s"));
 #endif
+#ifdef FEAT_CLIENTSERVER
+EXTERN char e_cannot_use_control_character_in_name[]
+	INIT(= N_("E1590: Cannot use a control character in a file or directory name"));
+#endif
