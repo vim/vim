@@ -1,4 +1,4 @@
-*index.txt*	For Vim version 9.2.  Last change: 2026 Dec 15
+*index.txt*	For Vim version 9.2.  Last change: 2026 Dec 23
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -372,7 +372,9 @@ tag		char	      note action in Normal mode	~
 |Y|		["x]Y		   yank N lines [into register x]; synonym for
 				   "yy"
 |ZZ|		ZZ		   write if buffer changed and close window
-|ZQ|		ZQ		   close window without writing
+				   (quit Vim if last |edit-window|)
+|ZQ|		ZQ		   close window without writing (quit Vim
+				   if last |edit-window|)
 |[|		[{char}		   square bracket command (see |[| below)
 		\		   not used
 |]|		]{char}		   square bracket command (see |]| below)
@@ -1790,6 +1792,7 @@ tag		command		action ~
 `:wundo`	:wu[ndo]	write undo information to a file
 `:wviminfo`	:wv[iminfo]	write to viminfo file
 `:xit`		:x[it]		write if buffer changed and close window
+				(quit Vim if last |edit-window|)
 `:xall`		:xa[ll]		same as `:wqall`
 `:xmapclear`	:xmapc[lear]	remove all mappings for Visual mode
 `:xmap`		:xm[ap]		like `:map` but for Visual mode
