@@ -246,6 +246,11 @@ swbuf_goto_win_with_buf(buf_T *buf)
     if (wp == NULL && (swb_flags & SWB_USETAB))
 	wp = buf_jump_open_tab(buf);
 
+    // When jumping to another window, stop Visual mode: the cursor and
+    // "VIsual" may very well be invalid after switching to another buffer.
+    if (wp != NULL)
+	reset_VIsual_and_resel();
+
     return wp;
 }
 
