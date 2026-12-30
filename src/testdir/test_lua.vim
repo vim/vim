@@ -759,6 +759,20 @@ func Test_lua_blob()
   call assert_equal(v:null, luaeval('lb[4294967297]'))
   call assert_fails('lua lb[4294967297] = 9', '[string "vim chunk"]:1: index out of range')
   call assert_equal(0z0102, b)
+  " a number that is not an index must not select a byte
+  if s:lua_53_or_later
+    let msg = "number has no integer representation"
+    call assert_fails('call luaeval("lb[1.5]")', msg)
+    call assert_fails('call luaeval("lb[0/0]")', msg)
+    call assert_fails('call luaeval("lb[1e300]")', msg)
+    call assert_fails('lua lb[0/0] = 9', msg)
+  else
+    call assert_equal(v:null, luaeval("lb[0/0]"))
+    call assert_equal(v:null, luaeval("lb[1e300]"))
+    call assert_equal(v:null, luaeval("lb[-1e300]"))
+    call assert_fails('lua lb[0/0] = 9', '[string "vim chunk"]:1: index out of range')
+  endif
+  call assert_equal(0z0102, b)
   if s:lua_543
     let msg = "[string \"luaeval\"]:1: method 'xyz' is not callable (a nil value)"
   elseif s:lua_53_or_later
