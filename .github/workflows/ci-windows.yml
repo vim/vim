@@ -131,7 +131,7 @@ jobs:
           update: true
           install: tar
           pacboy: >-
-            make:p ${{ matrix.msystem == 'CLANG64' && 'clang:p' || 'gcc:p' }} xpm-nox:p
+            make:p ${{ matrix.msystem == 'CLANG64' && 'clang:p' || 'gcc:p' }} ${{ matrix.msystem != 'MINGW64' && 'xpm-nox:p' || '' }}
           msystem: ${{ env.MSYSTEM }}
           suppress-deprecation-warnings: msystem-mingw64
           release: false
@@ -260,7 +260,7 @@ jobs:
             mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++ HAS_GCC_EH=no STATIC_WINPTHREAD=no' || '' }} \
               FEATURES=${{ matrix.features }} \
               GUI=$GUI IME=yes ICONV=yes VIMDLL=${{ matrix.VIMDLL }} \
-              XPM="${MINGW_PREFIX}" \
+              XPM="${{ matrix.msystem == 'MINGW64' && 'xpm/x64' || '$MINGW_PREFIX' }}" \
               DYNAMIC_LUA=yes LUA=${LUA_DIR_SLASH} \
               DYNAMIC_PYTHON=yes PYTHON=${PYTHON_DIR} \
               DYNAMIC_PYTHON3=yes PYTHON3=${PYTHON3_DIR} \
@@ -271,7 +271,7 @@ jobs:
             mingw32-make -f Make_ming.mak -j2 ${{ matrix.msystem == 'CLANG64' && 'CC=clang CXX=clang++ HAS_GCC_EH=no STATIC_WINPTHREAD=no' || '' }} \
               FEATURES=${{ matrix.features }} \
               GUI=$GUI IME=yes ICONV=yes VIMDLL=${{ matrix.VIMDLL }} \
-              XPM="${MINGW_PREFIX}" \
+              XPM="${{ matrix.msystem == 'MINGW64' && 'xpm/x64' || '$MINGW_PREFIX' }}" \
               STATIC_STDCPLUS=${{ matrix.msystem == 'CLANG64' && 'no' || 'yes' }}
           fi
 
