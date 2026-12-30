@@ -136,11 +136,11 @@ ses_arglist(
 }
 
 /*
- * Return TRUE if the contents of buffer "buf" can't be restored by editing its
+ * Return true if the contents of buffer "buf" can't be restored by editing its
  * name.  An "acwrite" buffer is read with BufReadCmd autocommands, thus
  * ":edit" can restore it.
  */
-    static int
+    static bool
 ses_bt_nofilename(buf_T *buf)
 {
     return bt_nofilename(buf) && buf->b_p_bt[0] != 'a';
