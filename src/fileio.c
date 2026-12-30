@@ -5559,6 +5559,25 @@ delete_recursive(char_u *name)
 
 #if defined(TEMPDIRNAMES)
 static long	temp_count = 0;		// Temp filename counter.
+static volatile int tempdir_lock = FALSE;
+
+/*
+ * Atomically exchange a lock value, to make sure only one thread deletes the
+ * temp directory.
+ */
+    static int
+tempdir_lock_exchange(volatile int *lock, int value)
+{
+# if defined(MSWIN)
+    return (int)InterlockedExchange((volatile LONG *)lock, (LONG)value);
+# elif defined(__GNUC__) || defined(__clang__)
+    return __sync_lock_test_and_set(lock, value);
+# else
+    int old = *lock;
+    *lock = value;
+    return old;
+# endif
+}
 
 # if defined(UNIX) && defined(HAVE_FLOCK) && defined(HAVE_DIRFD)
 /*
@@ -5614,16 +5633,33 @@ vim_tempdir_gone(void)
     void
 vim_deltempdir(void)
 {
-    if (vim_tempdir == NULL)
+    char_u *tempdir;
+
+    // Another thread may be exiting at the same time, e.g. when the terminal
+    // is closed while a Python thread is running.
+    if (tempdir_lock_exchange(&tempdir_lock, TRUE))
 	return;
+
+    if (vim_tempdir == NULL)
+    {
+	tempdir_lock_exchange(&tempdir_lock, FALSE);
+	return;
+    }
+
+    // Take ownership of the name before modifying it, so that another call
+    // cannot change the path while it is being deleted.
+    tempdir = vim_tempdir;
+    vim_tempdir = NULL;
 
 # if defined(UNIX) && defined(HAVE_FLOCK) && defined(HAVE_DIRFD)
     vim_closetempdir();
 # endif
     // remove the trailing path separator
-    gettail(vim_tempdir)[-1] = NUL;
-    delete_recursive(vim_tempdir);
-    VIM_CLEAR(vim_tempdir);
+    gettail(tempdir)[-1] = NUL;
+    delete_recursive(tempdir);
+    vim_free(tempdir);
+
+    tempdir_lock_exchange(&tempdir_lock, FALSE);
 }
 
 /*
