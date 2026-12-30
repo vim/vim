@@ -62,7 +62,10 @@ function! tutor#FollowLink(force)
             let l:tutor = matchstr(l:target, '@tutor:\zs.*')
             exe "Tutor ".l:tutor
         else
-            exe "help ".l:target
+            " Only pass the help subject, not a trailing Ex command.
+            " A trailing | or || is valid in a help subject.
+            let l:end = match(l:target, '\m[\r\n]\||[^|]')
+            exe 'help ' . (l:end < 0 ? l:target : strpart(l:target, 0, l:end))
         endif
     endif
 endfunction
