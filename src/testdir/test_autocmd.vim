@@ -6715,4 +6715,20 @@ func Test_setfname_wipe_in_autocmd()
   %bwipe!
 endfunc
 
+
+" A skipped :autocmd must not give an error for an unknown group or event,
+" also not when 'debug' is set to "throw".
+func Test_autocmd_skipped_debug_throw()
+  set debug=throw
+  if 0
+    augroup XNoSuchGroup
+      autocmd! XNoSuchGroup
+    augroup END
+    autocmd! XNoSuchGroup * <buffer>
+    autocmd XNoSuchGroup BufEnter * echo
+  endif
+  set debug&
+  call assert_fails('autocmd! XNoSuchGroup', 'E216:')
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
