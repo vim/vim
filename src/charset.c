@@ -870,15 +870,18 @@ linetabsize_eol(win_T *wp, linenr_T lnum)
 	+ ((wp->w_p_list && wp->w_lcs_chars.eol != NUL) ? 1 : 0);
 }
 
-#ifdef FEAT_PROP_POPUP
 /*
  * Like linetabsize(), but excludes 'above'/'after'/'right'/'below' aligned
- * virtual text, while keeping inline virtual text.  When "no_trailing" is
- * TRUE also excludes inline virtual text after the end of the line.
+ * virtual text, while keeping inline virtual text.
+ * When "no_trailing" is true also excludes inline virtual text after the end
+ * of the line, the cursor can't be moved onto that text.
  */
-    static int
-linetabsize_inline(win_T *wp, linenr_T lnum, int no_trailing)
+    int
+linetabsize_no_outer(win_T *wp, linenr_T lnum, bool no_trailing UNUSED)
 {
+#ifndef FEAT_PROP_POPUP
+    return linetabsize(wp, lnum);
+#else
     chartabsize_T cts;
     char_u *line = ml_get_buf(wp->w_buffer, lnum, FALSE);
     colnr_T len = ml_get_buf_len(wp->w_buffer, lnum);
@@ -907,34 +910,6 @@ linetabsize_inline(win_T *wp, linenr_T lnum, int no_trailing)
     win_linetabsize_cts(&cts, (colnr_T)MAXCOL);
     clear_chartabsize_arg(&cts);
     return (int)cts.cts_vcol;
-}
-#endif
-
-/*
- * Like linetabsize(), but excludes 'above'/'after'/'right'/'below' aligned
- * virtual text, while keeping inline virtual text.
- */
-    int
-linetabsize_no_outer(win_T *wp, linenr_T lnum)
-{
-#ifndef FEAT_PROP_POPUP
-    return linetabsize(wp, lnum);
-#else
-    return linetabsize_inline(wp, lnum, FALSE);
-#endif
-}
-
-/*
- * Like linetabsize_no_outer(), but also excludes inline virtual text after the
- * end of the line.  The cursor can't be moved onto that text.
- */
-    int
-linetabsize_no_trailing(win_T *wp, linenr_T lnum)
-{
-#ifndef FEAT_PROP_POPUP
-    return linetabsize(wp, lnum);
-#else
-    return linetabsize_inline(wp, lnum, TRUE);
 #endif
 }
 
@@ -944,7 +919,7 @@ linetabsize_no_trailing(win_T *wp, linenr_T lnum)
     int
 linetabsize_no_outer_eol(win_T *wp, linenr_T lnum)
 {
-    return linetabsize_no_outer(wp, lnum)
+    return linetabsize_no_outer(wp, lnum, false)
 	+ ((wp->w_p_list && wp->w_lcs_chars.eol != NUL) ? 1 : 0);
 }
 
