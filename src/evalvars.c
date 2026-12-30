@@ -1177,6 +1177,7 @@ ex_let(exarg_T *eap)
 	{
 	    // +=, /=, etc. require an existing variable
 	    semsg(_(e_cannot_use_operator_on_new_variable_str), eap->arg);
+	    return;
 	}
 	else if (vim_strchr((char_u *)"+-*/%.", *expr) != NULL)
 	{
@@ -1199,6 +1200,7 @@ ex_let(exarg_T *eap)
 	vim_strncpy(op, expr - len, len);
 	semsg(_(e_white_space_required_before_and_after_str_at_str),
 							       op, argend);
+	return;
     }
 
     if (eap->skip)
@@ -3370,8 +3372,9 @@ eval_variable(
 
 	    // If a list or tuple or dict variable wasn't initialized and has
 	    // meaningful type, do it now.  Not for global variables, they are
-	    // not declared.
-	    if (ht != &globvarht)
+	    // not declared.  Not for function arguments, the a: dict does not
+	    // own their values.
+	    if (ht != &globvarht && ht != get_funccal_args_ht())
 	    {
 		if (tv->v_type == VAR_DICT && tv->vval.v_dict == NULL
 					    && ((type != NULL && !was_assigned)

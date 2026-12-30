@@ -450,6 +450,17 @@ func Test_blob_empty()
   call assert_true(empty(test_null_blob()))
 endfunc
 
+" Reading a null Blob argument of a legacy function must not allocate a Blob
+" for it.  The leak is only detected with ASan or valgrind.
+func Test_blob_null_argument()
+  func s:Arg(v)
+    return [a:v, a:v is test_null_blob()]
+  endfunc
+  call assert_equal([0z, 1], s:Arg(test_null_blob()))
+  call assert_equal([0z, 1], call('s:Arg', [test_null_blob()]))
+  delfunc s:Arg
+endfunc
+
 " Test removing items in blob
 func Test_blob_func_remove()
   let lines =<< trim END
@@ -545,6 +556,12 @@ func Test_blob_read_write()
       call assert_equal(b[-3 :], br5)
       VAR br6 = readblob('Xblob', -3, 2)
       call assert_equal(b[-3 : -2], br6)
+
+      #" an empty Blob writes an empty file (UBSan reported writing it)
+      call writefile(0z, 'XemptyBlob')
+      call assert_equal(0z, readblob('XemptyBlob'))
+      call assert_equal(0, getfsize('XemptyBlob'))
+      call delete('XemptyBlob')
 
       #" reading past end of file, empty result
       VAR br1e = readblob('Xblob', 10000)

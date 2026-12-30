@@ -863,6 +863,12 @@ func Test_function_with_funcref()
   call v9.CheckScriptSuccess(lines)
 endfunc
 
+func Test_method_white_space_after_arrow()
+  " the base leaked; only detected with ASan or valgrind
+  let s = 'str' .. 'ing'
+  call assert_fails('let x = s-> len()', 'E274:')
+endfunc
+
 func Test_funcref()
   func! One()
     return 1
@@ -944,6 +950,14 @@ func Test_eval_after_if()
   endfunc
   if 0 | eval SetVal('a') | endif | call SetVal('b')
   call assert_equal('b', s:val)
+endfunc
+
+func Test_ex_eval()
+  eval 0 | let x = 42
+  call assert_equal(42, x)
+
+  call assert_fails('eval', 'E471:')
+  call assert_fails('eval | echo', 'E15:')
 endfunc
 
 func Test_divide_by_zero()
