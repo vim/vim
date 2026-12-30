@@ -4293,6 +4293,158 @@ def Test_for_loop_unpack()
   v:errmsg = ''
 enddef
 
+" Test for the type of the variable after the semicolon in
+" "for [a, b; rest] in expr".  It has the type of the unpacked List or Tuple.
+def Test_for_loop_unpack_rest_type()
+  # Original report: the type of "rest" was the type of "rows"
+  var lines =<< trim END
+    vim9script
+
+    def TestRest1()
+      var rows: list<list<number>> = [[1, 2, 3, 4]]
+      for [a, b; rest] in rows
+        var r: list<number> = rest
+      endfor
+    enddef
+
+    def TestRest2()
+      var rows: list<list<number>> = [[1, 2, 3, 4]]
+      for [a, b; rest: list<number>] in rows
+        echo rest
+      endfor
+    enddef
+
+    def TestRest3(): string
+      var rows: list<list<number>> = [[1, 2, 3, 4]]
+      for [a, b; rest] in rows
+        var bad: list<list<number>> = rest
+        return string(bad) .. '|' .. typename(bad)
+      endfor
+      return ''
+    enddef
+
+    var e1 = ''
+    var e2 = ''
+    var e3 = ''
+    try | defcompile TestRest1 | catch | e1 = v:exception | endtry
+    try | defcompile TestRest2 | catch | e2 = v:exception | endtry
+    try | defcompile TestRest3 | catch | e3 = v:exception | endtry
+    assert_equal('', e1)
+    assert_equal('', e2)
+    assert_match('E1012: Type mismatch; expected list<list<number>> but got list<number>', e3)
+  END
+  v9.CheckScriptSuccess(lines)
+
+  lines =<< trim END
+    var res = []
+    var rows: list<list<number>> = [[1, 2, 3, 4], [5, 6]]
+    for [a, b; rest] in rows
+      var r: list<number> = rest
+      res->add(r)
+    endfor
+    for [a, b; rest: list<number>] in rows
+      res->add(rest)
+    endfor
+    assert_equal([[3, 4], [], [3, 4], []], res)
+
+    # Rows that are a variadic Tuple: "rest" is a Tuple
+    res = []
+    var t1: tuple<...list<number>> = (1, 2, 3)
+    var t2: tuple<...list<number>> = (4, 5)
+    var trows = [t1, t2]
+    for [a; rest] in trows
+      var r: tuple<...list<number>> = rest
+      res->add(r)
+    endfor
+    for [a; rest: tuple<...list<number>>] in trows
+      res->add(rest)
+    endfor
+    assert_equal([(2, 3), (5,), (2, 3), (5,)], res)
+
+    # A variadic Tuple with List rows
+    res = []
+    var tl: tuple<...list<list<number>>> = ([1, 2, 3], [4, 5])
+    for [a; rest] in tl
+      var r: list<number> = rest
+      res->add(r)
+    endfor
+    assert_equal([[2, 3], [5]], res)
+
+    # Rows with an unknown type, a Tuple with a fixed number of items: the
+    # type of "rest" is checked at runtime
+    res = []
+    var arows: list<any> = [(1, 2, 3), (4, 5, 6)]
+    for [a; rest] in arows
+      var r: tuple<number, number> = rest
+      res->add(r)
+    endfor
+    var frows: list<tuple<number, string, string>> = [(1, 'a', 'b')]
+    for [a; rest] in frows
+      var r: tuple<string, string> = rest
+      res->add(r)
+    endfor
+    assert_equal([(2, 3), (5, 6), ('a', 'b')], res)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+
+  # Rows that are a Tuple in a List of unknown type: "rest" is a Tuple, List
+  # instructions must not be used for it.  Before this was fixed, indexing
+  # read past the end of the Tuple and add() changed the Tuple as if it was a
+  # List (only detected by ASan or valgrind).
+  lines =<< trim END
+    var res = []
+    var arows: list<any> = [(1, 2, 3)]
+    for [a; rest] in arows
+      res->add(rest[0])
+      res->add(rest[-1])
+    endfor
+    var frows: list<tuple<number, number, number>> = [(4, 5, 6)]
+    for [a; rest] in frows
+      res->add(rest[0])
+    endfor
+    assert_equal([2, 3, 5], res)
+  END
+  v9.CheckDefAndScriptSuccess(lines)
+
+  lines =<< trim END
+    var arows: list<any> = [(1, 2, 3)]
+    for [a; rest] in arows
+      rest->add(4)
+    endfor
+  END
+  v9.CheckDefExecAndScriptFailure(lines, 'E1226: List or Blob required for argument 1', 3)
+
+  lines =<< trim END
+    var frows: list<tuple<number, number, number>> = [(1, 2, 3)]
+    for [a; rest] in frows
+      rest->add(4)
+    endfor
+  END
+  v9.CheckDefExecAndScriptFailure(lines, 'E1226: List or Blob required for argument 1', 3)
+
+  lines =<< trim END
+    var rows: list<list<number>> = [[1, 2, 3]]
+    for [a; rest] in rows
+      var bad: list<list<number>> = rest
+    endfor
+  END
+  v9.CheckDefFailure(lines, 'E1012: Type mismatch; expected list<list<number>> but got list<number>', 3)
+
+  lines =<< trim END
+    var rows: list<list<number>> = [[1, 2, 3]]
+    for [a; rest: list<string>] in rows
+    endfor
+  END
+  v9.CheckDefFailure(lines, 'E1163: Variable 2: type mismatch, expected list<string> but got list<number>', 2)
+
+  lines =<< trim END
+    var rows: list<list<number>> = [[1, 2, 3]]
+    for [a; rest: list<list<number>>] in rows
+    endfor
+  END
+  v9.CheckDefFailure(lines, 'E1163: Variable 2: type mismatch, expected list<list<number>> but got list<number>', 2)
+enddef
+
 def Test_for_loop_with_try_continue()
   var lines =<< trim END
       var looped = 0
