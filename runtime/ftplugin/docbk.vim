@@ -21,4 +21,4 @@ else
   runtime! ftplugin/xml.vim ftplugin/xml_*.vim ftplugin/xml/*.vim
 endif
 
-let b:undo_ftplugin = "unlet! b:docbk_type"
+let b:undo_ftplugin = (exists('b:undo_ftplugin') ? b:undo_ftplugin .. ' | ' : '') .. "unlet! b:docbk_type"

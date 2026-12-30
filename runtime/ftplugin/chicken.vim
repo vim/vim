@@ -47,7 +47,7 @@ setl lispwords+=receive
 setl lispwords+=set!-values
 setl lispwords+=test-group
 
-let b:undo_ftplugin = b:undo_ftplugin . ' keywordprg<'
+let b:undo_ftplugin = 'setl keywordprg<'
 
 if exists('g:loaded_matchit') && !exists('b:match_words')
   let b:match_words = '#>:<#'

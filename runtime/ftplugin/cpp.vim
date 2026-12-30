@@ -14,7 +14,7 @@ runtime! ftplugin/c.vim ftplugin/c_*.vim ftplugin/c/*.vim
 
 " Change 'commentstring' to "C++ style"/"mono-line" comments
 setlocal commentstring=//\ %s
-let b:undo_ftplugin ..= ' | setl commentstring<'
+let b:undo_ftplugin = (exists('b:undo_ftplugin') ? b:undo_ftplugin .. ' | ' : '') .. 'setl commentstring<'
 
 " C++ uses templates with <things>
 " Disabled, because it gives an error for typing an unmatched ">".
