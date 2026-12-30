@@ -1575,6 +1575,16 @@ dict_remove(typval_T *argvars, typval_T *rettv, char_u *arg_errmsg)
 	return;
     }
 
+    // In Vim9 script a script-local variable cannot be removed: a compiled
+    // :def function may reference it by index and would then use freed memory.
+    // This is the same restriction as for ":unlet".
+    if (in_vim9script() && SCRIPT_ID_VALID(current_sctx.sc_sid)
+	    && d == &SCRIPT_ITEM(current_sctx.sc_sid)->sn_vars->sv_dict)
+    {
+	semsg(_(e_cannot_use_s_colon_in_vim9_script_str), key);
+	return;
+    }
+
     if (var_check_fixed(di->di_flags, arg_errmsg, TRUE)
 	    || var_check_ro(di->di_flags, arg_errmsg, TRUE))
 	return;
