@@ -67,7 +67,8 @@ jobs:
           - { features: HUGE,   toolchain: mingw, msystem: CLANG64, VIMDLL: yes, GUI: no,  arch: x64 }
           - { features: HUGE,   toolchain: msvc,  VIMDLL: no,  GUI: no,  arch: x64, ttytype: conpty }
           - { features: NORMAL, toolchain: msvc,  VIMDLL: yes, GUI: no,  arch: x86 }
-          - { features: NORMAL, toolchain: mingw, msystem: UCRT64, VIMDLL: no,  GUI: yes, arch: x64 }
+          # Keep one MSVCRT-based build for now; MSYS2 has deprecated MINGW64.
+          - { features: NORMAL, toolchain: mingw, msystem: MINGW64, VIMDLL: no,  GUI: yes, arch: x64 }
           - { features: NORMAL, toolchain: mingw, msystem: CLANG64, VIMDLL: no,  GUI: yes, arch: x64 }
           - { features: TINY,   toolchain: msvc,  VIMDLL: yes, GUI: yes, arch: x64 }
           - { features: TINY,   toolchain: mingw, msystem: UCRT64, VIMDLL: no,  GUI: no,  arch: x64 }
@@ -132,6 +133,7 @@ jobs:
           pacboy: >-
             make:p ${{ matrix.msystem == 'CLANG64' && 'clang:p' || 'gcc:p' }} xpm-nox:p
           msystem: ${{ env.MSYSTEM }}
+          suppress-deprecation-warnings: msystem-mingw64
           release: false
 
       - name: Checkout repository from GitHub
