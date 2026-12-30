@@ -4091,6 +4091,9 @@ typedef struct
     int to; // Same thing as "from"
 } hl_override_T;
 
+typedef struct sgrid_S sgrid_T;
+typedef struct screen_S screen_T;
+
 /*
  * Structure which contains all information that belongs to a window
  *
