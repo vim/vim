@@ -3,6 +3,9 @@
 
 CheckFeature spell
 
+" These tests load spell files by name from 'spelllang'.
+set nospellsecure
+
 source util/screendump.vim
 
 func TearDown()

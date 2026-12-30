@@ -993,6 +993,7 @@ EXTERN char_u	*p_spc;		// 'spellcapcheck'
 EXTERN char_u	*p_spf;		// 'spellfile'
 EXTERN char_u	*p_spl;		// 'spelllang'
 EXTERN char_u	*p_spo;		// 'spelloptions'
+EXTERN int	p_spsc;		// 'spellsecure'
 EXTERN char_u	*p_sps;		// 'spellsuggest'
 #endif
 EXTERN int	p_spr;		// 'splitright'

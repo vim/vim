@@ -1,7 +1,7 @@
 " These commands create the option window.
 "
 " Maintainer:	The Vim Project <https://github.com/vim/vim>
-" Last Change:	2026 Oct 31
+" Last Change:	2026 Dec 17
 " Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 
 " If there already is an option window, jump to that one.
@@ -479,6 +479,8 @@ if has("syntax")
   call <SID>AddOption("colorcolumn", gettext("columns to highlight"))
   call append("$", "\t" .. s:local_to_window)
   call <SID>OptionL("cc")
+endif
+if has("spell")
   call <SID>AddOption("spell", gettext("highlight spelling mistakes"))
   call append("$", "\t" .. s:local_to_window)
   call <SID>BinOptionL("spell")
@@ -494,6 +496,8 @@ if has("syntax")
   call <SID>AddOption("spelloptions", gettext("flags to change how spell checking works"))
   call append("$", "\t" .. s:local_to_buffer)
   call <SID>OptionL("spo")
+  call <SID>AddOption("spellsecure", gettext("do not load a spell file named in 'spelllang'"))
+  call <SID>BinOptionG("spsc", &spsc)
   call <SID>AddOption("spellsuggest", gettext("methods used to suggest corrections"))
   call <SID>OptionG("sps", &sps)
   call <SID>AddOption("mkspellmem", gettext("amount of memory used by :mkspell before compressing"))
