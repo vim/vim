@@ -2526,6 +2526,7 @@ do_one_cmd(
 	    case CMD_call:
 	    case CMD_confirm:
 	    case CMD_const:
+	    case CMD_defer:
 	    case CMD_delfunction:
 	    case CMD_djump:
 	    case CMD_dlist:
