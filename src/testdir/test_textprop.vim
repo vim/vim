@@ -686,7 +686,8 @@ func Test_prop_open_line()
   call assert_equal('xo', getline(1))
   call assert_equal('nex xtwoxx', getline(2))
   let exp_first = [deepcopy(expected[0])]
-  let exp_first[0].length = 1
+  " length includes the line break
+  let exp_first[0].length = 2
   let exp_first[0].end = 0
   call assert_equal(exp_first, prop_list(1))
   let expected[0].col = 1
@@ -845,7 +846,7 @@ func Test_prop_substitute()
 	\ copy(expected_props[2]),
 	\ copy(expected_props[3]),
 	\ ]
-  let expected_props[0].length = 5
+  let expected_props[0].length = 6
   let expected_props[0].end = 0
   unlet expected_props[3]
   unlet expected_props[2]
@@ -951,10 +952,22 @@ func Test_prop_multiline()
   call assert_equal([expect3], prop_list(3))
   let expect4 = #{type_bufnr: 0, col: 1, length: 4, type: 'comment', start: 0, end: 1, id: 0}
   call assert_equal([expect4], prop_list(4))
+  let &undolevels = &undolevels
   4del
-  let expect3.end = 1
-  call assert_equal([expect3], prop_list(3))
+  " the length no longer includes the line break
+  call assert_equal([#{type_bufnr: 0, col: 1, length: 5, type: 'comment',
+        \ start: 0, end: 1, id: 0}], prop_list(3))
   call assert_equal([expect_short], prop_list(4))
+  undo
+  call assert_equal([expect3], prop_list(3))
+  call assert_equal([expect4], prop_list(4))
+  bwipe!
+
+  " Same when deleting the last two lines of the prop.
+  call Setup_three_line_prop()
+  3,4del
+  call assert_equal([#{type_bufnr: 0, col: 4, length: 3, type: 'comment',
+        \ start: 1, end: 1, id: 0}], prop_list(2))
   bwipe!
 
   " Test appending a line below the multi-line text prop start.
@@ -1876,7 +1889,7 @@ func Test_prop_split_join()
   " Split in middle of "some"
   execute "normal! 8|i\<CR>"
   call assert_equal(
-        \ [#{type_bufnr: 0, id: 0, col: 6, end: 0, type: 'test', length: 2, start: 1}],
+        \ [#{type_bufnr: 0, id: 0, col: 6, end: 0, type: 'test', length: 3, start: 1}],
         \ prop_list(1))
   call assert_equal(
         \ [#{type_bufnr: 0, id: 0, col: 1, end: 1, type: 'test', length: 2, start: 0}],
@@ -1885,6 +1898,29 @@ func Test_prop_split_join()
   " Join the two lines back together
   normal! 1GJ
   call assert_equal([#{type_bufnr: 0, id: 0, col: 6, end: 1, type: 'test', length: 5, start: 1}], prop_list(1))
+
+  bwipe!
+  call prop_type_delete('test')
+endfunc
+
+" Splitting a line gives the same props as adding a multi-line prop.
+func Test_prop_split_length_includes_line_break()
+  new
+  call prop_type_add('test', {'highlight': 'ErrorMsg'})
+
+  call setline(1, ['abc', 'defgh'])
+  call prop_add(1, 2, {'end_lnum': 2, 'end_col': 3, 'type': 'test'})
+  let expected = [prop_list(1), prop_list(2)]
+  call assert_equal(3, expected[0][0].length)
+
+  for cmd in ["normal! 1G4|i\<CR>", 's/d/\r/', 's/c/&\r/']
+    %d
+    call setline(1, cmd =~ 's/d' ? 'abcddefgh' : 'abcdefgh')
+    call prop_add(1, 2, {'length': cmd =~ 's/d' ? 5 : 4, 'type': 'test'})
+    exe cmd
+    call assert_equal(['abc', 'defgh'], getline(1, '$'), cmd)
+    call assert_equal(expected, [prop_list(1), prop_list(2)], cmd)
+  endfor
 
   bwipe!
   call prop_type_delete('test')
@@ -2823,6 +2859,46 @@ func Test_prop_normal_gj_gk_gM_with_outer_virtual_text()
   call VerifyScreenDump(buf, 'Test_prop_normal_gj_gk_gM_with_outer_virtual_text_4', {})
 
   call StopVimInTerminal(buf)
+endfunc
+
+" "gj" and "gk" skip screen lines that only show inline virtual text after
+" the end of the line.
+func Test_prop_inserts_text_after_eol_gj_gk()
+  vnew
+  vertical resize 40
+  setlocal wrap nonumber
+  call setline(1, ['short line.', 'next line', 'short line.'])
+  call prop_type_add('theprop', {})
+  call prop_add(1, 12, {'type': 'theprop', 'text': repeat('virtual ', 15)})
+  call prop_add(3, 12, {'type': 'theprop', 'text': repeat('virtual ', 15)})
+
+  call cursor(1, 11)
+  normal! gj
+  call assert_equal([2, 9], [line('.'), col('.')])
+  normal! gj
+  call assert_equal([3, 11], [line('.'), col('.')])
+  normal! gk
+  call assert_equal([2, 9], [line('.'), col('.')])
+  normal! gk
+  call assert_equal([1, 11], [line('.'), col('.')])
+  normal! 2gj
+  call assert_equal([3, 11], [line('.'), col('.')])
+
+  " an empty line with virtual text only
+  call setline(2, '')
+  call prop_add(2, 1, {'type': 'theprop', 'text': repeat('virtual ', 15)})
+  call cursor(1, 3)
+  normal! gj
+  call assert_equal([2, 1], [line('.'), col('.')])
+  normal! gj
+  call assert_equal([3, 3], [line('.'), col('.')])
+  normal! gk
+  call assert_equal([2, 1], [line('.'), col('.')])
+  normal! gk
+  call assert_equal([1, 3], [line('.'), col('.')])
+
+  call prop_type_delete('theprop')
+  bwipe!
 endfunc
 
 func Test_prop_inserts_text_visual_block()

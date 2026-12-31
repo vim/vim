@@ -805,6 +805,76 @@ oc_typval2type(typval_T *tv)
 }
 
 /*
+ * Get the return type of builtin function "idx" called through the funcref or
+ * partial "tv".  The return type of some functions depends on the number and
+ * the types of the arguments.  Use the types of the bound arguments of a
+ * partial, and "unknown" when the return type depends on the arguments that
+ * can still be passed, like for a lambda.
+ */
+    static type_T *
+builtin_funcref_ret_type(
+	int	    idx,
+	typval_T    *tv,
+	int	    max_argcount,
+	int	    min_argcount,
+	garray_T    *type_gap)
+{
+    partial_T	*pt = NULL;
+    int		bound = 0;
+    int		first;
+    int		last;
+    type2_T	*argtypes = NULL;
+    type_T	*ret = NULL;
+    type_T	*decl_type;  // unused
+
+    if (tv->v_type == VAR_PARTIAL && tv->vval.v_partial != NULL)
+    {
+	pt = tv->vval.v_partial;
+	bound = pt->pt_argc;
+    }
+    first = MAX(bound, min_argcount);
+    last = MIN(max_argcount, MAX_FUNC_ARGS);
+    if (last < first)
+	last = first;
+
+    if (last > 0)
+    {
+	argtypes = ALLOC_MULT(type2_T, last);
+	if (argtypes == NULL)
+	    return &t_unknown;
+	for (int i = 0; i < last; ++i)
+	{
+	    type_T *type = NULL;
+
+	    if (i < bound)
+		type = typval2type(&pt->pt_argv[i], get_copyID(), type_gap,
+							      TVTT_DO_MEMBER);
+	    if (type == NULL)
+		type = &t_any;
+	    argtypes[i].type_curr = type;
+	    argtypes[i].type_decl = type;
+	}
+    }
+
+    for (int count = first; count <= last; ++count)
+    {
+	type_T *type = internal_func_ret_type(idx, count,
+				count == 0 ? NULL : argtypes, &decl_type, type_gap);
+
+	if (ret == NULL)
+	    ret = type;
+	else if (!equal_type(ret, type, 0))
+	{
+	    ret = &t_unknown;
+	    break;
+	}
+    }
+
+    vim_free(argtypes);
+    return ret;
+}
+
+/*
  * Get a type_T for a "function" or a "partial"
  */
     static type_T *
@@ -836,11 +906,9 @@ fp_typval2type(typval_T *tv, garray_T *type_gap)
 
 	if (idx >= 0)
 	{
-	    type_T *decl_type;  // unused
-
-	    internal_func_get_argcount(idx, &argcount, &min_argcount);
-	    member_type = internal_func_ret_type(idx, 0, NULL, &decl_type,
-		    type_gap);
+		internal_func_get_argcount(idx, &argcount, &min_argcount);
+	    member_type = builtin_funcref_ret_type(idx, tv, argcount,
+						  min_argcount, type_gap);
 	}
 	else
 	{
@@ -888,7 +956,7 @@ fp_typval2type(typval_T *tv, garray_T *type_gap)
     type = get_type_ptr(type_gap);
     if (type == NULL)
 	return NULL;
-    type->tt_type = tv->v_type;
+    type->tt_type = VAR_FUNC;
     type->tt_argcount = argcount;
     type->tt_min_argcount = min_argcount;
     if (tv->v_type == VAR_PARTIAL && tv->vval.v_partial != NULL

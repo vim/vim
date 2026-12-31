@@ -1280,13 +1280,34 @@ luaV_blob_len(lua_State *L)
     return 1;
 }
 
+/*
+ * Get the Blob index argument "narg".  Before Lua 5.3 lua_Integer is a
+ * ptrdiff_t, which is only 32 bits on a 32-bit system, so check the range of
+ * the number before converting it.  Returns VARNUM_MIN for a number that is
+ * out of range for any Blob.
+ */
+    static varnumber_T
+luaV_blob_getindex(lua_State *L, int narg)
+{
+# if LUA_VERSION_NUM >= 503
+    return (varnumber_T)luaL_checkinteger(L, narg);
+# else
+    lua_Number n = luaL_checknumber(L, narg);
+
+    // the length of a Blob is an int; this is also true for NaN
+    if (!(n >= -(lua_Number)INT_MAX && n <= (lua_Number)INT_MAX))
+	return VARNUM_MIN;
+    return (varnumber_T)n;
+# endif
+}
+
     static int
 luaV_blob_index(lua_State *L)
 {
     blob_T *b = luaV_unbox(L, luaV_Blob, 1);
     if (lua_isnumber(L, 2))
     {
-	lua_Integer idx = luaL_checkinteger(L, 2);
+	varnumber_T idx = luaV_blob_getindex(L, 2);
 	if (idx < 0)
 	    // Negative index is relative to the end.
 	    idx += blob_len(b);
@@ -1322,7 +1343,7 @@ luaV_blob_newindex(lua_State *L)
 	return 0;
 
     long len = blob_len(b);
-    lua_Integer idx = luaL_checkinteger(L, 2);
+    varnumber_T idx = luaV_blob_getindex(L, 2);
     int val = luaL_checkinteger(L, 3);
     if (idx < 0)
 	// Negative index is relative to the end.

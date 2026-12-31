@@ -1817,6 +1817,7 @@ do_2string(typval_T *tv, int is_2string_any, int tostring_flags)
 	    case VAR_BLOB:	break;
 
 	    case VAR_LIST:
+	    case VAR_TUPLE:
 				if (tostring_flags & TOSTRING_TOLERANT)
 				{
 				    char_u	*s, *e, *p;

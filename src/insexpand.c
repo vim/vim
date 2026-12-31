@@ -234,10 +234,7 @@ static int	  compl_length = 0;
 static linenr_T	  compl_lnum = 0;           // lnum where the completion start
 static colnr_T	  compl_col = 0;	    // column where the text starts
 					    // that is being completed
-static colnr_T	  compl_ins_end_col = 0;
-// Number of newlines actually inserted with the current match.  Used to
-// track and delete a multi-line pre-inserted match.
-static int	  compl_inserted_lines = 0;
+static pos_T	  compl_ins_end;	    // just after the inserted text
 #ifdef FEAT_PROP_POPUP
 // Text properties of the completed line, saved when the completed text is
 // deleted and put back when the new text is inserted.
@@ -339,7 +336,7 @@ static void ins_compl_new_leader(void);
 static int  get_compl_len(void);
 static void ins_compl_restart(void);
 static void ins_compl_set_original_text(char_u *str, size_t len);
-static void ins_compl_fixRedoBufForLeader(char_u *ptr_arg);
+static void ins_compl_fixRedoBufForLeader(char_u *ptr_arg, int length);
 #if defined(FEAT_COMPL_FUNC) || defined(FEAT_EVAL)
 static void ins_compl_add_list(list_T *list);
 static void ins_compl_add_dict(dict_T *dict);
@@ -357,7 +354,6 @@ static int  ins_compl_pum_key(int c);
 static int  ins_compl_key2count(int c);
 static void show_pum(int prev_w_wrow, int prev_w_leftcol);
 static unsigned  quote_meta(char_u *dest, char_u *str, int len);
-static int ins_compl_has_multiple(void);
 static void ins_compl_expand_multiple(char_u *str);
 static void ins_compl_longest_insert(char_u *prefix);
 static void ins_compl_make_linear(void);
@@ -925,12 +921,45 @@ is_nearest_active(void)
 }
 
 /*
- * TRUE if a match is selected (even if it is not inserted).
+ * Accept the selected match or the longest common prefix.
+ * Return TRUE to keep completing after accepting a preinserted prefix.
  */
     int
-ins_compl_is_match_selected(void)
+ins_compl_accept(void)
 {
-    return compl_shown_match != NULL && !is_first_match(compl_shown_match);
+    if (compl_shown_match == NULL)
+	return FALSE;
+
+    if (match_at_original_text(compl_shown_match))
+    {
+	if (ins_compl_preinsert_longest() && ins_compl_preinsert_effect())
+	{
+	    // Discard a stale prefix without deleting text when stopping.
+	    if (!ins_compl_win_active(curwin)
+		    || curwin->w_cursor.lnum != compl_lnum
+		    || compl_ins_end.lnum != compl_lnum
+		    || compl_ins_end.col > (colnr_T)ml_get_curline_len())
+	    {
+		CLEAR_POS(&compl_ins_end);
+		return FALSE;
+	    }
+	    curwin->w_cursor = compl_ins_end;
+	    curwin->w_set_curswant = TRUE;
+	    compl_longest_end_col = compl_ins_end.col;
+	    compl_hi_on_autocompl_longest = FALSE;
+	    redrawWinline(curwin, curwin->w_cursor.lnum);
+	    ins_compl_init_get_longest();
+	    return TRUE;
+	}
+	// Do not replace the inserted prefix with the original text.
+	if (compl_longest_end_col > compl_col
+		&& curwin->w_cursor.lnum == compl_lnum
+		&& curwin->w_cursor.col == compl_longest_end_col)
+	    return FALSE;
+    }
+    ins_compl_delete();
+    ins_compl_insert(FALSE, FALSE);
+    return FALSE;
 }
 
 /*
@@ -1245,7 +1274,7 @@ ins_compl_insert_bytes(char_u *p, int len)
 			&& curwin->w_cursor.lnum == compl_lnum
 			&& curwin->w_cursor.coladd == 0
 			&& !(State & REPLACE_FLAG)
-			&& col == compl_ins_end_col
+			&& EQUAL_POS(curwin->w_cursor, compl_ins_end)
 			&& compl_saved_tick == CHANGEDTICK(curbuf);
     int	    len_before = restore ? (int)ml_get_curline_len() : 0;
 #endif
@@ -1253,7 +1282,7 @@ ins_compl_insert_bytes(char_u *p, int len)
     if (len == -1)
 	len = (int)STRLEN(p);
     ins_bytes_len(p, len);
-    compl_ins_end_col = curwin->w_cursor.col;
+    compl_ins_end = curwin->w_cursor;
 #ifdef FEAT_PROP_POPUP
     // Put back the text properties that were deleted with the old text.
     if (restore)
@@ -1300,7 +1329,6 @@ ins_compl_col_range_attr(linenr_T lnum, int col)
     int	    has_preinsert = ins_compl_has_preinsert()
 			|| ins_compl_preinsert_longest();
     int	    attr;
-    linenr_T end_lnum;
 
     if (cot_fuzzy()
 	    || (!compl_hi_on_autocompl_longest && ins_compl_preinsert_longest())
@@ -1309,41 +1337,22 @@ ins_compl_col_range_attr(linenr_T lnum, int col)
 	return -1;
 
     start_col = compl_col + (int)ins_compl_leader_len();
-    if (!ins_compl_has_multiple())
-	return (col >= start_col && col < compl_ins_end_col) ? attr : -1;
-
-    // Multiple lines
-    end_lnum = compl_lnum + compl_inserted_lines;
-    if ((lnum == compl_lnum && col >= start_col && col < MAXCOL) ||
-	(lnum > compl_lnum && lnum < end_lnum) ||
-	(lnum == end_lnum && col <= compl_ins_end_col))
-	return attr;
-
-    return -1;
+    if (lnum < compl_lnum || (lnum == compl_lnum && col < start_col)
+	    || lnum > compl_ins_end.lnum
+	    || (lnum == compl_ins_end.lnum && col >= compl_ins_end.col))
+	return -1;
+    return attr;
 }
 
 /*
- * Returns TRUE if the current completion string contains newline characters,
- * indicating it's a multi-line completion.
- */
-    static int
-ins_compl_has_multiple(void)
-{
-    return vim_strchr(compl_shown_match->cp_str.string, '\n') != NULL;
-}
-
-/*
- * Returns TRUE if the given line number falls within the range of a multi-line
- * completion, i.e. between the starting line (compl_lnum) and current cursor
- * line. Always returns FALSE for single-line completions.
+ * Returns TRUE if line "lnum" is in the inserted completion text when it
+ * spans multiple lines.
  */
     int
 ins_compl_lnum_in_range(linenr_T lnum)
 {
-    if (!ins_compl_has_multiple())
-	return FALSE;
-    return lnum >= compl_lnum
-			&& lnum <= compl_lnum + compl_inserted_lines;
+    return compl_ins_end.lnum > compl_lnum
+		    && lnum >= compl_lnum && lnum <= compl_ins_end.lnum;
 }
 
 /*
@@ -2506,6 +2515,7 @@ ins_compl_free(void)
     compl_T *match;
 
     ins_compl_clear_saved_props();
+    compl_longest_end_col = 0;
     VIM_CLEAR_STRING(compl_pattern);
     VIM_CLEAR_STRING(compl_leader);
 
@@ -2543,8 +2553,7 @@ ins_compl_clear(void)
     compl_started = FALSE;
     compl_matches = 0;
     compl_selected_item = -1;
-    compl_ins_end_col = 0;
-    compl_inserted_lines = 0;
+    CLEAR_POS(&compl_ins_end);
     compl_longest_end_col = 0;
     compl_curr_win = NULL;
     compl_curr_buf = NULL;
@@ -2664,19 +2673,11 @@ ins_compl_has_preinsert(void)
     int
 ins_compl_preinsert_effect(void)
 {
-    linenr_T end_lnum;
-
     if (!ins_compl_has_preinsert() && !ins_compl_preinsert_longest())
 	return FALSE;
 
-    end_lnum = compl_lnum + compl_inserted_lines;
-    if (curwin->w_cursor.lnum < compl_lnum
-	    || curwin->w_cursor.lnum > end_lnum)
-	return FALSE;
-    if (curwin->w_cursor.lnum < end_lnum)
-	return TRUE;
-
-    return curwin->w_cursor.col < compl_ins_end_col;
+    return curwin->w_cursor.lnum >= compl_lnum
+				&& LT_POS(curwin->w_cursor, compl_ins_end);
 }
 
 /*
@@ -3191,17 +3192,25 @@ ins_compl_stop(int c, int prev_mode, int retval)
     if (compl_curr_match != NULL || compl_leader.string != NULL || c == Ctrl_E)
     {
 	char_u	*ptr = NULL;
+	int	length = -1;
 
-	// If any of the original typed text has been changed, eg when
-	// ignorecase is set, we must add back-spaces to the redo
-	// buffer.  We add as few as necessary to delete just the part
-	// of the original text that has changed.
-	// When using the longest match, edited the match or used
-	// CTRL-E then don't use the current match.
+	// Only backspace over the part of the typed text that changed,
+	// e.g. when 'ignorecase' is set.  Use the leader for CTRL-E.
 	if (compl_curr_match != NULL && compl_used_match && c != Ctrl_E)
 	    ptr = compl_curr_match->cp_str.string
 					   + ins_compl_skip(compl_curr_match);
-	ins_compl_fixRedoBufForLeader(ptr);
+	// With "longest" the inserted text can differ from the leader.
+	else if (c != Ctrl_E && !compl_used_match
+		&& (get_cot_flags() & COT_LONGEST)
+		&& prev_mode != CTRL_X_THESAURUS
+		&& ins_compl_win_active(curwin)
+		&& curwin->w_cursor.lnum == compl_lnum
+		&& curwin->w_cursor.col >= compl_col)
+	{
+	    ptr = ml_get_curline() + compl_col;
+	    length = get_compl_len();
+	}
+	ins_compl_fixRedoBufForLeader(ptr, length);
     }
 
     want_cindent = (get_can_cindent() && cindent_on());
@@ -3290,8 +3299,7 @@ ins_compl_stop(int c, int prev_mode, int retval)
     compl_autostarted = false;
 #endif
     compl_num_bests = 0;
-    compl_ins_end_col = 0;
-    compl_inserted_lines = 0;
+    CLEAR_POS(&compl_ins_end);
 
     if (c == Ctrl_C && cmdwin_type != 0)
 	// Avoid the popup menu remains displayed when leaving the
@@ -3447,27 +3455,23 @@ ins_compl_prep(int c)
 /*
  * Fix the redo buffer for the completion leader replacing some of the typed
  * text.  This inserts backspaces and appends the changed text.
- * "ptr" is the known leader text or NUL.
+ * Use the current leader if "ptr_arg" is NULL.  A length of -1 means
+ * the whole string.
  */
     static void
-ins_compl_fixRedoBufForLeader(char_u *ptr_arg)
+ins_compl_fixRedoBufForLeader(char_u *ptr_arg, int length)
 {
     int	    len = 0;
     char_u  *p, *nl;
-    char_u  *ptr = ptr_arg;
+    char_u  *ptr = ptr_arg != NULL ? ptr_arg : compl_leader.string;
 
     if (ptr == NULL)
-    {
-	if (compl_leader.string != NULL)
-	    ptr = compl_leader.string;
-	else
-	    return;  // nothing to do
-    }
+	return;
     if (compl_orig_text.string != NULL)
     {
 	p = compl_orig_text.string;
 	// Find length of common prefix between original text and new completion
-	while (p[len] != NUL && p[len] == ptr[len])
+	while (len != length && p[len] != NUL && p[len] == ptr[len])
 	    len++;
 	// Adjust length to not break inside a multi-byte character
 	if (len > 0)
@@ -3478,6 +3482,11 @@ ins_compl_fixRedoBufForLeader(char_u *ptr_arg)
 	    AppendCharToRedobuff(K_BS);
     }
 
+    if (length >= 0)
+    {
+	AppendToRedobuffLit(ptr + len, length - len);
+	return;
+    }
     for (p = ptr + len; (nl = vim_strchr(p, NL)) != NULL; p = nl + 1)
     {
 	if (p == ptr + len)
@@ -4347,54 +4356,30 @@ fill_complete_info_dict(dict_T *di, compl_T *match, int add_match)
 }
 
 /*
- * Get the pre-inserted completion text after the cursor.  The text may span
- * multiple lines; embedded newlines are included in the returned string.
- * Returns FAIL when memory allocation fails.
+ * Get the pre-inserted completion text after the cursor in "gap", with a NL
+ * between lines.  Returns FAIL when out of memory.
  */
     static int
-ins_compl_get_preinserted_text(char_u **text, int *lenp)
+ins_compl_get_preinserted_text(garray_T *gap)
 {
-    linenr_T	end_lnum = compl_lnum + compl_inserted_lines;
-    linenr_T	lnum;
-    colnr_T	line_len;
-    colnr_T	start;
-    colnr_T	end;
-    char_u	*line;
-    garray_T	ga;
-    int		valid = curwin->w_cursor.lnum >= compl_lnum
-				    && curwin->w_cursor.lnum <= end_lnum;
+    ga_init2(gap, 1, 100);
+    for (linenr_T lnum = curwin->w_cursor.lnum; lnum <= compl_ins_end.lnum;
+									++lnum)
+    {
+	int	nl = lnum > curwin->w_cursor.lnum;
+	colnr_T	line_len = ml_get_len(lnum);
+	colnr_T	start = nl ? 0 : MIN(curwin->w_cursor.col, line_len);
+	colnr_T	end = lnum == compl_ins_end.lnum
+				? MIN(compl_ins_end.col, line_len) : line_len;
+	int	len = end > start ? end - start : 0;
 
-    ga_init2(&ga, 1, 128);
-    if (valid)
-	for (lnum = curwin->w_cursor.lnum; lnum <= end_lnum; ++lnum)
-	{
-	    line = ml_get(lnum);
-	    line_len = ml_get_len(lnum);
-	    start = lnum == curwin->w_cursor.lnum
-						? curwin->w_cursor.col : 0;
-	    end = lnum == end_lnum ? compl_ins_end_col : line_len;
-	    if (start > line_len)
-		start = line_len;
-	    if (end > line_len)
-		end = line_len;
-	    if (ga_grow(&ga, (end > start ? end - start : 0) + 2) != OK)
-		goto fail;
-	    if (end > start)
-		ga_concat_len(&ga, line + start, end - start);
-	    if (lnum < end_lnum)
-		ga_append(&ga, '\n');
-	}
-
-    if (ga_grow(&ga, 1) != OK)
-	goto fail;
-    ga_append(&ga, NUL);
-    *text = ga.ga_data;
-    *lenp = ga.ga_len - 1;
+	if (ga_grow(gap, nl + len) == FAIL)
+	    return FAIL;
+	if (nl)
+	    ga_append(gap, '\n');
+	ga_concat_len(gap, ml_get(lnum) + start, len);
+    }
     return OK;
-
-fail:
-    ga_clear(&ga);
-    return FAIL;
 }
 
 /*
@@ -4462,17 +4447,14 @@ get_complete_info(list_T *what_list, dict_T *retdict)
 
     if (ret == OK && (what_flag & CI_WHAT_PREINSERTED_TEXT))
     {
-	int	len;
-	char_u	*preinserted_text;
+	garray_T    ga;
 
-	if (ins_compl_get_preinserted_text(&preinserted_text, &len) == FAIL)
+	if (ins_compl_get_preinserted_text(&ga) == FAIL)
 	    ret = FAIL;
 	else
-	{
 	    ret = dict_add_string_len(retdict, "preinserted_text",
-						       preinserted_text, len);
-	    vim_free(preinserted_text);
-	}
+		    ga.ga_len > 0 ? ga.ga_data : (char_u *)"", ga.ga_len);
+	ga_clear(&ga);
     }
 
     if (ret == OK && (what_flag & (CI_WHAT_ITEMS | CI_WHAT_SELECTED
@@ -6047,11 +6029,6 @@ ins_compl_update_shown_match(void)
 ins_compl_delete(void)
 {
     int	    was_preinsert = ins_compl_preinsert_effect();
-    int	    inserted_lines = compl_inserted_lines;
-
-    // No inserted line is left after deleting the match, even when an early
-    // return leaves some of the text in the buffer.
-    compl_inserted_lines = 0;
 
     // In insert mode: Delete the typed part.
     // In replace mode: Put the old characters back, if any.
@@ -6062,8 +6039,7 @@ ins_compl_delete(void)
     if (was_preinsert)
     {
 	col += (int)ins_compl_leader_len();
-	curwin->w_cursor.lnum = compl_lnum + inserted_lines;
-	curwin->w_cursor.col = compl_ins_end_col;
+	curwin->w_cursor = compl_ins_end;
     }
 
     if (curwin->w_cursor.lnum > compl_lnum)
@@ -6076,6 +6052,10 @@ ins_compl_delete(void)
 	    if (remaining.string == NULL)
 		return;
 	}
+	// The match ends in the first line after deleting the lines below it,
+	// also when deleting fails halfway.
+	compl_ins_end.lnum = compl_lnum;
+	compl_ins_end.col = ml_get_len(compl_lnum);
 	while (curwin->w_cursor.lnum > compl_lnum)
 	{
 	    if (ml_delete(curwin->w_cursor.lnum) == FAIL)
@@ -6113,7 +6093,7 @@ ins_compl_delete(void)
 	    save_text_props(compl_lnum, compl_saved_props);
 #endif
 	backspace_until_column(col);
-	compl_ins_end_col = curwin->w_cursor.col;
+	compl_ins_end = curwin->w_cursor;
 #ifdef FEAT_PROP_POPUP
 	if (compl_saved_props[1].string != NULL)
 	{
@@ -6172,7 +6152,7 @@ ins_compl_expand_multiple(char_u *str)
     if (curr > start)
 	ins_char_bytes(start, (int)(curr - start));
 
-    compl_ins_end_col = curwin->w_cursor.col;
+    compl_ins_end = curwin->w_cursor;
 }
 
 /*
@@ -6293,20 +6273,6 @@ find_common_prefix(size_t *prefix_len, int curbuf_only)
 }
 
 /*
- * Count the newlines in the first "len" bytes of "str".
- */
-    static int
-ins_compl_count_newlines(char_u *str, size_t len)
-{
-    int count = 0;
-
-    for (size_t i = 0; i < len; ++i)
-	if (str[i] == '\n')
-	    ++count;
-    return count;
-}
-
-/*
  * Insert the new text being completed.
  * "move_cursor" is used when 'completeopt' includes "preinsert" and when TRUE
  * cursor needs to move back from the inserted text to the compl_leader.
@@ -6339,11 +6305,6 @@ ins_compl_insert(int move_cursor, int insert_prefix)
 	cp_str_len = compl_shown_match->cp_str.length - skip;
     }
 
-    // Remember how many lines the inserted text adds, so that a multi-line
-    // pre-inserted match can be deleted again.  Count the text that is really
-    // inserted: with "longest" shown match may be the original text, and with
-    // "preinsert" only a common prefix may be inserted.
-    compl_inserted_lines = 0;
     // Only the part inserted: the common prefix stops at a line break.
     has_multiple = memchr(cp_str, '\n', cp_str_len);
 
@@ -6351,10 +6312,6 @@ ins_compl_insert(int move_cursor, int insert_prefix)
     // illegal bytes.
     if (compl_len < (int)cp_str_len)
     {
-	size_t insert_len = cp_str_len - (size_t)compl_len;
-
-	compl_inserted_lines = ins_compl_count_newlines(cp_str + compl_len,
-							 insert_len);
 	if (has_multiple)
 	{
 	    ins_compl_expand_multiple(cp_str + compl_len);
@@ -6372,6 +6329,8 @@ ins_compl_insert(int move_cursor, int insert_prefix)
 		curwin->w_cursor.col -= (colnr_T)(cp_str_len - leader_len);
 	}
     }
+    if (!match_at_original_text(compl_shown_match))
+	compl_longest_end_col = 0;
     if (match_at_original_text(compl_shown_match)
 	    || (preinsert && !insert_prefix))
 	compl_used_match = FALSE;
@@ -7534,7 +7493,7 @@ ins_compl_start(void)
 
     // If any of the original typed text has been changed we need to fix
     // the redo buffer.
-    ins_compl_fixRedoBufForLeader(NULL);
+    ins_compl_fixRedoBufForLeader(NULL, -1);
 
     // Always add completion for the original text.
     VIM_CLEAR_STRING(compl_orig_text);

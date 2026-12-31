@@ -1,4 +1,4 @@
-*quickref.txt*	For Vim version 9.2.  Last change: 2026 Dec 08
+*quickref.txt*	For Vim version 9.2.  Last change: 2026 Dec 17
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -937,6 +937,7 @@ Short explanation of each option:		*option-list*
 'spellfile'	  'spf'     files where |zg| and |zw| store words
 'spelllang'	  'spl'     language(s) to do spell checking for
 'spelloptions'	  'spo'     options for spell checking
+'spellsecure'	  'spsc'    do not load spell files by name from 'spelllang'
 'spellsuggest'	  'sps'     method(s) used to suggest spelling corrections
 'splitbelow'	  'sb'	    new window from split is below the current one
 'splitkeep'	  'spk'     determines scroll behavior for split windows

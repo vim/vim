@@ -1431,43 +1431,63 @@ retry:
 			if (decrypted_size == 0)
 			    continue;
 
-			if (linerest == 0)
 			{
-			    // Simple case: reuse returned buffer (may be
-			    // NULL, checked later).
-			    new_buffer = newptr;
-			}
-			else
-			{
+			    long	input_len = decrypted_size + conv_restlen;
+			    long	conv_size;
 			    long_u	new_size;
 
-			    // Need new buffer to add bytes carried over.
-			    new_size = (long_u)(decrypted_size + linerest
-							    + conv_restlen + 1);
+			    // The decrypted buffer may be smaller than the
+			    // encrypted data and does not reserve room for
+			    // conversion expansion.  Allocate a buffer with
+			    // enough room for the worst case conversion,
+			    // like the normal read path does above.
+#  ifdef USE_ICONV
+			    if (iconv_fd != (iconv_t)-1)
+				conv_size = input_len * ICONV_MULT;
+			    else
+#  endif
+			    if (fio_flags & FIO_LATIN1)
+				conv_size = input_len * 2;
+			    else if (fio_flags & (FIO_UCS2 | FIO_UTF16
+								| FIO_UCS4))
+				conv_size = (input_len * 3) / 2 + 8;
+			    else if (fio_flags == FIO_UCSBOM
+#  ifdef MSWIN
+				    || (fio_flags & FIO_CODEPAGE)
+#  endif
+#  ifdef MACOS_CONVERT
+				    || (fio_flags & FIO_MACROMAN)
+#  endif
+				    )
+				conv_size = input_len * ICONV_MULT;
+			    else
+				conv_size = input_len;
+
+			    new_size = (long_u)linerest + (long_u)conv_restlen + (long_u)conv_size + 1;
 			    new_buffer = lalloc(new_size, FALSE);
 			    if (new_buffer == NULL)
 			    {
 				do_outofmem_msg(new_size);
 				error = TRUE;
+				vim_free(newptr);
 				break;
 			    }
 
+			    // Copy bytes carried over from the previous block.
+			    // conv_rest[] may be non-empty even when linerest
+			    // is zero.
 			    mch_memmove(new_buffer, buffer, linerest + conv_restlen);
 			    if (newptr != NULL)
 				mch_memmove(new_buffer + linerest + conv_restlen,
 					newptr, decrypted_size);
 			    vim_free(newptr);
-			}
-
-			if (new_buffer != NULL)
-			{
 			    vim_free(buffer);
 			    buffer = new_buffer;
-			    buffer_size = 0;
 			    new_buffer = NULL;
+			    buffer_size = 0;
 			    line_start = buffer;
 			    ptr = buffer + linerest + conv_restlen;
-			    real_size = size;
+			    real_size = conv_size;
 			}
 			size = decrypted_size;
 		    }

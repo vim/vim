@@ -4456,12 +4456,6 @@ func Test_completeopt_preinsert_multiline()
     endif
     return ["fooone\nootwo"]
   endfunc
-  func GetMultiLineState()
-    let g:multi_lines = getline(1, '$')
-    let g:multi_pos = [line('.'), col('.')]
-    let g:multi_preinserted = complete_info(['preinserted_text'])
-        \.preinserted_text
-  endfunc
 
   set omnifunc=OmniMultiLine
   set completeopt=preinsert,menuone
@@ -4470,16 +4464,20 @@ func Test_completeopt_preinsert_multiline()
     let &t_kD = "\<Esc>[3;*~"
   endif
 
+  new
+  call setline(1, 'bar')
+  inoremap <buffer> <F5> <Cmd>let g:state = [getline(1, '$'),
+        \ [line('.'), col('.')],
+        \ complete_info(['preinserted_text']).preinserted_text]<CR>
+  call feedkeys("0if\<C-X>\<C-O>\<F5>\<C-E>", 'tx')
+  call assert_equal([['fooone', 'ootwobar'], [1, 2], "ooone\nootwo"],
+        \ g:state)
+  bwipe!
+
   for [keys, expected] in [["\<BS>", ['']], ['a', ['fa']],
         \ ["\<Esc>", ['f']], ["\<Del>", ['f']]]
     new
-    inoremap <buffer> <F5> <Cmd>call GetMultiLineState()<CR>
-    call feedkeys("if\<C-X>\<C-O>\<F5>" . keys, 'tx')
-    call assert_equal(['fooone', 'ootwo'], g:multi_lines,
-        \ 'keys: ' . string(keys))
-    call assert_equal([1, 2], g:multi_pos, 'keys: ' . string(keys))
-    call assert_equal("ooone\nootwo", g:multi_preinserted,
-        \ 'keys: ' . string(keys))
+    call feedkeys("if\<C-X>\<C-O>" . keys, 'tx')
     call assert_equal(expected, getline(1, '$'), 'keys: ' . string(keys))
     bwipe!
   endfor
@@ -4490,8 +4488,23 @@ func Test_completeopt_preinsert_multiline()
   set completeopt&
   set omnifunc&
   delfunc OmniMultiLine
-  delfunc GetMultiLineState
-  unlet! g:multi_lines g:multi_pos g:multi_preinserted
+  unlet g:state
+endfunc
+
+" Reading past the end of the line is only detected with valgrind or ASan.
+func Test_completeopt_preinsert_line_shortened()
+  func Omni(findstart, base)
+    return a:findstart ? 0 : ['foobar']
+  endfunc
+  new
+  setlocal omnifunc=Omni completeopt=preinsert,menuone
+  inoremap <buffer> <F5> <Cmd>call setline(1, 'fo') <Bar>
+        \ let g:text = complete_info(['preinserted_text']).preinserted_text<CR>
+  call feedkeys("if\<C-X>\<C-O>\<F5>\<Esc>", 'tx')
+  call assert_equal('o', g:text)
+  bwipe!
+  delfunc Omni
+  unlet g:text
 endfunc
 
 func Test_autocomplete_completeopt_preinsert()
@@ -7277,6 +7290,34 @@ func Test_autocomplete_longest_func_startcol()
   delfunc CptFunc
   delfunc GetLine
   unlet g:lines g:start g:matches
+endfunc
+
+func Test_longest_accept_redo()
+  func Omni(findstart, base)
+    return a:findstart ? 0 : b:matches
+  endfunc
+  new
+  let b:matches = ['foobar']
+  setlocal omnifunc=Omni completeopt=menuone,longest complete=o
+  call feedkeys("Sf\<C-X>\<C-O>\<C-Y>\<Esc>", 'tx')
+  call assert_equal('foobar', getline(1))
+
+  " Thesaurus completion ignores "longest" and already recorded the 'o'.
+  setlocal thesaurusfunc=Omni
+  let b:matches = #{words: ['foobar'], refresh: 'always'}
+  call feedkeys("Sf\<C-X>\<C-T>o\<Esc>u.", 'tx')
+  call assert_equal('fo', getline(1))
+  call feedkeys("Sf\<C-X>\<C-O>\<C-N>\<C-P>\<Esc>u.", 'tx')
+  call assert_equal('f', getline(1))
+
+  let b:matches = ['foobar']
+  call test_override('char_avail', 1)
+  setlocal autocomplete
+  call feedkeys("Sf\<C-Y>\<Esc>u.", 'tx')
+  call assert_equal('foobar', getline(1))
+  call test_override('char_avail', 0)
+  bw!
+  delfunc Omni
 endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab nofoldenable

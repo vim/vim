@@ -3306,7 +3306,9 @@ adjust_props_for_split(
 	    *p = prop;
 	    ++prevprop.ga_len;
 	    if (!is_vtext && p->tp_col + p->tp_len >= kept)
-		p->tp_len = kept - p->tp_col;
+		// When continuing in the next line the length includes the
+		// line break, like prop_add() does.
+		p->tp_len = kept - p->tp_col + (cont_next ? 1 : 0);
 	    if (cont_next)
 		p->tp_flags |= TP_FLAG_CONT_NEXT;
 	}

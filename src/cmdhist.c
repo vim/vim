@@ -679,16 +679,17 @@ remove_key_from_history(void)
     char_u	*p_start;
     char_u	*p_end;
     char_u	*p;
+    int		idx;
     int		i;
 
-    i = hisidx[HIST_CMD];
-    if (i < 0)
+    idx = hisidx[HIST_CMD];
+    if (idx < 0)
 	return;
-    p_start = history[HIST_CMD][i].hisstr;
+    p_start = history[HIST_CMD][idx].hisstr;
     if (p_start == NULL)
 	return;
 
-    p_end = p_start + history[HIST_CMD][i].hisstrlen;
+    p_end = p_start + history[HIST_CMD][idx].hisstrlen;
     for (p = p_start; *p; ++p)
     {
 	if (STRNCMP(p, "key", 3) == 0 && !SAFE_isalpha(p[3]))
@@ -707,7 +708,7 @@ remove_key_from_history(void)
 	}
     }
 
-    history[HIST_CMD][i].hisstrlen = (size_t)(p_end - p_start);
+    history[HIST_CMD][idx].hisstrlen = (size_t)(p_end - p_start);
 }
 #endif
 
