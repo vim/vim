@@ -170,6 +170,19 @@ func Test_shellescape()
   call assert_equal("'te\\\nxt'", shellescape("te\nxt"))
   call assert_equal("'te\\\\\nxt'", shellescape("te\nxt", 1))
 
+  " PowerShell treats Unicode quotes U+2018-U+201B as single quotes.
+  for cp in [0x2018, 0x2019, 0x201a, 0x201b]
+    let q = nr2char(cp)
+    set shell=pwsh
+    call assert_equal("'a" .. q .. q .. "b'", shellescape('a' .. q .. 'b'))
+    if has('win32')
+      set shell=powershell
+      call assert_equal("'a" .. q .. q .. "b'", shellescape('a' .. q .. 'b'))
+    endif
+    set shell=bash
+    call assert_equal("'a" .. q .. "b'", shellescape('a' .. q .. 'b'))
+  endfor
+
   let &shell = save_shell
 endfunc
 
