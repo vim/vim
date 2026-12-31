@@ -853,4 +853,16 @@ func Test_xxd_reverse_long_input()
   call assert_equal('', out)
 endfunc
 
+" Colored bitwise output with the maximum column count must not overflow the
+" internal line buffer (a global-buffer-overflow that ASan catches).
+func Test_xxd_color_bits_max_cols()
+  let input = 'XXDcolorbits'
+  " 256 bytes alternating 0x00 / 0x41 exercises the alternating-color path
+  call writefile(repeat(0z0041, 128), input, 'b')
+  let out = system(s:xxd_cmd . ' -b -g 1 -c 256 -R always ' . input)
+  call assert_equal(0, v:shell_error)
+  call assert_notequal('', out)
+  call delete(input)
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
