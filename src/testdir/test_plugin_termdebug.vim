@@ -904,4 +904,16 @@ func Test_termdebug_remote_basic()
   %bw!
 endfunc
 
+func Test_termdebug_backtick_cwd()
+  let save = getcwd()
+  let dir = 'Xtd`>Xmarker`end'
+  call mkdir(dir, 'R')
+  call chdir(dir)
+  call writefile(['x'], 'Termdebug-asm-listing')
+  silent! Termdebug
+  call assert_false(filereadable('Xmarker'), 'cwd name was expanded by the shell')
+  silent! %bw!
+  call chdir(save)
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
