@@ -3405,6 +3405,18 @@ base64_decode(const char_u *data, size_t len, garray_T *out)
 
     init_base64_dec_table();
 
+    // check for invalid padding
+    if (len >= 2)
+    {
+	char_u *p = memchr((char_u *)data, '=', len - 2);
+	if (p != NULL
+		|| (data[len - 2] == '=' && data[len - 1] != '='))
+	{
+	    semsg(_(e_invalid_argument_str), data);
+	    return FAIL;
+	}
+    }
+
     size_t decoded_len = (len / 4) * 3;
     if (data[len - 1] == '=')
 	decoded_len--;

@@ -5349,7 +5349,7 @@ func Test_base64_encoding()
     call assert_equal('light work.', g:Blob2Str(base64_decode("bGlnaHQgd29yay4=")))
     call assert_equal('light work', g:Blob2Str(base64_decode("bGlnaHQgd29yaw==")))
     call assert_equal('light wor', g:Blob2Str("bGlnaHQgd29y"->base64_decode()))
-    call assert_equal(0z00, base64_decode("===="))
+    call assert_fails('call base64_decode("====")', 'E475:')
     call assert_equal(0z, base64_decode(""))
 
     #" a zero byte in the last group is not padding
@@ -5363,6 +5363,14 @@ func Test_base64_encoding()
     call assert_fails('call base64_decode("SGVsbA=")', 'E475:')
     call assert_fails('call base64_decode("SGVsbA")', 'E475:')
     call assert_fails('call base64_decode("SGVsbA====")', 'E475:')
+
+    #" '=' is only valid as the last one or two characters
+    call assert_equal(0z6408, base64_decode("ZAg="))
+    call assert_equal(0z6400, base64_decode("ZAA="))
+    call assert_fails('call base64_decode("Z=g=")', 'E475:')
+    call assert_fails('call base64_decode("Z==g")', 'E475:')
+    call assert_fails('call base64_decode("=AAA")', 'E475:')
+    call assert_fails('call base64_decode("ZA=g")', 'E475:')
 
     #" Error case
     call assert_fails('call base64_decode("b")', 'E475: Invalid argument: b')
