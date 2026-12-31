@@ -140,6 +140,16 @@ func Test_lua_eval()
   lua v = nil
 endfunc
 
+" A Number that does not fit in 32 bits keeps its value
+func Test_lua_eval_large_number()
+  call assert_equal(1099511627776, luaeval('_A', 1099511627776))
+  call assert_equal(2147483648, luaeval('_A', 2147483648))
+  call assert_equal(-2147483649, luaeval('_A', -2147483649))
+  call assert_equal([1099511627776], luaeval('_A', [1099511627776]))
+  call assert_equal(4503599627370496, luaeval('vim.eval("4503599627370496")'))
+  call assert_equal('1099511627776', luaeval('tostring(_A)', 1099511627776))
+endfunc
+
 " Test luaeval() with lambda
 func Test_luaeval_with_lambda()
   lua function hello_luaeval_lambda(a, cb) return a .. cb() end
