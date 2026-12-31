@@ -3826,6 +3826,7 @@ ex_z(exarg_T *eap)
     linenr_T	start, end, curs, i;
     int		j;
     linenr_T	lnum = eap->line2;
+    long	count = -1;
 
     // Vi compatible: ":z!" uses display height, without a count uses
     // 'scroll'
@@ -3846,25 +3847,37 @@ ex_z(exarg_T *eap)
     while (*x == '-' || *x == '+')
 	++x;
 
+    x = skipwhite(x);
+
     if (*x != 0)
     {
-	if (!VIM_ISDIGIT(*x))
+	if (VIM_ISDIGIT(*x))
 	{
-	    emsg(_(e_non_numeric_argument_to_z));
-	    return;
-	}
-	else
-	{
-	    bigness = atol((char *)x);
+	    bigness = count = getdigits(&x);
 
-	    // bigness could be < 0 if atol(x) overflows.
-	    if (bigness > 2 * curbuf->b_ml.ml_line_count || bigness < 0)
+	    if (bigness > 2 * curbuf->b_ml.ml_line_count)
 		bigness = 2 * curbuf->b_ml.ml_line_count;
 
-	    p_window = bigness;
 	    if (*kind == '=')
 		bigness += 2;
 	}
+
+	eap->arg = skipwhite(x);
+	// trailing flags, leading flags are also allowed for backward
+	// compatibility and handled by the general EX_FLAGS parsing
+	get_flags(eap);
+
+	if (*eap->arg != NUL)
+	{
+	    semsg(_(e_trailing_characters_str), eap->arg);
+	    return;
+	}
+
+	if (count >= 0)
+	    set_option_value((char_u *)"window", count, NULL, 0);
+
+	if (count == 0)
+	    return;
     }
 
     // the number of '-' and '+' multiplies the distance
