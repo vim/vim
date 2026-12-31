@@ -1139,6 +1139,22 @@ func Test_fold_create_delete()
   bwipe!
 endfunc
 
+" Visual zd over several folds used to delete the outer fold, instead
+" of the nested one.
+func Test_fold_delete_visual_nested()
+  new
+  setlocal foldmethod=manual
+  call setline(1, range(1, 8))
+  1,2fold
+  1,4fold
+  5,6fold
+  5,8fold
+  setlocal foldlevel=2
+  normal! 1GV6Gzd
+  call assert_equal([0, 0, 0, 0, 1, 1, 1, 1], map(range(1, 8), 'foldlevel(v:val)'))
+  bwipe!
+endfunc
+
 func Test_fold_relative_move()
   new
   set fdm=indent sw=2 wrap tw=80
