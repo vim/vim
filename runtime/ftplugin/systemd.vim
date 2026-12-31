@@ -3,6 +3,7 @@
 " Keyword Lookup Support:	Enno Nagel <enno.nagel+vim@gmail.com>
 " Latest Revision:		2024-10-02 (small fixes to &keywordprg)
 " 2026 Sep 01 by Vim Project: use correct terminal feature test
+" 2026 Dec 31 by Vim Project: harden the use of :terminal
 
 if exists("b:did_ftplugin")
   finish
@@ -11,7 +12,7 @@ endif
 runtime! ftplugin/dosini.vim
 
 if has('unix') && executable('less') && has('terminal')
-  command! -buffer -nargs=1 SystemdKeywordPrg silent exe 'term ++close ' s:KeywordLookup_systemd(<q-args>)
+  command! -buffer -nargs=1 SystemdKeywordPrg silent exe 'term ++close ' s:KeywordLookup_systemd(substitute(<q-args>, '[^[:alnum:]_.-]', '', 'g'))
   function! s:KeywordLookup_systemd(keyword) abort
     let matches = matchlist(getline(search('\v^\s*\[\s*.+\s*\]\s*$', 'nbWz')), '\v^\s*\[\s*(\k+).*\]\s*$')
     if len(matches) > 1

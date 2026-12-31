@@ -2,7 +2,7 @@
 " Language:             mutt RC File
 " Maintainer:           This runtime file is looking for a new maintainer.
 " Previous Maintainer:  Nikolai Weibull <now@bitwi.se>
-" Latest Revision:      2026 Sep 01
+" Latest Revision:      2026 Dec 31
 
 if exists("b:did_ftplugin")
   finish
@@ -21,7 +21,7 @@ let &l:include = '^\s*source\>'
 
 if has('unix') && executable('less') && has('terminal')
   command -buffer -nargs=1 MuttrcKeywordPrg
-        \ silent exe 'hor term ' . 'env LESS= MANPAGER="less --pattern=''' . escape('^\s+' . <q-args> . '\b', '\') . ''' --hilite-search" man ' . 'muttrc'
+        \ silent exe 'hor term ' . 'env LESS= MANPAGER="less --pattern=''' . escape('^\s+' . substitute(<q-args>, '[^[:alnum:]_.-]', '', 'g') . '\b', '\') . ''' --hilite-search" man ' . 'muttrc'
   setlocal iskeyword+=-
   setlocal keywordprg=:MuttrcKeywordPrg
   let b:undo_ftplugin .= '| setlocal keywordprg< iskeyword< | sil! delc -buffer MuttrcKeywordPrg'
