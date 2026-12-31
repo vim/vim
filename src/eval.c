@@ -1464,6 +1464,7 @@ get_lval_blob(
     int		quiet)
 {
     long	bloblen = blob_len(lp->ll_tv->vval.v_blob);
+    varnumber_T	n1 = 0;
 
     lp->ll_list = NULL;
     lp->ll_dict = NULL;
@@ -1472,19 +1473,21 @@ get_lval_blob(
     lp->ll_tuple = NULL;
 
     // Get the number and item for the only or first index of a List or Tuple.
-    if (empty1)
-	lp->ll_n1 = 0;
-    else
+    // Check the index before storing it in a long, which can be 32 bits.
+    if (!empty1)
 	// is number or string
-	lp->ll_n1 = (long)tv_get_number(var1);
+	n1 = tv_get_number(var1);
 
-    if (check_blob_index(bloblen, lp->ll_n1, quiet) == FAIL)
+    if (check_blob_index(bloblen, n1, quiet) == FAIL)
 	return FAIL;
+    lp->ll_n1 = (long)n1;
     if (lp->ll_range && !lp->ll_empty2)
     {
-	lp->ll_n2 = (long)tv_get_number(var2);
-	if (check_blob_range(bloblen, lp->ll_n1, lp->ll_n2, quiet) == FAIL)
+	varnumber_T	n2 = tv_get_number(var2);
+
+	if (check_blob_range(bloblen, n1, n2, quiet) == FAIL)
 	    return FAIL;
+	lp->ll_n2 = (long)n2;
     }
 
     if (!lp->ll_range)

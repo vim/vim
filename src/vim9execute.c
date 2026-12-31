@@ -2606,6 +2606,8 @@ execute_storeindex(isn_T *iptr, ectx_T *ectx)
 	{
 	    blob_T	    *blob = tv_dest->vval.v_blob;
 	    varnumber_T	    nr;
+	    varnumber_T	    bidx = tv_idx->v_type == VAR_NUMBER
+						? tv_idx->vval.v_number : 0;
 	    int		    error = FALSE;
 	    int		    len;
 
@@ -2615,14 +2617,14 @@ execute_storeindex(isn_T *iptr, ectx_T *ectx)
 		return FAIL;
 	    }
 	    len = blob_len(blob);
-	    if (lidx < 0 && len + lidx >= 0)
+	    if (bidx < 0 && len + bidx >= 0)
 		// negative index is relative to the end
-		lidx = len + lidx;
+		bidx = len + bidx;
 
 	    // Can add one byte at the end.
-	    if (lidx < 0 || lidx > len)
+	    if (bidx < 0 || bidx > len)
 	    {
-		semsg(_(e_blob_index_out_of_range_nr), lidx);
+		semsg(_(e_blob_index_out_of_range_nr), bidx);
 		return FAIL;
 	    }
 	    if (value_check_lock(blob->bv_lock, (char_u *)"blob", FALSE))
@@ -2635,7 +2637,7 @@ execute_storeindex(isn_T *iptr, ectx_T *ectx)
 		semsg(_(e_invalid_value_for_blob_nr), nr);
 		return FAIL;
 	    }
-	    blob_set_append(blob, lidx, nr);
+	    blob_set_append(blob, (int)bidx, nr);
 	}
 	else if (dest_type == VAR_CLASS || dest_type == VAR_OBJECT)
 	{

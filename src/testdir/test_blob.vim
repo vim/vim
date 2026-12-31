@@ -321,6 +321,22 @@ func Test_blob_index_assign()
   END
   call v9.CheckLegacyAndVim9Failure(lines, 'E979:')
 
+  " An index above 32 bits must not wrap around (a long is 32 bits on
+  " MS-Windows).
+  let lines =<< trim END
+      VAR b = 0z00010203
+      LET b[0x100000000] = 0x33
+  END
+  call v9.CheckLegacyAndVim9Failure(lines,
+        \ 'E979: Blob index out of range: 4294967296')
+
+  let lines =<< trim END
+      VAR b = 0z00010203
+      LET b[0 : 0x100000000] = 0z33
+  END
+  call v9.CheckLegacyAndVim9Failure(lines,
+        \ 'E979: Blob index out of range: 4294967296')
+
   " A value that is not a Blob, through "any" in a compiled function, must
   " not be used as a Blob.  Only detected with ASan for some values.
   for v in ["'ab'", '7', '1.5', 'true', '(1, 2)', '[1, 2]', '{a: 1}',
@@ -512,6 +528,22 @@ func Test_blob_func_remove()
       call remove(b, 3, 2)
   END
   call v9.CheckLegacyAndVim9Failure(lines, 'E979:')
+
+  " An index above 32 bits must not wrap around (a long is 32 bits on
+  " MS-Windows).
+  let lines =<< trim END
+      VAR b = 0zDEADBEEF
+      call remove(b, 0x100000000)
+  END
+  call v9.CheckLegacyAndVim9Failure(lines,
+        \ 'E979: Blob index out of range: 4294967296')
+
+  let lines =<< trim END
+      VAR b = 0zDEADBEEF
+      call remove(b, 1, 0x100000001)
+  END
+  call v9.CheckLegacyAndVim9Failure(lines,
+        \ 'E979: Blob index out of range: 4294967297')
 
   let lines =<< trim END
       VAR b = 0zDEADBEEF
@@ -718,6 +750,15 @@ func Test_blob_insert()
       call insert(b, 0, 20)
   END
   call v9.CheckLegacyAndVim9Failure(lines, 'E475:')
+
+  " An index above 32 bits must not wrap around (a long is 32 bits on
+  " MS-Windows).
+  let lines =<< trim END
+      VAR b = 0zDEADBEEF
+      call insert(b, 0x33, 0x100000000)
+  END
+  call v9.CheckLegacyAndVim9Failure(lines,
+        \ 'E475: Invalid argument: 4294967296')
 
   let lines =<< trim END
       VAR b = 0zDEADBEEF
@@ -962,6 +1003,11 @@ func Test_indexof()
   call assert_equal(-1, indexof(b, "v:val == 0x01", #{startidx: 5}))
   call assert_equal(0, indexof(b, "v:val == 0x01", #{startidx: -5}))
   call assert_equal(0, indexof(b, "v:val == 0x01", test_null_dict()))
+  " an index above 32 bits must not wrap around (a long is 32 bits on
+  " MS-Windows)
+  call assert_equal(-1, indexof(b, "v:val == 0x01", #{startidx: 0x100000000}))
+  call assert_equal(0, indexof(b, "v:val == 0x01",
+        \ #{startidx: -0x100000000 + 2}))
 
   " failure cases
   call assert_fails('let i = indexof(b, "val == 0xde")', 'E121:')
