@@ -2,6 +2,7 @@
 " Language:            Scheme (R7RS)
 " Last Change:         2024 Jun 21
 "                      2024 May 23 by Riley Bruins <ribru17@gmail.com> ('commentstring')
+"                      2026 Dec 31 by Vim Project (standard :runtime paths)
 " Author:              Evan Hanson <evhan@foldling.org>
 " Maintainer:          Evan Hanson <evhan@foldling.org>
 " Previous Maintainer: Sergey Khorev <sergey.khorev@gmail.com>
@@ -52,7 +53,7 @@ let b:undo_ftplugin = b:undo_ftplugin . ' lispwords<'
 let b:did_scheme_ftplugin = 1
 
 if exists('b:is_chicken') || exists('g:is_chicken')
-  runtime! ftplugin/chicken.vim
+  runtime! ftplugin/chicken.vim ftplugin/chicken_*.vim ftplugin/chicken/*.vim
 endif
 
 unlet b:did_scheme_ftplugin

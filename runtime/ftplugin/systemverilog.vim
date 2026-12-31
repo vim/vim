@@ -2,14 +2,15 @@
 " Language:    SystemVerilog
 " Maintainer:  kocha <kocha.lsifrontend@gmail.com>
 " Last Change: 07-May-2021
-" 2026 Feb 13 by Vim project: correct matchit covergroup block #19394
+"              2026 Feb 13 by Vim project: correct matchit covergroup block #19394
+"              2026 Dec 31 by Vim Project (standard :runtime paths)
 
 if exists("b:did_ftplugin")
   finish
 endif
 
 " Behaves just like Verilog
-runtime! ftplugin/verilog.vim
+runtime! ftplugin/verilog.vim ftplugin/verilog_*.vim ftplugin/verilog/*.vim
 
 let s:cpo_save = &cpo
 set cpo&vim

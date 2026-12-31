@@ -1,12 +1,12 @@
 " Vim filetype plugin file
 " Language:	TypeScript React
 " Maintainer:	Doug Kearns <dougkearns@gmail.com>
-" Last Change:	2020 Aug 09
+" Last Change:	2026 Dec 31
 
 let s:match_words = ""
 let s:undo_ftplugin = ""
 
-runtime! ftplugin/typescript.vim
+runtime! ftplugin/typescript.vim ftplugin/typescript_*.vim ftplugin/typescript/*.vim
 
 let s:cpo_save = &cpo
 set cpo-=C

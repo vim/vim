@@ -1,14 +1,14 @@
 " Vim filetype plugin file
 " Language:	Expect
 " Maintainer:	Doug Kearns <dougkearns@gmail.com>
-" Last Change:	2024 Jan 14
+" Last Change:	2026 Dec 31
 
 if exists("b:did_ftplugin")
   finish
 endif
 
 " Syntax is similar to Tcl
-runtime! ftplugin/tcl.vim
+runtime! ftplugin/tcl.vim ftplugin/tcl_*.vim ftplugin/tcl/*.vim
 
 let s:cpo_save = &cpo
 set cpo&vim

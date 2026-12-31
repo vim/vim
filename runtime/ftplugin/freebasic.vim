@@ -1,7 +1,7 @@
 " Vim filetype plugin file
 " Language:	FreeBASIC
 " Maintainer:	Doug Kearns <dougkearns@gmail.com>
-" Last Change:	2023 Aug 22
+" Last Change:	2026 Dec 31
 
 " Setup {{{1
 if exists("b:did_ftplugin")
@@ -11,7 +11,7 @@ endif
 let s:cpo_save = &cpo
 set cpo&vim
 
-runtime! ftplugin/basic.vim
+runtime! ftplugin/basic.vim ftplugin/basic_*.vim ftplugin/basic/*.vim
 
 let s:dialect = freebasic#GetDialect()
 
