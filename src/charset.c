@@ -873,15 +873,18 @@ linetabsize_eol(win_T *wp, linenr_T lnum)
 /*
  * Like linetabsize(), but excludes 'above'/'after'/'right'/'below' aligned
  * virtual text, while keeping inline virtual text.
+ * When "no_trailing" is true also excludes inline virtual text after the end
+ * of the line, the cursor can't be moved onto that text.
  */
     int
-linetabsize_no_outer(win_T *wp, linenr_T lnum)
+linetabsize_no_outer(win_T *wp, linenr_T lnum, bool no_trailing UNUSED)
 {
 #ifndef FEAT_PROP_POPUP
     return linetabsize(wp, lnum);
 #else
     chartabsize_T cts;
     char_u *line = ml_get_buf(wp->w_buffer, lnum, FALSE);
+    colnr_T len = ml_get_buf_len(wp->w_buffer, lnum);
 
     init_chartabsize_arg(&cts, wp, lnum, 0, line, line);
 
@@ -891,7 +894,8 @@ linetabsize_no_outer(win_T *wp, linenr_T lnum)
 	for (int read_idx = 0; read_idx < cts.cts_text_prop_count; read_idx++)
 	{
 	    textprop_T *tp = &cts.cts_text_props[read_idx];
-	    if (tp->tp_col != MAXCOL)
+	    if (tp->tp_col != MAXCOL
+		    && !(no_trailing && tp->tp_id < 0 && tp->tp_col > len))
 	    {
 		if (read_idx != write_idx)
 		    cts.cts_text_props[write_idx] = *tp;
@@ -915,7 +919,7 @@ linetabsize_no_outer(win_T *wp, linenr_T lnum)
     int
 linetabsize_no_outer_eol(win_T *wp, linenr_T lnum)
 {
-    return linetabsize_no_outer(wp, lnum)
+    return linetabsize_no_outer(wp, lnum, false)
 	+ ((wp->w_p_list && wp->w_lcs_chars.eol != NUL) ? 1 : 0);
 }
 

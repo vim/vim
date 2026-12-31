@@ -147,7 +147,8 @@ coladvance2(
 
 	    if ((addspaces || finetune) && !VIsual_active)
 	    {
-		curwin->w_curswant = linetabsize_no_outer(curwin, pos->lnum)
+		curwin->w_curswant = linetabsize_no_outer(curwin, pos->lnum,
+								false)
 								   + one_more;
 		if (curwin->w_curswant > 0)
 		    --curwin->w_curswant;
