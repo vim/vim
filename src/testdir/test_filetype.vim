@@ -2251,6 +2251,23 @@ func Test_mod_file()
   call assert_equal('rapid', &filetype)
   bwipe!
 
+  " RAPID module with trailing comment
+  call writefile(['MODULE Example ! comment'], 'Xfile.mod')
+  split Xfile.mod
+  call assert_equal('rapid', &filetype)
+  bwipe!
+
+  call writefile(['MODULE Example!comment'], 'Xfile.mod')
+  split Xfile.mod
+  call assert_equal('rapid', &filetype)
+  bwipe!
+
+  " Non-RAPID trailing text after module name
+  call writefile(['MODULE Example extra'], 'Xfile.mod')
+  split Xfile.mod
+  call assert_equal('modsim3', &filetype)
+  bwipe!
+
   " Modula-2 MODULE not start of line
   call writefile(['IMPLEMENTATION MODULE Module2Mod;'], 'Xfile.mod')
   split Xfile.mod
@@ -2399,6 +2416,17 @@ func Test_prg_file()
   bwipe!
   call delete('prgfile.PRG')
 
+  " RAPID module with trailing comment
+  call writefile(['MODULE Example ! comment'], 'prgfile.prg', 'D')
+  split prgfile.prg
+  call assert_equal('rapid', &filetype)
+  bwipe!
+
+  call writefile(['MODULE Example!comment'], 'prgfile.prg')
+  split prgfile.prg
+  call assert_equal('rapid', &filetype)
+  bwipe!
+
   filetype off
 endfunc
 
@@ -2517,6 +2545,17 @@ func Test_sys_file()
   call assert_equal('rapid', &filetype)
   bwipe!
   call delete('sysfile.SYS')
+
+  " RAPID module with trailing comment
+  call writefile(['MODULE Example ! comment'], 'sysfile.sys', 'D')
+  split sysfile.sys
+  call assert_equal('rapid', &filetype)
+  bwipe!
+
+  call writefile(['MODULE Example!comment'], 'sysfile.sys')
+  split sysfile.sys
+  call assert_equal('rapid', &filetype)
+  bwipe!
 
   filetype off
 endfunc

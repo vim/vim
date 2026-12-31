@@ -241,7 +241,7 @@ def IsRapid(sChkExt: string = ""): bool
     return getline(1) =~? '\v^%(EIO|MMC|MOC|PROC|SIO|SYS):CFG'
   endif
   # called from FTmod, FTprg or FTsys
-  return getline(nextnonblank(1)) =~? '\v^\s*%(\%{3}|module\s+\k+\s*%(\(|$))'
+  return getline(nextnonblank(1)) =~? '\v^\s*%(\%{3}|module\s+\k+\s*%(\(|\!|$))'
 enddef
 
 export def FTcfg()
