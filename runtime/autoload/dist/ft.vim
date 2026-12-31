@@ -3,7 +3,7 @@ vim9script
 # Vim functions for file type detection
 #
 # Maintainer:		The Vim Project <https://github.com/vim/vim>
-# Last Change:		2026 Dec 20
+# Last Change:		2026 Dec 31
 # Former Maintainer:	Bram Moolenaar <Bram@vim.org>
 
 # These functions are moved here from runtime/filetype.vim to make startup
@@ -351,7 +351,8 @@ enddef
 
 # Determines whether a *.h file is C, C++, Ch, or Objective-C/Objective-C++.
 export def FTheader()
-  if exists('g:filetype_h')
+  # Only allow c, ch, cpp, objc and objcpp as valid content for filetype_h
+  if exists('g:filetype_h') && match(g:filetype_h, '^\(c\(h\|pp\)\?\|objc\(pp\)\?\)$') >= 0
     execute $'setf {g:filetype_h}'
   elseif exists('g:c_syntax_for_h')
     setf c
