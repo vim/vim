@@ -301,6 +301,83 @@ func Test_termdebug_basic()
   %bw!
 endfunc
 
+function s:generate_fake_gdb(bin_name)
+  let lines =<< trim END
+    #include <signal.h>
+    #include <stdio.h>
+    #include <string.h>
+    #include <unistd.h>
+
+    int main(void)
+    {
+      char line[4096];
+
+      signal(SIGHUP, SIG_IGN);
+      puts("startupdone");
+      fflush(stdout);
+
+      while (fgets(line, sizeof(line), stdin) != NULL)
+      {
+        if (strstr(line, "new-ui mi ") != NULL)
+        {
+          puts("New UI allocated");
+          fflush(stdout);
+        }
+        else if (strcmp(line, "quit\n") == 0)
+        {
+          // Close the terminal but keep running, simulating the terminal
+          // disappearing before the debugger process exits.
+          close(0);
+          close(1);
+          close(2);
+          for (;;)
+            pause();
+        }
+      }
+      return 0;
+    }
+  END
+  call writefile(lines, a:bin_name .. '.c')
+  call system($'{g:GCC} -g -o {a:bin_name} {a:bin_name}.c')
+endfunction
+
+" Test for issue #21982: typing "quit" in the gdb terminal ends the
+" termdebug session, also when the terminal channel closes before the
+" debugger process exit is detected.
+func Test_termdebug_gdb_exit()
+  CheckRunVimInTerminal
+  let bin_name = 'XTD_gdb_exit'
+  let gdb_name = 'XTD_fakegdb'
+  call s:generate_files(bin_name)
+  call s:generate_fake_gdb(gdb_name)
+
+  let lines =<< trim END
+    edit XTD_gdb_exit.c
+    packadd termdebug
+    let g:termdebug_config = {'command': './XTD_fakegdb'}
+    augroup TermdebugGdbExitTest
+      autocmd!
+      autocmd User TermdebugStopPre call writefile(['stop'], 'XTD_gdb_exit_stop')
+    augroup END
+    Termdebug ./XTD_gdb_exit
+    call writefile(['started'], 'XTD_gdb_exit_started')
+  END
+  call writefile(lines, 'XTD_gdb_exit.vim', 'D')
+  let buf = RunVimInTerminal('-S XTD_gdb_exit.vim', {})
+  call WaitForAssert({-> assert_true(filereadable('XTD_gdb_exit_started'))})
+  call delete('XTD_gdb_exit_started')
+  call TermWait(buf, 100)
+
+  call term_sendkeys(buf, "quit\r")
+  call WaitForAssert({-> assert_true(filereadable('XTD_gdb_exit_stop'))}, 2000)
+
+  call delete('XTD_gdb_exit_stop')
+  call StopVimInTerminal(buf)
+  call s:cleanup_files(bin_name)
+  call s:cleanup_files(gdb_name)
+  %bw!
+endfunc
+
 func Test_termdebug_tbreak()
   let g:test_is_flaky = 1
   let bin_name = 'XTD_tbreak'
