@@ -3277,17 +3277,24 @@ get_last_insert_save(void)
 	s[--insert.length] = NUL;
 
     // Omit completion markers from the copy.  CTRL-A needs the original keys.
-    p = vim_strbyte(s, K_SPECIAL);
-    if (p == NULL)
-	return s;
-    for (q = p; *p != NUL; ++p)
+    p = s;
+    while ((p = vim_strbyte(p, K_SPECIAL)) != NULL)
     {
-	if (p[0] == K_SPECIAL && p[1] == KS_EXTRA && p[2] == KE_COMPL_MARKER)
-	    p += 2;
-	else
-	    *q++ = *p;
+	if (p[1] == KS_EXTRA && p[2] == KE_COMPL_MARKER)
+	    break;
+	++p;
     }
-    *q = NUL;
+    if (p != NULL)
+    {
+	for (q = p; *p != NUL; ++p)
+	{
+	    if (p[0] == K_SPECIAL && p[1] == KS_EXTRA && p[2] == KE_COMPL_MARKER)
+		p += 2;
+	    else
+		*q++ = *p;
+	}
+	*q = NUL;
+    }
     return s;
 }
 
