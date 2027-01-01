@@ -226,6 +226,12 @@ func Test_json_decode()
   call assert_fails('call json_decode("{[]:42}")', "E491:")
   call assert_fails('call json_decode("{1:1{")', "E491:")
 
+  " Test for issue #22310: nested integer keys must not overwrite outer keys.
+  call assert_equal({'-5': [{'11': {'0': 4}}]}, json_decode('{-5: [{11: {0: 4}}]}'))
+  call assert_fails('call json_decode(''{1: {2: 3}, 1: 4}'')', 'E938:')
+  call assert_equal({'1': {'2': 'a'}}, json_decode('{1: {2: "a"}}'))
+  call assert_equal({'2': 'x', '1': {'2': 'a'}}, json_decode('{2: "x", 1: {2: "a"}}'))
+
   call assert_fails('call json_decode("-")', "E491:")
   call assert_fails('call json_decode("-1x")', "E491:")
   call assert_fails('call json_decode("infinit")', "E491:")

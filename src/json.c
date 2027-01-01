@@ -1374,20 +1374,25 @@ item_end:
 		break;
 
 	    case JSON_OBJECT:
-		if (cur_item != NULL
-			&& dict_has_key(top_item->jd_tv.vval.v_dict,
-						(char *)top_item->jd_key))
-		{
-		    semsg(_(e_duplicate_key_in_json_str), top_item->jd_key);
-		    clear_tv(cur_item);
-		    retval = FAIL;
-		    goto theend;
-		}
-
 		if (cur_item != NULL)
 		{
-		    dictitem_T *di = dictitem_alloc(top_item->jd_key);
+		    dictitem_T *di;
 
+		    // A nested object may have reused key_buf.  Restore the
+		    // outer key before checking for duplicates and adding it.
+		    if (top_item->jd_key == key_buf)
+			top_item->jd_key = tv_get_string_buf_chk(
+						&top_item->jd_key_tv, key_buf);
+		    if (dict_has_key(top_item->jd_tv.vval.v_dict,
+						    (char *)top_item->jd_key))
+		    {
+			semsg(_(e_duplicate_key_in_json_str), top_item->jd_key);
+			clear_tv(cur_item);
+			retval = FAIL;
+			goto theend;
+		    }
+
+		    di = dictitem_alloc(top_item->jd_key);
 		    clear_tv(&top_item->jd_key_tv);
 		    if (di == NULL)
 		    {
