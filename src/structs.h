@@ -740,6 +740,7 @@ typedef struct
     int		cmdbufflen;	// length of cmdbuff
     int		cmdlen;		// number of chars in command line
     int		cmdpos;		// current cursor position
+    int		paste_end;	// byte position after the last bracketed paste
     int		cmdspos;	// cursor column on screen
     int		cmdfirstc;	// ':', '/', '?', '=', '>' or NUL
     int		cmdindent;	// number of spaces before cmdline
