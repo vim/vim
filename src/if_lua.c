@@ -137,6 +137,7 @@ static void luaV_call_lua_func_free(void *state);
 #  define luaL_checkany dll_luaL_checkany
 #  define luaL_checklstring dll_luaL_checklstring
 #  define luaL_checkinteger dll_luaL_checkinteger
+#  define luaL_checknumber dll_luaL_checknumber
 #  define luaL_optinteger dll_luaL_optinteger
 #  define luaL_checktype dll_luaL_checktype
 #  define luaL_error dll_luaL_error
@@ -242,6 +243,7 @@ int (*dll_luaL_typeerror) (lua_State *L, int narg, const char *tname);
 void (*dll_luaL_checkany) (lua_State *L, int narg);
 const char *(*dll_luaL_checklstring) (lua_State *L, int numArg, size_t *l);
 lua_Integer (*dll_luaL_checkinteger) (lua_State *L, int numArg);
+lua_Number (*dll_luaL_checknumber)(lua_State *L, int numArg);
 lua_Integer (*dll_luaL_optinteger) (lua_State *L, int nArg, lua_Integer def);
 void (*dll_luaL_checktype) (lua_State *L, int narg, int t);
 int (*dll_luaL_error) (lua_State *L, const char *fmt, ...);
@@ -369,6 +371,7 @@ static const luaV_Reg luaV_dll[] = {
     {"luaL_checkany", (luaV_function) &dll_luaL_checkany},
     {"luaL_checklstring", (luaV_function) &dll_luaL_checklstring},
     {"luaL_checkinteger", (luaV_function) &dll_luaL_checkinteger},
+    {"luaL_checknumber", (luaV_function) &dll_luaL_checknumber},
     {"luaL_optinteger", (luaV_function) &dll_luaL_optinteger},
     {"luaL_checktype", (luaV_function) &dll_luaL_checktype},
     {"luaL_error", (luaV_function) &dll_luaL_error},
