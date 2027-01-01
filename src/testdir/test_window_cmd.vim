@@ -1226,6 +1226,16 @@ func Test_window_only()
   call assert_fails('%close', 'E16:')
 endfunc
 
+func Test_window_only_WinClosed_closes_next()
+  split
+  split
+  split
+  let s:next = win_getid(3)
+  exe $'au WinClosed {win_getid(2)} ++once call win_execute(s:next, "close")'
+  only
+  call assert_equal(1, winnr('$'))
+endfunc
+
 " Test for errors with :wincmd
 func Test_wincmd_errors()
   call assert_fails('wincmd g', 'E474:')
