@@ -19,4 +19,4 @@ endif
 setlocal commentstring=//\ %s comments=sO:*\ -,mO:*\ \ ,exO:*/,s1:/*,mb:*,ex:*/,://
 
 " Let Vim know how to disable the plug-in.
-let b:undo_ftplugin = 'setlocal commentstring< comments<'
+let b:undo_ftplugin = (exists('b:undo_ftplugin') ? b:undo_ftplugin .. ' | ' : '') .. 'setlocal commentstring< comments<'

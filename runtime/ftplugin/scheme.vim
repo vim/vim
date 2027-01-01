@@ -22,7 +22,7 @@ setl define=^\\s*(def\\k*
 setl iskeyword=33,35-39,42-43,45-58,60-90,94,95,97-122,126
 setl formatoptions-=t
 
-let b:undo_ftplugin = 'setl lisp< comments< commentstring< define< iskeyword< formatoptions<'
+let s:undo_ftplugin = 'setl lisp< comments< commentstring< define< iskeyword< formatoptions<'
 
 setl lispwords+=case
 setl lispwords+=define
@@ -47,13 +47,15 @@ setl lispwords+=syntax-rules
 setl lispwords+=unless
 setl lispwords+=when
 
-let b:undo_ftplugin = b:undo_ftplugin . ' lispwords<'
+let s:undo_ftplugin = s:undo_ftplugin . ' lispwords<'
 
 let b:did_scheme_ftplugin = 1
 
 if exists('b:is_chicken') || exists('g:is_chicken')
   runtime! ftplugin/chicken.vim
 endif
+
+let b:undo_ftplugin = (exists('b:undo_ftplugin') ? b:undo_ftplugin .. ' | ' : '') .. s:undo_ftplugin
 
 unlet b:did_scheme_ftplugin
 let b:did_ftplugin = 1

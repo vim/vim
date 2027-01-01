@@ -19,7 +19,7 @@ if (has("gui_win32") || has("gui_gtk")) && !exists("b:browsefilter")
   else
     let b:browsefilter ..= "All Files (*)\t*\n"
   endif
-  let b:undo_ftplugin ..= " | unlet! b:browsefilter"
+  let b:undo_ftplugin = (exists('b:undo_ftplugin') ? b:undo_ftplugin .. ' | ' : '') .. "unlet! b:browsefilter"
 endif
 
 
