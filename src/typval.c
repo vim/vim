@@ -278,7 +278,7 @@ tv_get_bool_or_number_chk(
 	case VAR_OBJECT:
 	    {
 		if (varp->vval.v_object == NULL)
-		    emsg(_(e_using_object_as_string));
+		    emsg(_(e_using_object_as_number));
 		else
 		{
 		    class_T *cl = varp->vval.v_object->obj_class;
