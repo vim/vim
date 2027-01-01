@@ -1912,21 +1912,23 @@ get_term_entries(int *height, int *width)
 	}
     }
 
-    // tgetflag() returns 1 if the flag is present, 0 if not and
-    // possibly -1 if the flag doesn't exist.
-    if ((T_MS == NULL || T_MS == empty_option) && tgetflag("ms") > 0)
+    // tgetflag() returns TGETFLAG_TRUE if the flag is present and true,
+    // and something else (0 or -1) if not.  TGETFLAG_TRUE is normally 1,
+    // but configure may have found this system's tgetflag() uses 0 for
+    // true instead (some HP-UX 11 systems do).
+    if ((T_MS == NULL || T_MS == empty_option) && tgetflag("ms") == TGETFLAG_TRUE)
 	T_MS = (char_u *)"y";
-    if ((T_XS == NULL || T_XS == empty_option) && tgetflag("xs") > 0)
+    if ((T_XS == NULL || T_XS == empty_option) && tgetflag("xs") == TGETFLAG_TRUE)
 	T_XS = (char_u *)"y";
-    if ((T_XN == NULL || T_XN == empty_option) && tgetflag("xn") > 0)
+    if ((T_XN == NULL || T_XN == empty_option) && tgetflag("xn") == TGETFLAG_TRUE)
 	T_XN = (char_u *)"y";
-    if ((T_DB == NULL || T_DB == empty_option) && tgetflag("db") > 0)
+    if ((T_DB == NULL || T_DB == empty_option) && tgetflag("db") == TGETFLAG_TRUE)
 	T_DB = (char_u *)"y";
-    if ((T_DA == NULL || T_DA == empty_option) && tgetflag("da") > 0)
+    if ((T_DA == NULL || T_DA == empty_option) && tgetflag("da") == TGETFLAG_TRUE)
 	T_DA = (char_u *)"y";
-    if ((T_UT == NULL || T_UT == empty_option) && tgetflag("ut") > 0)
+    if ((T_UT == NULL || T_UT == empty_option) && tgetflag("ut") == TGETFLAG_TRUE)
 	T_UT = (char_u *)"y";
-    if ((T_XON == NULL || T_XON == empty_option) && tgetflag("xo") > 0)
+    if ((T_XON == NULL || T_XON == empty_option) && tgetflag("xo") == TGETFLAG_TRUE)
 	T_XON = (char_u *)"y";
 
     /*
