@@ -2184,8 +2184,16 @@ recover_names(
 
 	    for (int i = 0; i < num_files; ++i)
 	    {
-		concat_fnames(dir_name.string, dir_name.length,
-		    files[i], STRLEN(files[i]), TRUE, &name);
+		// glob() may return an absolute path (e.g. for 'directory'
+		// set to "/tmp"); don't prepend the directory again then.
+		if (vim_isAbsName(files[i]))
+		{
+		    name.string = vim_strsave(files[i]);
+		    name.length = name.string == NULL ? 0 : STRLEN(files[i]);
+		}
+		else
+		    concat_fnames(dir_name.string, dir_name.length,
+			files[i], STRLEN(files[i]), TRUE, &name);
 		if (name.string != NULL)
 		{
 		    list_append_string(ret_list, name.string, (int)name.length);
