@@ -366,6 +366,22 @@ func Test_cmdline_history_order()
   call delete('Xviminfo')
 endfunc
 
+" A Blob that is longer than a viminfo line is stored and read back.
+func Test_viminfo_long_blob()
+  let g:VI_LONG_BLOB = repeat(0z00FF0A0D, 1000)
+  let g:VI_EMPTY_BLOB = 0z
+  set viminfo='100,!,nXviminfo_blob
+  wviminfo! Xviminfo_blob
+  unlet g:VI_LONG_BLOB g:VI_EMPTY_BLOB
+  rviminfo! Xviminfo_blob
+  call assert_equal(repeat(0z00FF0A0D, 1000), g:VI_LONG_BLOB)
+  call assert_equal(0z, g:VI_EMPTY_BLOB)
+  call assert_equal(v:t_blob, type(g:VI_EMPTY_BLOB))
+  unlet g:VI_LONG_BLOB g:VI_EMPTY_BLOB
+  set viminfo&
+  call delete('Xviminfo_blob')
+endfunc
+
 func Test_viminfo_registers()
   call test_settime(8)
   call setreg('a', "eight", 'c')
