@@ -1,7 +1,7 @@
 " Vim syntax file
 " Language:	Fortran 2023 (and Fortran 2018, 2008, 2003, 95, 90, and 77)
-" Version:	(v114) 2026 November 01
-" Maintainers:	Ajit J. Thakkar <ajit@unb.ca>; <https://ajit.ext.unb.ca/>
+" Version:	(v115) 2027 January 01
+" Maintainer:	Ajit J. Thakkar <ajit@unb.ca>; <https://ajit.ext.unb.ca/>
 " Backup:       Joshua Hollett <j.hollett@uwinnipeg.ca>
 " Usage:	For instructions, do :help fortran-syntax from Vim
 " Credits:
@@ -67,21 +67,15 @@ endif
 syn case ignore
 
 if b:fortran_fixed_source == 1
-  syn match fortranConstructName	"^\s\{6,}\zs\a\w*\ze\s*:"
+  syn match fortranConstructName	display "^\s\{6,}\zs\a\w*\ze\s*:"
 else
-  syn match fortranConstructName	"^\s*\zs\a\w*\ze\s*:"
+  syn match fortranConstructName	display "^\s*\zs\a\w*\ze\s*:"
 endif
-syn match fortranConstructName          "\%(\<end\s*do\s\+\)\@11<=\a\w*"
-syn match fortranConstructName          "\%(\<end\s*if\s\+\)\@11<=\a\w*"
-syn match fortranConstructName          "\%(\<end\s*select\s\+\)\@15<=\a\w*"
-syn match fortranConstructName          "\%(\<end\s*where\s\+\)\@14<=\a\w*"
-syn match fortranConstructName          "\%(\<end\s*block\s\+\)\@14<=\a\w*"
-syn match fortranConstructName          "\%(\<\%(exit\|cycle\)\s\+\)\@11<=\a\w*"
-syn match fortranConstructName          "\%(\<end\s*forall\s\+\)\@15<=\a\w*\>"
-syn match fortranConstructName          "\%(\<end\s*critical\s\+\)\@17<=\a\w*\>"
-syn match fortranConstructName          "\%(\<end\s*associate\s\+\)\@18<=\a\w*\>"
+syn match fortranConstructName          display "\%(\<\%(end\s*\%(do\|if\)\|exit\|cycle\)\s\+\)\@11<=\a\w*\>"
+syn match fortranConstructName          display "\%(\<end\s*\%(select\|where\|block\|forall\)\s\+\)\@15<=\a\w*\>"
+syn match fortranConstructName          display "\%(\<end\s*\%(critical\|associate\)\s\+\)\@18<=\a\w*\>"
 
-syn match fortranUnitName               "\%(\<\%(end\s*\)\?\%(subroutine\|function\|module\|program\|submodule\)\s\+\)\@12<=\a\w*"
+syn match fortranUnitName               display "\%(\<\%(end\s*\)\?\%(subroutine\|function\|module\|program\|submodule\)\s\+\)\@12<=\a\w*"
 syn match fortranUnitHeader             "\<end\>\ze\s*\%(!.*\)\?$"
 
 syn keyword fortranIntrinsic	abs acos aimag aint anint asin atan atan2 cmplx conjg cos cosh exp ichar int log log10 nint sin sinh sqrt tan tanh
@@ -127,7 +121,7 @@ syn keyword fortranType         generic final enumerator import classof typeof t
 syn keyword fortranType 	ieee_flag_type ieee_modes_type ieee_status_type ieee_class_type ieee_round_type ieee_features_type
 syn keyword fortranType         c_ptr c_funptr elemental pure impure recursive non_recursive simple
 syn match fortranType           "^\s*\%(implicit\s\+\)\?\%(real\|double\s*precision\|integer\|logical\|complex\|character\|type\)\>"
-syn match fortranTypeOb         "^\s*\%(character\s*\)\@15<=\*"
+syn match fortranTypeOb         display "^\s*\%(character\s*\)\@15<=\*"
 syn match fortranType           "^\s*\zsimplicit\s\+none\>"
 syn match fortranType           "\<class\>"
 syn match fortranType           "\%(\<type\s\+is\s\+[(]\s*\)\@15<=\%(real\|double\s*precision\|integer\|logical\|complex\|character\)\>"
@@ -142,13 +136,13 @@ syn match fortranTypeR  	display "\<double\s\+complex\>"
 syn keyword fortranAttribute    abstract allocatable bind codimension contiguous deferred dimension extends
 syn keyword fortranAttribute    external intrinsic non_intrinsic non_overridable nopass optional parameter pass
 syn keyword fortranAttribute    pointer private protected public save sequence target value volatile
-syn match fortranAttribute      "\<asynchronous\>\ze\s*\%(::\|,\|(\)"
-syn match fortranAttribute      "\<intent\s*(\s*\%(in\s*out\|in\|out\)\s*)"
+syn match fortranAttribute      display "\<asynchronous\>\ze\s*\%(::\|,\|(\)"
+syn match fortranAttribute      display "\<intent\s*(\s*\%(in\s*out\|in\|out\)\s*)"
 
 syn keyword fortranUnitHeader	result operator assignment
 syn match fortranUnitHeader     "\<\%(end\s*\)\?\%(subroutine\|function\|module\|program\|submodule\)\>"
 syn match fortranBlock          "\<\%(end\s*\)\?\%(block\|critical\|associate\)\>"
-syn match fortranCalled		"\<\%(\(call\|use\)\s\+\)\@7<=\a\w*"
+syn match fortranCalled		display "\<\%(\(call\|use\)\s\+\)\@7<=\a\w*"
 syn match fortranRepeat		"\<do\>"
 syn keyword fortranRepeat       concurrent
 syn keyword fortranRepeatR	while
@@ -162,14 +156,12 @@ syn keyword fortranTodo		contained bug check debug fix fixme note todo
 syn region fortranParen transparent start="(" end=")" contains=ALLBUT,fortranParenError,@fortranCommentGroup,cIncluded,@spell
 syn match  fortranParenError   ")"
 
-syn match fortranOperator	"\.\s*n\?eqv\s*\."
-syn match fortranOperator	"\.\s*\%(and\|or\|not\)\s*\."
-syn match fortranOperator	"\%(+\|-\|/\|\*\)"
-syn match fortranOperator	"\%(\%(>\|<\)=\?\|==\|/=\|=\)"
-syn match fortranOperator	"\%(%\|?\|=>\)"
-syn match fortranOperator       "\%([\|]\)"
-syn match fortranOperatorR	"\.\s*[gl][et]\s*\."
-syn match fortranOperatorR	"\.\s*\%(eq\|ne\)\s*\."
+syn match fortranOperator       display "[-+*%?|]"
+syn match fortranOperator       display "/=\?"
+syn match fortranOperator       display "[<>]=\?"
+syn match fortranOperator       display "=[=>]\?"
+syn match fortranOperator       display "\.\s*\%(n\?eqv\|and\|or\|not\)\s*\."
+syn match fortranOperatorR      display "\.\s*\%([gl][et]\|eq\|ne\)\s*\."
 
 syn keyword fortranReadWrite	print flush
 syn match fortranReadWrite	'\<\%(backspace\|close\|endfile\|inquire\|open\|read\|rewind\|wait\|write\)\ze\s*('
@@ -219,11 +211,12 @@ else
   syn match fortranLabelNumberOb	display	"^\s*\zs\d\{1,5}\ze *end\s*\%(do\|if\)\>\ze"
 endif
 " Numbers as targets
-syn match fortranTarget 	display	"\%(\<if\s*(.\+)\s*\)\@<=\%(\d\+\s*,\s*\)\{2}\d\+\>"
+syn match fortranTarget display
+      \ "\%(\d\+\s*,\s*\d\+\s*,\s*\d\+\>\)\@=\%(\<if\s*(.\+)\s*\)\@<=\%(\d\+\s*,\s*\)\{2}\d\+\>"
 syn match fortranTargetOb	display	"\%(\<do\s*,\?\s*\)\@11<=\d\+\>"
 syn match fortranTarget 	display	"\%(\<go\s*to\s*(\?\)\@11<=\%(\d\+\s*,\s*\)*\d\+\>"
 
-syn match fortranBoolean	"\.\s*\%(true\|false\)\s*\."
+syn match fortranBoolean	display	"\.\s*\%(true\|false\)\s*\."
 
 syn keyword fortranKeyword      call use only continue allocate deallocate nullify return cycle exit contains
 syn match fortranKeyword        "\<fail\s\+image\>"
@@ -234,15 +227,20 @@ syn match fortranKeywordOb  	"\<go\s*to\ze\s*(\d\+.*$"
 syn keyword fortranKeywordDel	pause
 syn match fortranKeywordDel	"assign\s*\d\+\s*to\s\+\a\w*"
 
-syn match fortranStringDel      display "[/(,] *\d\+H"
+syn match fortranStringDel      display "[,/(]\s*\d\+H"
 syn region fortranString 	start=+'+ end=+'+	contains=fortranLeftMargin,fortranContinueMark,fortranSerialNumber
 syn region fortranString	start=+"+ end=+"+	contains=fortranLeftMargin,fortranContinueMark,fortranSerialNumber
 
-syn match fortranSpecifier     	'\%(\%((\|,\|, *&\n\)\s*\)\@<=\%(access\|acquired_lock\|action\|advance\|asynchronous\|blank\|decimal\|delim\|direct\|encoding\|end\|eor\|err\)\ze\s*='
-syn match fortranSpecifier     	'\%(\%((\|,\|, *&\n\)\s*\)\@<=\%(errmsg\|exist\|file\|fmt\|form\|formatted\|id\|iolength\|iomsg\|iostat\|leading_zero\|mold\|name\|named\)\ze\s*='
-syn match fortranSpecifier     	'\%(\%((\|,\|, *&\n\)\s*\)\@<=\%(new_index\|newunit\|nextrec\|nml\|notify\|number\|opened\|pad\|pending\|pos\|position\|quiet\)\ze\s*='
-syn match fortranSpecifier     	'\%(\%((\|,\|, *&\n\)\s*\)\@<=\%(read\|readwrite\|rec\|recl\|round\|sequential\|sign\|size\)\ze\s*='
-syn match fortranSpecifier     	'\%(\%((\|,\|, *&\n\)\s*\)\@<=\%(source\|stat\|status\|stream\|team\|team_number\|unformatted\|unit\|until_count\|write\)\ze\s*='
+syn match fortranSpecifier
+      \ '\%(\<\%(access\|acquired_lock\|action\|advance\|asynchronous\|blank\|decimal\|delim\|direct\|encoding\|end\|eor\|err\)\s*=\)\@=\%(\%((\|,\|, *&\n\)\s*\)\@80<=\w\+'
+syn match fortranSpecifier
+      \ '\%(\<\%(errmsg\|exist\|file\|fmt\|form\|formatted\|id\|iolength\|iomsg\|iostat\|leading_zero\|mold\|name\|named\)\s*=\)\@=\%(\%((\|,\|, *&\n\)\s*\)\@80<=\w\+'
+syn match fortranSpecifier
+      \ '\%(\<\%(new_index\|newunit\|nextrec\|nml\|notify\|number\|opened\|pad\|pending\|pos\|position\|quiet\)\s*=\)\@=\%(\%((\|,\|, *&\n\)\s*\)\@80<=\w\+'
+syn match fortranSpecifier
+      \ '\%(\<\%(read\|readwrite\|rec\|recl\|round\|sequential\|sign\|size\)\s*=\)\@=\%(\%((\|,\|, *&\n\)\s*\)\@80<=\w\+'
+syn match fortranSpecifier
+      \ '\%(\<\%(source\|stat\|status\|stream\|team\|team_number\|unformatted\>unit\|until_count\|write\)\s*=\)\@=\%(\%((\|,\|, *&\n\)\s*\)\@80<=\w\+'
 syn match fortranSpecifier      "\%((\s*\)\@<=\%(un\)\?formatted\ze\s*)"
 syn match fortranSpecifier      "\%(local\|local_init\|reduce\|shared\)\ze\s*("
 syn match fortranSpecifier      "\<default\s*(\s*none\s*)"
@@ -268,10 +266,10 @@ syn match fortranImageControl   "\<notify\s\+wait\ze\s*("
 syn keyword fortranUnitHeaderOb	entry
 syn match fortranUnitHeaderOb	display "\<block\s*data\>"
 
-syn match fortranStorageClass           '\<\%(kind\|len\)\>\ze\s*='
-syn match fortranStorageClass           "^\s*data\>\ze\%(\s\+\a\)\@="
-syn match fortranStorageClassOb         "\<common\>\%(\s*\%(/\|\a\)\)\@="
-syn match fortranStorageClassOb         "\<equivalence\>\%(\s*(\)\@="
+syn match fortranStorageClass           display '\<\%(kind\|len\)\>\ze\s*='
+syn match fortranStorageClass           display "^\s*data\>\ze\%(\s\+\a\)\@="
+syn match fortranStorageClassOb         display "\<common\>\%(\s*\%(/\|\a\)\)\@="
+syn match fortranStorageClassOb         display "\<equivalence\>\%(\s*(\)\@="
 
 syn keyword fortranConstant             c_null_char c_alert c_backspace c_form_feed c_new_line c_carriage_return c_horizontal_tab c_vertical_tab c_ptrdiff_t
 syn keyword fortranConstant             c_int c_short c_long c_long_long c_signed_char c_size_t c_int8_t c_int16_t c_int32_t c_int64_t c_int_least8_t c_int_least16_t c_int_least32_t c_int_least64_t c_int_fast8_t c_int_fast16_t c_int_fast32_t c_int_fast64_t c_intmax_t C_intptr_t c_float c_double c_long_double c_float_complex c_double_complex c_long_double_complex c_bool c_char c_null_ptr c_null_funptr
@@ -284,7 +282,7 @@ syn keyword fortranConstant             ieee_other_value ieee_negative_denormal 
 syn keyword fortranConstant             ieee_positive_subnormal ieee_nearest ieee_to_zero ieee_up ieee_down ieee_away ieee_other ieee_datatype
 syn keyword fortranConstant             ieee_denormal ieee_divide ieee_halting ieee_inexact_flag ieee_inf ieee_invalid_flag ieee_nan
 syn keyword fortranConstant             ieee_rounding ieee_sqrt ieee_subnormal ieee_underflow_flag
-syn match fortranConstant	        "\.\s*nil\s*\."
+syn match fortranConstant	        display	"\.\s*nil\s*\."
 
 " CUDA Fortran
 if exists("fortran_CUDA")
