@@ -4,13 +4,14 @@
 " URL:		 http://www.ccs.neu.edu/~dorai/vimplugins/vimplugins.html
 " Last Change:   Apr 2, 2003
 "                2023 Aug 28 by Vim Project (undo_ftplugin)
+"                2026 Dec 29 by Vim Project (runtime!)
 
 " Only do this when not done yet for this buffer
 if exists("b:did_ftplugin")
   finish
 endif
 
-run ftplugin/lisp.vim
+runtime! ftplugin/art.vim ftplugin/art*.vim ftplugin/art/*.vim
 
 setl lw-=if
 setl lw+=def-art-fun,deffacts,defglobal,defrule,defschema,for,schema,while
