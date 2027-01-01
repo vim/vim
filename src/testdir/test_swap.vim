@@ -570,3 +570,27 @@ func Test_no_swap_file()
 endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab
+
+func Test_swapfilelist_absolute_directory()
+  " swapfilelist() must not prepend 'directory' again when glob() already
+  " returns an absolute path.
+  let dir = getcwd() .. '/Xswapabs'
+  call mkdir(dir)
+  exe 'set directory=' .. fnameescape(dir)
+  new Xswapabsfile
+  call setline(1, 'text')
+  w
+
+  let found = 0
+  for name in swapfilelist()
+    if name =~ 'Xswapabsfile'
+      let found += 1
+      call assert_equal(fnamemodify(s:swapname(), ':p'), fnamemodify(name, ':p'))
+    endif
+  endfor
+  call assert_equal(1, found, 'not found in ' .. string(swapfilelist()))
+
+  %bdelete!
+  set directory&
+  call delete(dir, 'rf')
+endfunc
