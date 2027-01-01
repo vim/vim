@@ -19,7 +19,7 @@ set cpo&vim
 if get(g:, 'rustc_makeprg_no_percent', 0)
     CompilerSet makeprg=rustc
 else
-    CompilerSet makeprg=rustc\ \%:S
+    CompilerSet makeprg=rustc\ %:S
 endif
 
 " New errorformat (after nightly 2016/08/10)
