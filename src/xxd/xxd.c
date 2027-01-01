@@ -225,7 +225,7 @@ char osver[] = "";
 #define LLEN \
     (39            /* addr: ⌈log10(ULONG_MAX)⌉ if "-d" flag given. We assume ULONG_MAX = 2**128 */ \
     + 2            /* ": " */ \
-    + 13 * COLS    /* hex dump with colors */ \
+    + 19 * COLS    /* hex/bits dump with colors */ \
     + (COLS - 1)   /* whitespace between groups if "-g1" option given and "-c" maxed out */ \
     + 2            /* whitespace */ \
     + 12 * COLS    /* ASCII dump with colors */ \
