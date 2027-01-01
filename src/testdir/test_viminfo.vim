@@ -631,6 +631,9 @@ func Test_viminfo_bad_syntax()
   call add(lines, '|1,"x\') " trailing backslash
   call add(lines, '|1,,,,') "trailing comma
   call add(lines, '|1,>234') " trailing continuation line
+  call add(lines, '|1,"x\') " trailing backslash
+  " trailing backslash at the end of a line that fills the read buffer
+  call add(lines, '|1,"' .. repeat('x', 506) .. '\')
   call writefile(lines, 'Xviminfo', 'D')
   rviminfo Xviminfo
 
