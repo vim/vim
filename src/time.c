@@ -501,6 +501,8 @@ timer_callback(timer_T *timer)
 {
     typval_T	rettv;
     typval_T	argv[2];
+    int		save_textlock;
+    int		save_ex_normal_lock;
 
 #  ifdef FEAT_EVAL
     if (ch_log_active())
@@ -517,7 +519,16 @@ timer_callback(timer_T *timer)
     argv[1].v_type = VAR_UNKNOWN;
 
     rettv.v_type = VAR_UNKNOWN;
+    // A timer can fire while an <expr> mapping is evaluating.  That mapping
+    // sets textlock, but the callback is unrelated and must still be able to
+    // change text.
+    save_textlock = textlock;
+    save_ex_normal_lock = ex_normal_lock;
+    textlock = 0;
+    ex_normal_lock = 0;
     call_callback(&timer->tr_callback, -1, &rettv, 1, argv);
+    textlock = save_textlock;
+    ex_normal_lock = save_ex_normal_lock;
     clear_tv(&rettv);
 
 #  ifdef FEAT_EVAL

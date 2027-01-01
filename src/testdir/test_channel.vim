@@ -3354,4 +3354,35 @@ func Test_term_start_cb_raw_chunk()
   unlet g:Ch_msgs
 endfunc
 
+func Test_expr_map_does_not_lock_job_callback()
+  new
+  let g:job_err = 'NO_CALLBACK'
+  func JobAppend(chan, msg)
+    try
+      call append('$', a:msg)
+      let g:job_err = ''
+    catch
+      let g:job_err = v:exception
+    endtry
+  endfunc
+  func ExprWaitJob()
+    let job = job_start(s:python .. " -c \"print('from job')\"",
+	  \ {'out_cb': 'JobAppend'})
+    let slept = WaitFor({-> g:job_err !=# 'NO_CALLBACK'}, 2000)
+    call assert_true(slept >= 0)
+    call job_stop(job)
+    return ''
+  endfunc
+  nnoremap <expr> B ExprWaitJob()
+  call feedkeys('B', 'xt')
+  call assert_equal('', g:job_err)
+  call assert_equal('from job', getline('$'))
+
+  nunmap B
+  delfunc ExprWaitJob
+  delfunc JobAppend
+  unlet g:job_err
+  bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab

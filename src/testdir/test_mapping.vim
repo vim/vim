@@ -1994,5 +1994,63 @@ func Test_mapclear_while_listing()
   call StopVimInTerminal(buf)
 endfunc
 
+func Test_expr_map_does_not_lock_timer_callback()
+  CheckFeature timers
+
+  new
+  let g:timer_err = 'NO_CALLBACK'
+  func TimerAppend(timer)
+    try
+      call append('$', 'from timer')
+      let g:timer_err = ''
+    catch
+      let g:timer_err = v:exception
+    endtry
+  endfunc
+  func ExprWait()
+    call timer_start(10, 'TimerAppend')
+    sleep 100m
+    " The mapping itself must still be forbidden from changing text.
+    call assert_fails('call append("$", "from mapping")', 'E565:')
+    return ''
+  endfunc
+  nnoremap <expr> B ExprWait()
+  call feedkeys('B', 'xt')
+  call assert_equal('', g:timer_err)
+  call assert_equal('from timer', getline('$'))
+
+  nunmap B
+  delfunc ExprWait
+  delfunc TimerAppend
+  unlet g:timer_err
+  bwipe!
+endfunc
+
+func Test_expr_map_issue_22394()
+  CheckFeature timers
+  CheckRunVimInTerminal
+
+  " Reproduces the report: a timer fires while an <expr> mapping waits in
+  " getchar().
+  let lines =<< trim END
+      vim9script
+      def BuggyVim(): string
+	var c = getchar()
+	return ''
+      enddef
+      def TheOutput(timer: number)
+	append('$', 'hello')
+      enddef
+      nnoremap <expr> B BuggyVim()
+      timer_start(0, 'TheOutput')
+      feedkeys('B')
+  END
+  call writefile(lines, 'Xexprtimer', 'D')
+  let buf = RunVimInTerminal('-S Xexprtimer', {'rows': 8})
+  call WaitForAssert({-> assert_equal('hello', term_getline(buf, 2))})
+  call term_sendkeys(buf, 'x')
+  call StopVimInTerminal(buf)
+endfunc
+
 
 " vim: shiftwidth=2 sts=2 expandtab
