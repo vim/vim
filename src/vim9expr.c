@@ -401,6 +401,14 @@ compile_class_object_index(cctx_T *cctx, char_u **arg, type_T *type)
 	return FAIL;
     }
 
+    // A class whose definition failed cannot be used.  An object created
+    // before the failure can still be used.
+    if (type->tt_type == VAR_CLASS && IS_INCOMPLETE(cl))
+    {
+	semsg(_(e_cannot_use_str_definition_failed), cl->class_name.string);
+	return FAIL;
+    }
+
     ++*arg;
     char_u *name = *arg;
     char_u *name_end = find_name_end(name, NULL, NULL, FNE_CHECK_START);

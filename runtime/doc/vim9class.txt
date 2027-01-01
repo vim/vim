@@ -1,4 +1,4 @@
-*vim9class.txt*	For Vim version 9.2.  Last change: 2026 Nov 30
+*vim9class.txt*	For Vim version 9.2.  Last change: 2026 Dec 20
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -644,6 +644,12 @@ Each variable and method name can be used only once.  It is not possible to
 define a method with the same name and different type of arguments.  It is not
 possible to use a public and protected member variable with the same name.  An
 object variable name used in a super class cannot be reused in a child class.
+
+							*E1441*
+When defining a class or interface fails, its name remains defined, but it
+cannot be used: extending or implementing it, creating an object of it and
+using its class variables and class methods gives an error.  An object that
+was created before the definition failed can still be used.
 
 Object Variable Initialization ~
 
