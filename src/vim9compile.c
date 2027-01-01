@@ -4223,6 +4223,35 @@ compile_dfunc_cctx_init(
 }
 
 /*
+ * Generate instructions for the initializer of object variable "m", an
+ * expression or a heredoc.  The value is left on the stack.
+ */
+    static int
+compile_member_init(ocmember_T *m, cctx_T *cctx)
+{
+    if (m->ocm_flags & OCMFLAG_HEREDOC)
+    {
+	list_T *l = heredoc_get_from_string(m->ocm_init, cctx);
+
+	// On success "l" is empty, the List is created at runtime.
+	if (l == NULL)
+	    return FAIL;
+	list_free(l);
+	return OK;
+    }
+
+    char_u *expr = m->ocm_init;
+    if (compile_expr0(&expr, cctx) == FAIL)
+	return FAIL;
+    if (!ends_excmd2(m->ocm_init, expr))
+    {
+	semsg(_(e_trailing_characters_str), expr);
+	return FAIL;
+    }
+    return OK;
+}
+
+/*
  * For an object constructor, generate instruction to setup "this" (the first
  * local variable) and to initialize the object variables.
  */
@@ -4244,7 +4273,6 @@ obj_constructor_prologue(ufunc_T *ufunc, cctx_T *cctx)
 
 	if (m->ocm_init != NULL)
 	{
-	    char_u	*expr = m->ocm_init;
 	    sctx_T	save_current_sctx;
 	    int		change_sctx = FALSE;
 
@@ -4262,7 +4290,7 @@ obj_constructor_prologue(ufunc_T *ufunc, cctx_T *cctx)
 		generate_SCRIPTCTX_SET(cctx, current_sctx);
 	    }
 
-	    int r = compile_expr0(&expr, cctx);
+	    int r = compile_member_init(m, cctx);
 
 	    if (change_sctx)
 	    {
@@ -4273,12 +4301,6 @@ obj_constructor_prologue(ufunc_T *ufunc, cctx_T *cctx)
 
 	    if (r == FAIL)
 		return FAIL;
-
-	    if (!ends_excmd2(m->ocm_init, expr))
-	    {
-		semsg(_(e_trailing_characters_str), expr);
-		return FAIL;
-	    }
 
 	    type_T	*type = get_type_on_stack(cctx, 0);
 	    if (m->ocm_type->tt_type == VAR_ANY

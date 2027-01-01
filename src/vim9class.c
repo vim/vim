@@ -54,15 +54,149 @@ class_cleared(class_T *cl)
 }
 
 /*
+ * Return TRUE if the heredoc options in "cmd", the text after "=<<", include
+ * "eval".
+ */
+    static int
+heredoc_has_eval(char_u *cmd)
+{
+    char_u	*p = skipwhite(cmd);
+
+    for (;;)
+    {
+	if (STRNCMP(p, "eval", 4) == 0 && IS_WHITE_OR_NUL(p[4]))
+	    return TRUE;
+	if (STRNCMP(p, "trim", 4) != 0 || !IS_WHITE_OR_NUL(p[4]))
+	    return FALSE;
+	p = skipwhite(p + 4);
+    }
+}
+
+/*
+ * Return TRUE if "line" is "END" followed by "xcount" times 'X'.
+ */
+    static int
+is_member_heredoc_marker(char_u *line, int xcount)
+{
+    if (STRNCMP(line, "END", 3) != 0)
+	return FALSE;
+    for (int i = 0; i < xcount; ++i)
+	if (line[3 + i] != 'X')
+	    return FALSE;
+    return line[3 + xcount] == NUL;
+}
+
+/*
+ * Return the number of 'X' characters to append to "END" to get a marker that
+ * is not one of the lines in "l".  After trimming a line may be equal to the
+ * original marker.
+ */
+    static int
+get_member_heredoc_xcount(list_T *l)
+{
+    listitem_T	*li;
+    int		xcount = 0;
+
+    for (;;)
+    {
+	FOR_ALL_LIST_ITEMS(l, li)
+	    if (is_member_heredoc_marker(tv_get_string(&li->li_tv), xcount))
+		break;
+	if (li == NULL)
+	    return xcount;
+	++xcount;
+    }
+}
+
+/*
+ * Make the whole heredoc from the lines in "l", in the form that
+ * heredoc_get_from_string() uses: "[eval] {marker}\n{line1}\n...\n{marker}".
+ * Returns the heredoc in allocated memory or NULL when out of memory.
+ */
+    static char_u *
+make_member_heredoc(list_T *l, int evalstr)
+{
+    listitem_T	*li;
+    int		marker_len = 3 + get_member_heredoc_xcount(l);
+    // "eval ", twice the marker, a NL after the first one and a NUL
+    size_t	len = STRLEN_LITERAL("eval ") + 2 * marker_len + 2;
+
+    FOR_ALL_LIST_ITEMS(l, li)
+	len += STRLEN(tv_get_string(&li->li_tv)) + 1;
+
+    char_u *text = alloc(len);
+    if (text == NULL)
+	return NULL;
+
+    char_u *p = text;
+    if (evalstr)
+    {
+	STRCPY(p, "eval ");
+	p += STRLEN_LITERAL("eval ");
+    }
+    char_u *marker = p;
+    mch_memmove(p, "END", 3);
+    vim_memset(p + 3, 'X', marker_len - 3);
+    p += marker_len;
+    *p++ = NL;
+    FOR_ALL_LIST_ITEMS(l, li)
+    {
+	STRCPY(p, tv_get_string(&li->li_tv));
+	p += STRLEN(p);
+	*p++ = NL;
+    }
+    mch_memmove(p, marker, marker_len);
+    p[marker_len] = NUL;
+    return text;
+}
+
+/*
+ * Get a heredoc that initializes an object or class variable.  "theline" is
+ * the line with the variable declaration and "cmd" points to just after
+ * "=<<".  The expressions in an "eval" heredoc are not evaluated here, that
+ * is done each time the variable is initialized.
+ * Returns the whole heredoc in allocated memory, see make_member_heredoc(),
+ * with the lines already trimmed and without "trim".  Returns NULL on
+ * failure.
+ */
+    static char_u *
+get_member_heredoc(exarg_T *eap, char_u *theline, char_u *cmd)
+{
+    // "trim" uses the indent of "*eap->cmdlinep".  Setting "eap->skip" keeps
+    // the expressions in an "eval" heredoc from being evaluated.
+    char_u	**save_cmdlinep = eap->cmdlinep;
+    int		save_skip = eap->skip;
+    linenr_T	save_lnum = SOURCING_LNUM;
+    int		evalstr = heredoc_has_eval(cmd);
+
+    eap->cmdlinep = &theline;
+    eap->skip = TRUE;
+    list_T *l = heredoc_get(eap, cmd, FALSE, FALSE);
+    eap->cmdlinep = save_cmdlinep;
+    eap->skip = save_skip;
+    // the initializer is at the declaration, not at the end marker
+    SOURCING_LNUM = save_lnum;
+    if (l == NULL)
+	return NULL;
+
+    char_u *text = make_member_heredoc(l, evalstr);
+    list_free(l);
+    return text;
+}
+
+/*
  * Parse a member declaration, both object and class member.
+ * "theline" is the whole line and "line" the line without the indent.
  * Returns OK or FAIL.  When OK then "varname_end" is set to just after the
  * variable name and "type_ret" is set to the declared or detected type.
  * "init_expr" is set to the initialisation expression (allocated), if there is
- * one.  For an interface "init_expr" is NULL.
+ * one.  For a heredoc it is set to the heredoc and "init_flags" is set.
+ * For an interface "init_expr" is NULL.
  */
     static int
 parse_member(
     exarg_T	*eap,
+    char_u	*theline,
     char_u	*line,
     char_u	*varname,
     int		has_public,	    // TRUE if "public" seen before "varname"
@@ -70,7 +204,8 @@ parse_member(
     int		*has_type,
     garray_T	*type_list,
     type_T	**type_ret,
-    char_u	**init_expr)
+    char_u	**init_expr,
+    int		*init_flags)
 {
     *varname_end = to_name_end(varname, FALSE);
     if (*varname == '_' && has_public)
@@ -115,7 +250,24 @@ parse_member(
 	return FAIL;
     }
 
-    if (*init_arg == '=')
+    if (init_arg[0] == '=' && init_arg[1] == '<' && init_arg[2] == '<')
+    {
+	// var varname =<< [trim] [eval] END
+	if (!VIM_ISWHITE(init_arg[-1]) || !IS_WHITE_OR_NUL(init_arg[3]))
+	{
+	    semsg(_(e_white_space_required_before_and_after_str_at_str),
+							"=<<", init_arg);
+	    return FAIL;
+	}
+	*init_expr = get_member_heredoc(eap, theline, init_arg + 3);
+	if (*init_expr == NULL)
+	    return FAIL;
+	*init_flags = OCMFLAG_HEREDOC;
+
+	if (type == NULL)
+	    type = &t_list_string;
+    }
+    else if (*init_arg == '=')
     {
 	evalarg_T evalarg;
 	char_u *expr_start, *expr_end;
@@ -162,6 +314,7 @@ parse_member(
 
 /*
  * Add a member to an object or a class.
+ * "init_flags" is OCMFLAG_HEREDOC when "init_expr" is a heredoc.
  * Returns OK when successful, "init_expr" will be consumed then.
  * Returns OK on success and FAIL on memory allocation failure (caller might
  * need to free "init_expr").
@@ -176,7 +329,8 @@ add_member(
     int		has_const,
     int		has_type,
     type_T	*type,
-    char_u	*init_expr)
+    char_u	*init_expr,
+    int		init_flags)
 {
     if (ga_grow(gap, 1) == FAIL)
 	return FAIL;
@@ -196,6 +350,7 @@ add_member(
 	m->ocm_flags |= OCMFLAG_CONST;
     if (has_type)
 	m->ocm_flags |= OCMFLAG_HAS_TYPE;
+    m->ocm_flags |= init_flags;
     m->ocm_type = type;
     if (init_expr != NULL)
     {
@@ -1456,6 +1611,27 @@ add_lookup_tables(class_T *cl, class_T *extends_cl, garray_T *objmethods_gap)
 }
 
 /*
+ * Evaluate the initializer of class variable "m", an expression or a heredoc.
+ * Returns the value in allocated memory, or NULL on failure.
+ */
+    static typval_T *
+eval_member_init(ocmember_T *m, exarg_T *eap)
+{
+    if (!(m->ocm_flags & OCMFLAG_HEREDOC))
+	return eval_expr(m->ocm_init, eap);
+
+    list_T *l = heredoc_get_from_string(m->ocm_init, NULL);
+    if (l == NULL)
+	return NULL;
+    typval_T *tv = ALLOC_CLEAR_ONE(typval_T);
+    if (tv == NULL)
+	list_free(l);
+    else
+	rettv_list_set(tv, l);
+    return tv;
+}
+
+/*
  * Add class members to a new class.  Allocate a typval for each class member
  * and initialize it.
  */
@@ -1477,7 +1653,7 @@ add_class_members(class_T *cl, exarg_T *eap, garray_T *type_list_gap)
 	    sctx_T	save_current_sctx = current_sctx;
 
 	    current_sctx = m->ocm_init_sctx;
-	    typval_T *etv = eval_expr(m->ocm_init, eap);
+	    typval_T *etv = eval_member_init(m, eap);
 	    current_sctx = save_current_sctx;
 	    if (etv == NULL)
 		return FAIL;
@@ -1941,7 +2117,7 @@ enum_parse_values(
 	if (initexpr_ga.ga_data == NULL
 		|| add_member(gap, eni_name_start, eni_name_end, FALSE,
 				TRUE, TRUE, TRUE, &en->class_object_type,
-				(char_u *)initexpr_ga.ga_data) == FAIL)
+				(char_u *)initexpr_ga.ga_data, 0) == FAIL)
 	{
 	    ga_clear(&initexpr_ga);
 	    break;
@@ -2038,7 +2214,7 @@ enum_add_values_member(
     if (init_expr == NULL)
 	goto done;
     rc = add_member(gap, varname, varname + 6, FALSE, FALSE, TRUE, TRUE, type,
-								    init_expr);
+								init_expr, 0);
     if (rc == FAIL)
 	vim_free(init_expr);
 
@@ -2395,12 +2571,12 @@ early_ret:
 	// All the enum classes have the name and ordinal object variables.
 	char_u *varname = (char_u *)"name";
 	if (add_member(&objmembers, varname, varname + 4, FALSE, FALSE, TRUE,
-		    TRUE, &t_string, NULL) == FAIL)
+		    TRUE, &t_string, NULL, 0) == FAIL)
 	    goto cleanup;
 
 	varname = (char_u *)"ordinal";
 	if (add_member(&objmembers, varname, varname + 7, FALSE, FALSE, TRUE,
-		    TRUE, &t_number, NULL) == FAIL)
+		    TRUE, &t_number, NULL, 0) == FAIL)
 	    goto cleanup;
     }
 
@@ -2653,6 +2829,7 @@ early_ret:
 	    char_u *varname_end = NULL;
 	    type_T *type = NULL;
 	    char_u *init_expr = NULL;
+	    int	    init_flags = 0;
 	    int	    has_type = FALSE;
 
 	    if (!eval_isnamec1(*p))
@@ -2672,9 +2849,9 @@ early_ret:
 		break;
 	    }
 
-	    if (parse_member(eap, line, varname, has_public,
+	    if (parse_member(eap, theline, line, varname, has_public,
 			  &varname_end, &has_type, &type_list, &type,
-			  !is_interface ? &init_expr: NULL) == FAIL)
+			  !is_interface ? &init_expr: NULL, &init_flags) == FAIL)
 		break;
 
 	    if (is_reserved_varname(varname, varname_end)
@@ -2686,7 +2863,7 @@ early_ret:
 	    }
 	    if (add_member(has_static ? &classmembers : &objmembers, varname,
 				varname_end, has_public, has_final, has_const,
-				has_type, type, init_expr) == FAIL)
+				has_type, type, init_expr, init_flags) == FAIL)
 	    {
 		vim_free(init_expr);
 		break;

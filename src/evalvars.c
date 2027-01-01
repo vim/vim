@@ -997,6 +997,31 @@ heredoc_get(exarg_T *eap, char_u *cmd, int script_get, int vim9compile)
 }
 
 /*
+ * Get a List from a whole heredoc in one string "text":
+ * "[eval] {marker}\n{line1}\n...\n{marker}", as stored for an object or class
+ * variable.  When "cctx" is not NULL instructions are generated instead, see
+ * heredoc_get().
+ * Returns NULL on failure.
+ */
+    list_T *
+heredoc_get_from_string(char_u *text, cctx_T *cctx)
+{
+    exarg_T	ea;
+    char_u	*empty = (char_u *)"";
+    char_u	*str = vim_strsave(text);	// heredoc_get() changes it
+    list_T	*l;
+
+    if (str == NULL)
+	return NULL;
+    CLEAR_FIELD(ea);
+    ea.cmdlinep = &empty;
+    ea.cookie = cctx;
+    l = heredoc_get(&ea, str, FALSE, cctx != NULL);
+    vim_free(str);
+    return l;
+}
+
+/*
  * Vim9 variable declaration:
  * ":var name"
  * ":var name: type"
