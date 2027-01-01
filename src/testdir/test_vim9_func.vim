@@ -1130,6 +1130,28 @@ def Test_nested_function()
   END
   v9.CheckScriptSuccess(lines)
 
+  # also for a global function
+  lines =<< trim END
+    vim9script
+    if true
+      var thecount = 0
+      def Test(): number
+        def g:TheGlobalFunc(): number
+          thecount += 1
+          return thecount
+        enddef
+        return g:TheGlobalFunc()
+      enddef
+      def Again(): number
+        return g:TheGlobalFunc()
+      enddef
+    endif
+    assert_equal(1, Test())
+    assert_equal(2, Again())
+  END
+  v9.CheckScriptSuccess(lines)
+  delfunc g:TheGlobalFunc
+
   # nested function with recursive call
   lines =<< trim END
       vim9script
