@@ -623,9 +623,9 @@ handle_viminfo_history(
 	    || vp[3].bv_type != BVAL_STRING)
 	return;
 
-    type = vp[0].bv_nr;
-    if (type >= HIST_COUNT)
+    if (vp[0].bv_nr < 0 || vp[0].bv_nr >= HIST_COUNT)
 	return;
+    type = (int)vp[0].bv_nr;
 
     if (viminfo_hisidx[type] >= viminfo_hislen[type])
 	return;
@@ -1840,7 +1840,7 @@ handle_viminfo_register(garray_T *values, int force)
     if (type != MCHAR && type != MLINE && type != MBLOCK)
 	return;
     linecount = vp[3].bv_nr;
-    if (values->ga_len < 6 + linecount)
+    if (linecount < 0 || linecount > values->ga_len - 6)
 	return;
     width = vp[4].bv_nr;
     if (width < 0)
