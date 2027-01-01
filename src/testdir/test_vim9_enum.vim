@@ -77,6 +77,13 @@ def Test_enum_parse()
   END
   v9.CheckSourceFailure(lines, 'E1065: Command cannot be shortened: endenu', 3)
 
+  # "endenum" must be present
+  lines =<< trim END
+    vim9script
+    enum Something
+  END
+  v9.CheckSourceFailure(lines, 'E1420: Missing :endenum', 3)
+
   # Only the complete word "endenum" should be recognized
   lines =<< trim END
     vim9script

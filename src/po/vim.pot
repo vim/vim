@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Vim\n"
 "Report-Msgid-Bugs-To: vim-dev@vim.org\n"
-"POT-Creation-Date: 2027-01-01 14:29+0000\n"
+"POT-Creation-Date: 2027-01-01 16:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8536,7 +8536,13 @@ msgstr ""
 msgid "E1419: Not a valid command in an Enum: %s"
 msgstr ""
 
+msgid "E1420: Missing :endclass"
+msgstr ""
+
 msgid "E1420: Missing :endenum"
+msgstr ""
+
+msgid "E1420: Missing :endinterface"
 msgstr ""
 
 #, c-format
