@@ -3653,6 +3653,38 @@ def Test_disassemble_class_function()
   unlet g:instr
 enddef
 
+" Disassemble instructions for an object variable initialized with a heredoc
+def Test_disassemble_member_heredoc()
+  var lines =<< trim END
+    vim9script
+    var val = 'a'
+    class A
+      var l: list<string> =<< trim eval TEXT
+        one
+        x{val}y
+      TEXT
+      def new()
+      enddef
+    endclass
+    g:instr = execute('disassemble A.new')
+  END
+  v9.CheckScriptSuccess(lines)
+  assert_match('new\_s*' ..
+        '\d NEW A size \d\+\_s*' ..
+        '\d PUSHS "one"\_s*' ..
+        '\d PUSHS "x"\_s*' ..
+        '\d LOADSCRIPT val-0 from .*\_s*' ..
+        '\d PUSHS "y"\_s*' ..
+        '\d CONCAT size 3\_s*' ..
+        '\d NEWLIST size 2\_s*' ..
+        '\d SETTYPE list<string>\_s*' ..
+        '\d STORE_THIS 0\_s*' ..
+        '\d RETURN object',
+        g:instr)
+
+  unlet g:instr
+enddef
+
 " Disassemble instructions for using an interface with static and regular member
 " variables.
 def Test_disassemble_interface_static_member()

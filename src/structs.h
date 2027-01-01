@@ -1679,6 +1679,7 @@ typedef enum {
 #define OCMFLAG_HAS_TYPE	0x01	// type specified explicitly
 #define OCMFLAG_FINAL		0x02	// "final" object/class member
 #define OCMFLAG_CONST		0x04	// "const" object/class member
+#define OCMFLAG_HEREDOC		0x10	// "ocm_init" is a heredoc
 
 /*
  * Object methods called by builtin functions (e.g. string(), empty(), etc.)
@@ -1699,7 +1700,8 @@ typedef struct {
     omacc_T	ocm_access;
     type_T	*ocm_type;
     int		ocm_flags;
-    char_u	*ocm_init;	// allocated
+    char_u	*ocm_init;	// allocated; with OCMFLAG_HEREDOC the heredoc
+				// for heredoc_get_from_string()
     sctx_T	ocm_init_sctx;	// script context of the initializer expression
 } ocmember_T;
 

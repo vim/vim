@@ -1,4 +1,4 @@
-*vim9class.txt*	For Vim version 9.2.  Last change: 2026 Nov 30
+*vim9class.txt*	For Vim version 9.2.  Last change: 2027 Jan 01
 
 
 		  VIM REFERENCE MANUAL	  by Bram Moolenaar
@@ -741,6 +741,16 @@ This specifies a list, but the item type is unknown.  Better use: >
 The initialization isn't needed, the list is empty by default.
 							*E1330*
 Some types cannot be used, such as "void", "null" and "v:none".
+
+An object or class variable can be initialized with a heredoc, see
+|:let-heredoc|.  Without a type the type is list<string>: >
+	var lines =<< trim END
+	  one
+	  two
+	END
+With "eval" the expressions in the heredoc are evaluated when the variable is
+initialized: for an object variable each time an object is created, for a
+class variable when the class is defined.
 
 Builtin Object Methods ~
                                                        *builtin-object-methods*

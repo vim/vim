@@ -1526,6 +1526,155 @@ def Test_class_object_member_inits()
   v9.CheckSourceFailure(lines, 'E1330: Invalid type used in variable declaration: void', 3)
 enddef
 
+" Test for initializing an object or class variable with a heredoc
+def Test_class_object_member_heredoc()
+  var lines =<< trim END
+    vim9script
+    var val = 'a'
+    class A
+      var l1: list<string> =<< trim TEXT
+        one
+          two
+        endclass
+      TEXT
+      var l2 =<< TEXT
+    x 'y' "z"
+    TEXT
+      public var l3: list<string> =<< trim eval TEXT
+        {val} {{x}}
+      TEXT
+      final l4: list<string> =<< trim TEXT
+      TEXT
+      const l5 =<< eval trim TEXT
+        {val}
+      TEXT
+      static var s1: list<string> =<< trim TEXT
+        three
+      TEXT
+      static var s2 =<< trim eval TEXT
+        {val}
+      TEXT
+      def Join(): string
+        return this.l2->join()
+      enddef
+    endclass
+    val = 'b'
+    var a = A.new()
+    assert_equal(['one', '  two', 'endclass'], a.l1)
+    assert_equal(['x ''y'' "z"'], a.l2)
+    assert_equal('x ''y'' "z"', a.Join())
+    assert_equal(['b {x}'], a.l3)
+    assert_equal([], a.l4)
+    assert_equal(['b'], a.l5)
+    assert_equal(['three'], A.s1)
+    assert_equal(['a'], A.s2)
+    assert_equal('list<string>', typename(a.l2))
+    assert_equal('list<string>', typename(A.s2))
+    assert_fails('a.l5[0] = "c"', 'E741:')
+    val = 'c'
+    assert_equal(['c {x}'], A.new().l3)
+
+    class B extends A
+    endclass
+    assert_equal(['one', '  two', 'endclass'], B.new().l1)
+  END
+  v9.CheckSourceSuccess(lines)
+
+  # heredoc in an enum
+  lines =<< trim END
+    vim9script
+    enum Color
+      Red,
+      Blue
+      var l: list<string> =<< trim TEXT
+        one
+      TEXT
+    endenum
+    assert_equal(['one'], Color.Blue.l)
+  END
+  v9.CheckSourceSuccess(lines)
+
+  # after "trim" a line can be equal to the marker
+  lines =<< trim END
+    vim9script
+    class A
+      var l =<< trim END
+          x
+        END
+        ENDX
+      END
+      static var s =<< trim eval END
+          {1 + 1}
+        END
+      END
+    endclass
+    assert_equal(['x', 'END', 'ENDX'], A.new().l)
+    assert_equal(['2', 'END'], A.s)
+  END
+  v9.CheckSourceSuccess(lines)
+
+  lines =<< trim END
+    vim9script
+    class A
+      var l: list<number> =<< trim TEXT
+        one
+      TEXT
+    endclass
+    var a = A.new()
+  END
+  v9.CheckSourceFailure(lines, 'E1382: Variable "l": type mismatch, expected list<number> but got list<string>', 1)
+
+  lines =<< trim END
+    vim9script
+    class A
+      var l =<<TEXT
+    one
+    TEXT
+    endclass
+  END
+  v9.CheckSourceFailure(lines, 'E1004: White space required before and after ''=<<'' at "=<<TEXT"', 3)
+
+  lines =<< trim END
+    vim9script
+    class A
+      var l =<< trim eval TEXT
+        {xyz}
+      TEXT
+    endclass
+    var a = A.new()
+  END
+  v9.CheckSourceFailure(lines, 'E1001: Variable not found: xyz', 1)
+
+  lines =<< trim END
+    vim9script
+    class A
+      static var l =<< trim eval TEXT
+        {xyz}
+      TEXT
+    endclass
+  END
+  v9.CheckSourceFailure(lines, 'E121: Undefined variable: xyz', 6)
+
+  lines =<< trim END
+    vim9script
+    class A
+      var l =<< trim TEXT
+        one
+    endclass
+  END
+  v9.CheckSourceFailure(lines, 'E990: Missing end marker ''TEXT''', 6)
+
+  lines =<< trim END
+    vim9script
+    interface I
+      var l =<< trim TEXT
+        one
+      TEXT
+    endinterface
+  END
+  v9.CheckSourceFailure(lines, 'E1344: Cannot initialize a variable in an interface', 3)
+enddef
+
 " Test for instance variable access
 def Test_instance_variable_access()
   var lines =<< trim END
