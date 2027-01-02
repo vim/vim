@@ -965,7 +965,7 @@ def Test_generic_funcref_string()
     var Fx = function('Fn<number>')
     Fx()
   END
-  v9.CheckSourceFailure(lines, 'E1560: Not a generic function:', 5)
+  v9.CheckSourceFailure(lines, 'E1560: Not a generic function:', 4)
 
   lines =<< trim END
     vim9script
@@ -1013,6 +1013,52 @@ def Test_generic_funcref_string()
   v9.CheckSourceFailure(lines, 'E1559: Type arguments missing for generic function', 5)
 enddef
 
+" function() and funcref() check the type arguments of a generic function the
+" same way, and return zero on error.
+def Test_generic_function_funcref_type_args_checked()
+  var lines =<< trim END
+    vim9script
+    def Foo<T>(x: T): T
+      return x
+    enddef
+    def Bar(x: number): number
+      return x
+    enddef
+    assert_fails('g:Fx = function("Foo<number, string>")', 'E1556: Too many types specified for generic function')
+    assert_fails('g:Fx = function("Foo<Unknown>")', 'E1010: Type not recognized: Unknown')
+    assert_fails('g:Fx = function("Bar<number>")', 'E1560: Not a generic function')
+    assert_fails('g:Fx = funcref("Foo<Unknown>")', 'E1010: Type not recognized: Unknown')
+    assert_fails('g:Fx = funcref("Bar<number>")', 'E1560: Not a generic function')
+    silent! g:P1 = funcref('Foo<number, string>')
+    assert_equal(0, g:P1)
+    silent! g:P2 = function('Foo<number, string>')
+    assert_equal(0, g:P2)
+    assert_false(exists('g:Fx'))
+    unlet g:P1 g:P2
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
+" function() and funcref() with a generic function name that is longer than
+" IObuff (the overflow was only detected with ASan).
+def Test_generic_function_long_name()
+  var lines =<< trim END
+    vim9script
+    def TestFunc<T>(x: T): T
+      return x
+    enddef
+    var name = 'TestFunc<tuple<' .. repeat('number, ', 150) .. 'number>>'
+    var t = list2tuple(range(151))
+    var F = function(name)
+    assert_match('_TestFunc<tuple<number, number, ', get(F, 'name'))
+    assert_true(strlen(get(F, 'name')) > 1100)
+    assert_equal(t, F(t))
+    var G = funcref(name)
+    assert_equal(t, G(t))
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " Test for calling a generic funcref from another function
 def Test_generic_funcref_string_from_another_function()
   var lines =<< trim END
@@ -1054,7 +1100,7 @@ def Test_generic_funcref_string_from_another_function()
     enddef
     Foo()
   END
-  v9.CheckSourceFailure(lines, 'E1556: Too many types specified for generic function', 2)
+  v9.CheckSourceFailure(lines, 'E1556: Too many types specified for generic function', 1)
 
   # Get a generic funcref specifying less type arguments
   lines =<< trim END
@@ -1067,7 +1113,7 @@ def Test_generic_funcref_string_from_another_function()
     enddef
     Foo()
   END
-  v9.CheckSourceFailure(lines, 'E1557: Not enough types specified for generic function', 2)
+  v9.CheckSourceFailure(lines, 'E1557: Not enough types specified for generic function', 1)
 
   # Get a generic funcref specifying an empty type argument list
   lines =<< trim END
@@ -1128,7 +1174,7 @@ def Test_generic_funcref_string_from_another_function()
     enddef
     Foo()
   END
-  v9.CheckSourceFailure(lines, 'E1560: Not a generic function:', 2)
+  v9.CheckSourceFailure(lines, 'E1560: Not a generic function:', 1)
 
   lines =<< trim END
     vim9script

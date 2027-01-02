@@ -5876,6 +5876,20 @@ common_function(typval_T *argvars, typval_T *rettv, int is_funcref)
 	int	dict_idx = 0;
 	int	arg_idx = 0;
 	list_T	*list = NULL;
+	ufunc_T	*generic_fp = NULL;
+
+	// Check the type arguments of a generic function, also for
+	// function(), which refers to the function by name.
+	if (start_bracket != NULL && trans_name != NULL)
+	{
+	    char_u  *p = start_bracket;
+
+	    generic_fp = find_func(trans_name, is_global);
+	    if (generic_fp != NULL
+		    && (generic_fp = eval_generic_func(generic_fp, s, &p))
+								      == NULL)
+		goto theend;
+	}
 
 	if (STRNCMP(s, "s:", 2) == 0 || STRNCMP(s, "<SID>", 5) == 0)
 	    // Expand s: and <SID> into <SNR>nr_, so that the function can
@@ -6002,10 +6016,8 @@ common_function(typval_T *argvars, typval_T *rettv, int is_funcref)
 		}
 		else if (is_funcref)
 		{
-		    pt->pt_func = find_func(trans_name, is_global);
-		    if (IS_GENERIC_FUNC(pt->pt_func) && start_bracket != NULL)
-			pt->pt_func = eval_generic_func(pt->pt_func, s,
-							&start_bracket);
+		    pt->pt_func = generic_fp != NULL ? generic_fp
+					   : find_func(trans_name, is_global);
 		    func_ptr_ref(pt->pt_func);
 		    vim_free(name);
 		}

@@ -7705,10 +7705,13 @@ func Test_function_long_generic_name()
     return
   endfunc
 
+  " TestFunc() is not generic, the type arguments give an error.  The
+  " function name longer than IObuff with a generic function is tested in
+  " Test_generic_function_long_name() in test_vim9_generics.vim.
   let name = 'TestFunc<' .. repeat('T', 1100) .. '>'
 
-  call function(name)
-  call funcref(name)
+  call assert_fails('call function(name)', 'E1560: Not a generic function:')
+  call assert_fails('call funcref(name)', 'E1560: Not a generic function:')
   delfunc TestFunc
 endfunc
 
