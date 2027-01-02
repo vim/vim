@@ -787,4 +787,48 @@ func Test_compiler_cppcheck_project_path()
   endtry
 endfunc
 
+func Test_compiler_tombi()
+  CheckUnix
+  CheckFeature quickfix
+  CheckExecutable sed
+
+  let save_path = $PATH
+  let save_rtp = &rtp
+  call mkdir('Xtombi/compiler', 'pR')
+  let lines =<< trim END
+    #!/bin/sh
+    if [ "$1" = --version ]; then
+      cat Xtombi/version
+    else
+      printf '  Error: \033[31mbad\033[0m\n  at example.toml:2:3\n'
+    fi
+  END
+  call writefile(lines, 'Xtombi/tombi')
+  call setfperm('Xtombi/tombi', 'rwx------')
+  new
+  try
+    let $PATH = getcwd() .. '/Xtombi:' .. $PATH
+    set rtp^=Xtombi
+    " Use separate scripts because the compiler caches the version.
+    let script = readfile('../../runtime/compiler/tombi.vim')
+    for [name, ver] in [['target', 'tombi 1.12.2 (aarch64-apple-darwin)'],
+          \ ['bare', '0.6.40'], ['old', 'tombi 0.6.39']]
+      call writefile([ver], 'Xtombi/version')
+      call writefile(script, 'Xtombi/compiler/X' .. name .. '.vim')
+      exe 'compiler X' .. name
+      if name == 'old'
+        silent make!
+        call assert_equal(['bad'], map(getqflist(), 'v:val.text'))
+      else
+        call assert_equal('env NO_COLOR=1 tombi lint', &l:makeprg, ver)
+      endif
+    endfor
+  finally
+    let $PATH = save_path
+    let &rtp = save_rtp
+    call setqflist([])
+    bwipe!
+  endtry
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
