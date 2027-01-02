@@ -3196,9 +3196,11 @@ set_context_for_expression(
 	    return;
 	}
     }
+    else if (cmdidx == CMD_call || cmdidx == CMD_defer)
+	xp->xp_context = EXPAND_FUNCTIONS;
     else
-	xp->xp_context = cmdidx == CMD_call ? EXPAND_FUNCTIONS
-							  : EXPAND_EXPRESSION;
+	xp->xp_context = EXPAND_EXPRESSION;
+
     while ((xp->xp_pattern = vim_strpbrk(arg,
 				  (char_u *)"\"'+-*/%.=!?~|&$([<>,#")) != NULL)
     {
