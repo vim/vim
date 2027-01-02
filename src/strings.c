@@ -198,6 +198,13 @@ vim_strsave_shellescape(char_u *string, int do_special, int do_newline)
 	    else
 		length += 3;		// ' => '\''
 	}
+	else if (powershell && enc_utf8)
+	{
+	    int c = utf_ptr2char(p);
+
+	    if (c >= 0x2018 && c <= 0x201b)
+		length += (unsigned)utf_ptr2len(p);
+	}
 	if ((*p == '\n' && (csh_like || do_newline))
 		|| (*p == '!' && (csh_like || do_special)))
 	{
@@ -259,6 +266,22 @@ vim_strsave_shellescape(char_u *string, int do_special, int do_newline)
 		}
 		++p;
 		continue;
+	    }
+	    else if (powershell && enc_utf8)
+	    {
+		int c = utf_ptr2char(p);
+
+		if (c >= 0x2018 && c <= 0x201b)
+		{
+		    size_t clen = (size_t)utf_ptr2len(p);
+
+		    memcpy(d, p, clen);
+		    d += clen;
+		    memcpy(d, p, clen);
+		    d += clen;
+		    p += clen;
+		    continue;
+		}
 	    }
 	    if ((*p == '\n' && (csh_like || do_newline))
 		    || (*p == '!' && (csh_like || do_special)))
