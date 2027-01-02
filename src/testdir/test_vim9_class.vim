@@ -853,7 +853,29 @@ def Test_object_not_set()
     enddef
     X()
   END
-  v9.CheckSourceFailure(lines, 'E1324: Using an Object as a String', 3)
+  v9.CheckSourceFailure(lines, 'E1320: Using an Object as a Number', 3)
+enddef
+
+" A null object used as a Number gives E1320, like a non-null object.
+def Test_null_object_as_number()
+  var lines =<< trim END
+    vim9script
+    class C
+    endclass
+    var n: C
+    var x = n + 1
+  END
+  v9.CheckSourceFailure(lines, 'E1320: Using an Object as a Number', 5)
+  lines =<< trim END
+    vim9script
+    var x = null_object + 1
+  END
+  v9.CheckSourceFailure(lines, 'E1320: Using an Object as a Number', 2)
+  lines =<< trim END
+    vim9script
+    sort([1, null_object], 'N')
+  END
+  v9.CheckSourceFailure(lines, 'E1320: Using an Object as a Number', 2)
 enddef
 
 " Null object assignment and comparison
