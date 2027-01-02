@@ -447,6 +447,48 @@ func Test_wundo_errors()
   bwipe!
 endfunc
 
+" Check that an undo file with an absurdly large ue_size does not crash
+" when the array for the lines cannot be allocated.
+func Test_undofile_corrupt_ue_size()
+  CheckLinux
+  CheckNotAsan
+  CheckNotValgrind
+  CheckFeature persistent_undo
+
+  call writefile(['one', 'two', 'three'], 'Xundofile.txt')
+  e Xundofile.txt
+  set undofile undodir=. undolevels=100
+  call setline(1, 'changed')
+  write
+  let undofile = undofile('Xundofile.txt')
+  bwipe!
+  set undofile& undodir& undolevels&
+
+  " The first entry starts with the magic bytes F5 18, followed by ue_top,
+  " ue_bot and ue_lcount (4 bytes each), then the 4 byte ue_size.
+  let contents = readfile(undofile, 'B')
+  let idx = 0
+  while idx < len(contents) - 1
+    if contents[idx] == 0xf5 && contents[idx + 1] == 0x18
+      break
+    endif
+    let idx += 1
+  endwhile
+  call assert_true(idx < len(contents) - 1, 'entry magic not found')
+  let contents[idx + 14 : idx + 17] = 0z7fffffff
+  call writefile(contents, undofile, 'D')
+
+  " Reading the corrupted undo file needs a fresh Vim with a limited address
+  " space, so that allocating the line array fails.
+  let cmd = 'ulimit -v 1200000; ' .. shellescape(v:progpath)
+        \ .. ' -u NONE -es -c "set undofile undodir=." -c "e Xundofile.txt" -c "qa!"'
+  call system(cmd)
+  call assert_equal(0, v:shell_error)
+
+  call delete(undofile)
+  call delete('Xundofile.txt')
+endfunc
+
 " Check that reading a truncated undo file doesn't hang.
 func Test_undofile_truncated()
   new
