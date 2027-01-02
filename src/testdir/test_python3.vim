@@ -4616,6 +4616,17 @@ func Test_python3_hidden_buf_mod_does_not_mess_up_display()
   exe bufnr . 'bwipe!'
 endfunc
 
+" Test for issue #22397: when two threads exit at the same time, Vim must not
+" delete the parent of its temp directory.
+func Test_python3_tempdir_thread_exit()
+  CheckUnix
+  CheckExecutable python3
+
+  let cmd = 'python3 test_tempdir_thread.py ' .. shellescape(GetVimProg())
+  let output = system(cmd)
+  call assert_equal(0, v:shell_error, output)
+endfunc
+
 " Test for an enum value and the enum values List in Python
 func Test_python3_enum()
   let lines =<< trim END
