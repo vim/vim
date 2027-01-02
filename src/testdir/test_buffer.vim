@@ -957,4 +957,26 @@ func Test_buffer_switch_to_name_with_percent()
   exe 'bwipe! ' .. bufnr
 endfunc
 
+" Test for a heap buffer overflow read in current_quote() when a Visual
+" selection is left active across a ":sbuffer" window switch
+func Test_sbuffer_visual_stale_pos()
+  set switchbuf=useopen
+  enew!
+  call setline(1, repeat('A', 20000))
+  split
+  enew!
+  call setline(1, "'x")
+  let bnr = bufnr('%')
+  wincmd p
+  call cursor(1, 20000)
+  normal! v0
+  execute 'sbuffer ' .. bnr
+  " Switching to the window with the other buffer must have stopped Visual
+  " mode, so the quote text object cannot index the line out of bounds.
+  call assert_equal('n', mode())
+  normal! i'
+  set switchbuf&
+  %bwipe!
+endfunc
+
 " vim: shiftwidth=2 sts=2 expandtab
