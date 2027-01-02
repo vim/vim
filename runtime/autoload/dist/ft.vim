@@ -2150,6 +2150,9 @@ const ft_from_ext = {
   "4th": "forth",
   # Reva Forth
   "frt": "reva",
+  # Fountain screenplay markup
+  "fountain": "fountain",
+  "spmd": "fountain",
   # Framescript
   "fsl": "framescript",
   # Func
