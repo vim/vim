@@ -18,8 +18,9 @@
 /*
  * When adding an Ex command:
  * 1. Add an entry in the table below.  Keep it sorted on the shortest
- *    version of the command name that works.  If it doesn't start with a
- *    lower case letter, add it at the end.
+ *    version of the command name that works.  The shortest version must not
+ *    be a valid :s{options}, :k{mark}, or :d[elete]{flags} form.  If it
+ *    doesn't start with a lower case letter, add it at the end.
  * 2. Run "make cmdidxs" to re-generate ex_cmdidxs.h.
  * 3. Add a "case: CMD_xxx" in the big switch in ex_docmd.c.
  * 4. Add an entry in the index for Ex commands at ":help ex-cmd-index".

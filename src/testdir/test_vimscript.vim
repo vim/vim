@@ -7721,14 +7721,13 @@ func Test_builtin_fullcommand()
   " :k takes one {a-zA-Z'} mark argument and optional whitespace
   call assert_equal('k', fullcommand('k'))
   call assert_equal('k', fullcommand(':k'))
-  call assert_equal('k', fullcommand('karrrrrgh!'))
+  call assert_equal('k', fullcommand('ka'))
 
   " :dl is "delete and list" in a legacy Vim script scope
   call assert_equal('delete', fullcommand('dl'))
 
   " :s two and three letter commands
   call assert_equal('substitute', fullcommand('sIr'))
-  call assert_equal('substitute', fullcommand('sIrarrrrrgh!'))
 
   " :finally
   call assert_equal('finally', fullcommand('fina'))

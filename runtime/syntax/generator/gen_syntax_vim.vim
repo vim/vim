@@ -155,7 +155,7 @@ function s:parse_vim_command(cmd)
 							\	|| (key ==# 'k' &&
 							\		lcmd[key][my].name[:idx] =~# '^k[a-zA-Z]$')
 							\	|| (key ==# 's' &&
-							\		lcmd[key][my].name[:idx] =~# '^s\%(c\%([^sr][^ip]\=\)\=$\|g\|i[^mlg]\=$\|I\|r[^e]\=$\)')
+							\		lcmd[key][my].name[:idx] =~# '^\%(\%(scr\%[iptnames]\|sign\=\|sil\%[ent]\|sre\%[wind]\)\>\)\@!s[cgiIr][cegiInrlp]*$')
 								let matched = 1
 								let omit_idx = idx + 1
 								break
