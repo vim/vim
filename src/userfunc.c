@@ -2482,7 +2482,6 @@ func_requires_g_prefix(ufunc_T *ufunc)
 {
     return func_is_global(ufunc)
 	    && (ufunc->uf_flags & FC_LAMBDA) == 0
-	    && !IS_GENERIC_FUNC(ufunc)
 	    && vim_strchr(ufunc->uf_name, AUTOLOAD_CHAR) == NULL
 	    && !SAFE_isdigit(ufunc->uf_name[0]);
 }

@@ -1837,6 +1837,31 @@ def Test_generic_vim9_lambda()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" A global generic function must be used with "g:"
+def Test_generic_global_func_needs_g_prefix()
+  var lines =<< trim END
+    vim9script
+    def g:GenG<T>(x: T): T
+      return x
+    enddef
+    var F = g:GenG<number>
+    assert_equal([1, 2, 3, 4], [F(1), function('g:GenG<number>')(2),
+          funcref('g:GenG<number>')(3), call('g:GenG<number>', [4])])
+    def Fn(): list<number>
+      var G = g:GenG<number>
+      return [G(5), g:GenG<number>(6)]
+    enddef
+    assert_equal([5, 6], Fn())
+    assert_fails('GenG<number>(1)', 'E1558: Unknown generic function: GenG')
+    def NoPrefix()
+      GenG<number>(1)
+    enddef
+    assert_fails('NoPrefix()', 'E117: Unknown function: GenG')
+    delfunction g:GenG
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " Test for using a generic type in a nested def function
 def Test_generic_nested_def()
   var lines =<< trim END
