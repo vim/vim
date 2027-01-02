@@ -4607,6 +4607,34 @@ def Test_generic_method_in_object_member_init_expr()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" A type variable in object<T> in the arguments and the return type of a
+" generic function or method
+def Test_generic_object_type_var_in_signature()
+  var lines =<< trim END
+    vim9script
+    class A
+      var x = 1
+    endclass
+    class B extends A
+    endclass
+    def G<T>(o: object<T>): object<T>
+      return o
+    enddef
+    assert_equal('object<B>', typename(G<A>(B.new())))
+    def H<T>(l: list<object<T>>): number
+      return len(l)
+    enddef
+    assert_equal(1, H<A>([A.new()]))
+    class K
+      def M<T>(o: object<T>): number
+        return o.x
+      enddef
+    endclass
+    assert_equal(1, K.new().M<A>(A.new()))
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " Test for using generic type variables in the enum constructor
 def Test_generic_enum_constructor()
   var lines =<< trim END
