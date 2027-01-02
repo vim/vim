@@ -110,6 +110,7 @@ static int	dont_sync_undo = FALSE;	// CTRL-G U prevents syncing undo for
     do {					\
 	update_screen(UPD_VALID);  /* Show char (deletion) immediately */ \
 	out_flush();				\
+	skip_cindent = TRUE;			\
 	ins_compl_enable_autocomplete();	\
 	ins_compl_arm_autostart();		\
 	if (!ins_compl_arm_autocomplete_delay())\
@@ -463,6 +464,9 @@ edit(
 	else
 	    revins_legal = 0;
 #endif
+	// no reindent at the loop end once autocomplete was triggered
+	int skip_cindent = FALSE;
+
 	if (arrow_used)	    // don't repeat insert when arrow key used
 	    count = 0;
 
@@ -646,7 +650,10 @@ edit(
 			// Defer until the delay expires (K_COMPLETE_DELAY), or
 			// trigger now when no delay is in effect.
 			if (!ins_compl_arm_autocomplete_delay())
+			{
+			    skip_cindent = TRUE;
 			    goto docomplete;
+			}
 		    }
 		}
 	    }
@@ -1223,6 +1230,7 @@ doESCkey:
 	    c = char_before_cursor();
 	    if (!vim_isprintc(c))
 		break;
+	    skip_cindent = TRUE;
 	    // The completion may have been cleared while waiting, so re-enable
 	    // autocomplete to match a zero delay.
 	    ins_compl_enable_autocomplete();
@@ -1591,7 +1599,14 @@ normalchar:
 	    // Trigger autocompletion
 	    if (ins_compl_has_autocomplete() && !char_avail()
 		    && vim_isprintc(c))
+	    {
+		// reindent before the popup menu is positioned
+		if (can_cindent && cindent_on() && ctrl_x_mode_normal()
+			&& in_cinkeys(c, ' ', line_is_white)
+			&& stop_arrow() == OK)
+		    do_c_expr_indent();
 		TRIGGER_AUTOCOMPLETE();
+	    }
 
 	    break;
 	}   // end of switch (c)
@@ -1615,7 +1630,8 @@ normalchar:
 	if (arrow_used)
 	    inserted_space = FALSE;
 
-	if (can_cindent && cindent_on() && ctrl_x_mode_normal())
+	if (!skip_cindent && can_cindent && cindent_on()
+						&& ctrl_x_mode_normal())
 	{
 force_cindent:
 	    /*
