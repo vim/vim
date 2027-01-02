@@ -711,6 +711,7 @@ deleteFold(
 	found_ga = NULL;
 	lnum_off = 0;
 	use_level = FALSE;
+	level = 0;
 	for (;;)
 	{
 	    if (!foldFind(gap, lnum - lnum_off, &fp))
