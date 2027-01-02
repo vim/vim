@@ -940,6 +940,9 @@ list_assign_range(
     long	idx;
     type_T	*member_type = NULL;
 
+    // A List from range() is walked below.
+    CHECK_LIST_MATERIALIZE(src);
+
     // Check whether any of the list items is locked before making any changes.
     idx = idx1;
     dest_li = first_li;
