@@ -1,4 +1,4 @@
-*arabic.txt*	For Vim version 9.2.  Last change: 2026 Feb 14
+*arabic.txt*	For Vim version 9.2.  Last change: 2026 Dec 22
 
 
 		  VIM REFERENCE MANUAL	  by Nadim Shaikli
@@ -60,8 +60,8 @@ o  Changing keyboard mapping and reverse insert modes using a single
 o  Toggling complete Arabic support via a single command.
 
 o  While in Arabic mode, numbers are entered from left to right.  Upon
-   entering a none number character, that character will be inserted
-   just into the left of the last number.
+   entering a non-number character, that character will be inserted
+   just to the left of the last number.
 
 o  Arabic keymapping on the command line in reverse insert mode.
 
@@ -127,7 +127,7 @@ o  Setting the appropriate character Encoding
    window is highly discouraged).  In short, include ':set
    encoding=utf-8' to your .vimrc file.
 
-   Attempts to use Arabic without UTF-8 will result the following
+   Attempts to use Arabic without UTF-8 will result in the following
    warning message,
 
 								*W17*  >
@@ -199,7 +199,7 @@ o  Enable Arabic settings [short-cut]
       your .vimrc file.  In other words, you can include ':set keymap=arabic'
       to your .vimrc file.
 
-      To turn toggle (or switch) your keymapping between Arabic and the
+      To toggle (or switch) your keymapping between Arabic and the
       default mapping (English), it is advised that users use the 'CTRL-^'
       key press while in insert (or add/replace) mode.	The command-line
       will display your current mapping by displaying an "Arabic" string
@@ -217,7 +217,7 @@ o  Enable Arabic settings [short-cut]
 >
 		:set delcombine
 <
-      in our Vim window.  You can also append the 'delcombine' set command
+      in your Vim window.  You can also append the 'delcombine' set command
       to your .vimrc file.  In other words, you can include ':set delcombine'
       to your .vimrc file.
 
@@ -259,7 +259,7 @@ o  Enable Arabic settings [short-cut]
 >
 		:set arabicshape
 <
-      in our Vim window.  You can also append the 'arabicshape' set
+      in your Vim window.  You can also append the 'arabicshape' set
       command to your .vimrc file.  In other words, you can include
       ':set arabicshape' to your .vimrc file.
 
@@ -287,7 +287,7 @@ o  Keyboard
   |!   |@   |#   |$   |%   |^   |&   |*   |(   |)   |_   |+   ||   |~  ّ |
   |1 ١ |2 ٢ |3 ٣ |4 ٤ |5 ٥ |6 ٦ |7 ٧ |8 ٨ |9 ٩ |0 ٠ |-   |=   |\   |` ذ |
   +---------------------------------------------------------------------+
-       |Q  َ |W  ً |E  ُ |R  ٌ |T لإ |Y إ |U ` |I ÷ |O x |P ؛ |{ < |} > |
+       |Q  َ |W  ً |E  ُ |R  ٌ |T لإ |Y إ |U ` |I ÷ |O × |P ؛ |{ < |} > |
        |q ض |w ص |e ث |r ق |t ف |y غ |u ع |i ه |o خ |p ح |[ ج |] د |
        +-----------------------------------------------------------+
 	 |A  ِ |S  ٍ |D [ |F ] |G لأ |H أ |J ـ |K ، |L / |:   |"   |
