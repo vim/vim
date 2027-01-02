@@ -3029,6 +3029,28 @@ func Test_python3_vim_func()
   %bw!
 endfunc
 
+" Test for vim.Function() and vim.bindeval() with a Vim9 generic function
+def Test_python3_generic_funcref()
+  var lines =<< trim END
+    vim9script
+    def LocGen<T>(x: T): T
+      return x
+    enddef
+    g:PyName = expand('<SID>') .. 'LocGen<number>'
+    g:PyF = funcref('LocGen<number>')
+  END
+  writefile(lines, 'XpyGeneric.vim', 'D')
+  source XpyGeneric.vim
+  py3 f = vim.Function(vim.vars['PyName'].decode())
+  py3 g = vim.bindeval('g:PyF')
+  assert_equal(3, py3eval('f(3)'))
+  assert_equal(4, py3eval('g(4)'))
+  g:AssertException(["py3 vim.Function(vim.vars['PyName'].decode().replace('number', 'Unknown'))"],
+        'Vim(py3):ValueError: function <SNR>')
+  py3 del f, g
+  unlet g:PyF g:PyName
+enddef
+
 " Test stdout/stderr
 func Test_python3_stdin_stderr()
   let caught_writeerr = 0
