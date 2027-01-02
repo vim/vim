@@ -2906,6 +2906,19 @@ def Test_script_local_in_legacy()
   v9.CheckDefAndScriptSuccess(lines)
 enddef
 
+def Test_assignment_var_list_reserved_name()
+  # Under :silent! the reserved name gives E1034, not an internal error.
+  var lines =<< trim END
+    vim9script
+    v:errmsg = ''
+    silent! var [a, true] = [1, 2]
+    assert_equal('E1034: Cannot use reserved name true', v:errmsg)
+  END
+  v9.CheckScriptSuccess(lines)
+  v9.CheckScriptFailure(['vim9script', 'var [a, true] = [1, 2]'],
+      'E1034: Cannot use reserved name true', 2)
+enddef
+
 def Test_var_type_check()
   var lines =<< trim END
     vim9script
