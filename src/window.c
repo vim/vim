@@ -4527,6 +4527,7 @@ close_others(
     win_T	*nextwp;
     win_T	*old_curwin = curwin;
     int		r;
+    int		restarts = 0;
 
     if (one_window())
     {
@@ -4582,6 +4583,11 @@ close_others(
 		continue;
 	}
 	win_close(wp, !buf_hide(wp->w_buffer) && !bufIsChanged(wp->w_buffer));
+	// autocommands may have closed the next window, limit restarts in case
+	// they keep doing that
+	if (nextwp != NULL && !win_valid(nextwp) && win_valid(old_curwin)
+		&& restarts++ < 1000)
+	    nextwp = firstwin;
     }
 
     if (message && !ONE_WINDOW)
