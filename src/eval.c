@@ -6308,7 +6308,10 @@ check_can_index(typval_T *rettv, int evaluate, int verbose)
 	    break;
 	case VAR_NUMBER:
 	    if (in_vim9script())
+	    {
 		emsg(_(e_cannot_index_number));
+		return FAIL;
+	    }
 	    break;
     }
     return OK;

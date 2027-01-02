@@ -1500,6 +1500,19 @@ def Test_expr4_notequal()
   v9.CheckDefAndScriptSuccess(lines)
 enddef
 
+def Test_expr_index_number_not_assigned()
+  var lines =<< trim END
+    vim9script
+    var n = 8
+    try
+      g:indexed = n[0]
+    catch /E1062:/
+    endtry
+    assert_false(exists('g:indexed'))
+  END
+  v9.CheckScriptSuccess(lines)
+enddef
+
 " test > comparator
 def Test_expr4_greater()
   var lines =<< trim END
