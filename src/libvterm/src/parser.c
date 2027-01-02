@@ -284,11 +284,16 @@ size_t vterm_input_write(VTerm *vt, const char *bytes, size_t len)
     case OSC_COMMAND:
       /* Numerical value of command */
       if(c >= '0' && c <= '9') {
-        if(vt->parser.v.osc.command == -1)
-          vt->parser.v.osc.command = 0;
+        int command_max = CSI_ARG_MISSING - 1;
+        int *command = &vt->parser.v.osc.command;
+        int digit = c - '0';
+
+        if(*command == -1)
+          *command = 0;
+        if(*command > (command_max - digit) / 10)
+          *command = command_max;
         else
-          vt->parser.v.osc.command *= 10;
-        vt->parser.v.osc.command += c - '0';
+          *command = *command * 10 + digit;
         break;
       }
       if(c == ';') {
