@@ -255,6 +255,23 @@ def Test_script_namespace()
   v9.CheckScriptFailure(lines, 'E1268:')
 enddef
 
+" Removing a Vim9 script variable with remove(s:, name) used to free the
+" dictitem while a compiled :def function still referenced it by index,
+" causing a use-after-free crash.  It must be rejected like ":unlet".
+def Test_remove_script_var()
+  var lines =<< trim END
+      vim9script
+      var rx = 1
+      def F(): number
+        return rx
+      enddef
+      assert_equal(1, F())
+      remove(s:, 'rx')
+      echo F()
+  END
+  v9.CheckScriptFailure(lines, 'E1268:')
+enddef
+
 def Test_script_wrong_type()
   var lines =<< trim END
       vim9script
