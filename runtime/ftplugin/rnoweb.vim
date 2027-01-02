@@ -3,7 +3,7 @@
 " Maintainer:		This runtime file is looking for a new maintainer.
 " Former Maintainer:	Jakson Alves de Aquino <jalvesaq@gmail.com>
 " Former Repository:	https://github.com/jalvesaq/R-Vim-runtime
-" Last Change:		2024 Feb 28 by Vim Project
+" Last Change:		2026 Dec 31 by Vim Project
 
 " Only do this when not yet done for this buffer
 if exists("b:did_ftplugin")
@@ -13,13 +13,10 @@ endif
 let s:cpo_save = &cpo
 set cpo&vim
 
-runtime! ftplugin/tex.vim
+runtime! ftplugin/tex.vim ftplugin/tex_*.vim ftplugin/tex/*.vim
 
 " Don't load another plugin for this buffer
 let b:did_ftplugin = 1
-
-" Enables Vim-Latex-Suite, LaTeX-Box if installed
-runtime ftplugin/tex_*.vim
 
 setlocal iskeyword=@,48-57,_,.
 setlocal suffixesadd=.bib,.tex

@@ -2,7 +2,8 @@
 " Language:  groff(7)
 " Maintainer: Eisuke Kawashima ( e.kawaschima+vim AT gmail.com )
 " Last Change: 2025 Apr 24
-" 2025 Jun 18 by Vim Project: update commentstring option (#17516)
+"		2025 Jun 18 by Vim Project: update commentstring option (#17516)
+"		2026 Dec 31 by Vim Project (standard :runtime paths)
 
 if exists('b:did_ftplugin')
   finish
@@ -10,7 +11,7 @@ endif
 
 let b:nroff_is_groff = 1
 
-runtime! ftplugin/nroff.vim
+runtime! ftplugin/nroff.vim ftplugin/nroff_*.vim ftplugin/nroff/*.vim
 
 setlocal commentstring=\\#\ %s
 setlocal comments=:\\#,:.\\\",:\\\",:'\\\",:'''

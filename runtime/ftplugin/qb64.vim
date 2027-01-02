@@ -1,6 +1,7 @@
 " Vim filetype plugin file
 " Language:	QB64
 " Maintainer:	Doug Kearns <dougkearns@gmail.com>
+" Last Change:	2026 Dec 31
 
 if exists("b:did_ftplugin")
   finish
@@ -9,7 +10,7 @@ endif
 let s:cpo_save = &cpo
 set cpo&vim
 
-runtime! ftplugin/basic.vim
+runtime! ftplugin/basic.vim ftplugin/basic_*.vim ftplugin/basic/*.vim
 
 let s:not_end = '\%(end\s\+\)\@<!'
 
