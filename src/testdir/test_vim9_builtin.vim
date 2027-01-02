@@ -3491,6 +3491,16 @@ enddef
 def Test_popup_setbuf()
   v9.CheckSourceDefAndScriptFailure(['popup_setbuf([], "abc")'], ['E1013: Argument 1: type mismatch, expected number but got list<any>', 'E1210: Number required for argument 1'])
   v9.CheckSourceDefAndScriptFailure(['popup_setbuf(1, [])'], ['E1013: Argument 2: type mismatch, expected string but got list<any>', 'E1220: String or Number required for argument 2'])
+
+  # popup_setbuf() returns a Bool, not a Number
+  var lines =<< trim END
+    var id = popup_create('', {})
+    var b: bool = popup_setbuf(id, '')
+    assert_true(b)
+    popup_close(id)
+  END
+  v9.CheckSourceDefAndScriptSuccess(lines)
+  v9.CheckSourceDefAndScriptFailure(['var n: number = popup_setbuf(0, 0)'], 'E1012: Type mismatch; expected number but got bool', 1)
 enddef
 
 def Test_popup_show()

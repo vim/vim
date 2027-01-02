@@ -3106,7 +3106,7 @@ static const funcentry_T global_functions[] =
 			ret_number,	    PROP_FUNC(f_popup_notification)},
     {"popup_setbuf",	2, 2, FEARG_1,	    arg2_number_buffer,
 			"id, buf",
-			ret_number_bool,    PROP_FUNC(f_popup_setbuf)},
+			ret_bool,	    PROP_FUNC(f_popup_setbuf)},
     {"popup_setoptions", 2, 2, FEARG_1,	    arg2_number_dict_any,
 			"id, options",
 			ret_void,	    PROP_FUNC(f_popup_setoptions)},

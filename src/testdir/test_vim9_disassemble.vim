@@ -1604,6 +1604,50 @@ def Test_disassemble_return_in_if()
         instr)
 enddef
 
+def s:PopupSetbufCond(id: number, buf: number): string
+  if popup_setbuf(id, buf)
+    return 'set'
+  endif
+  if popup_setbuf(id, buf) && bufexists(buf)
+    return 'both'
+  endif
+  return 'no'
+enddef
+
+" popup_setbuf() returns a Bool, it needs no COND2BOOL in a condition.
+" bufexists() returns a Number that can be used as a Bool.
+def Test_disassemble_popup_setbuf_cond()
+  CheckFeature popupwin
+  var instr = execute('disassemble s:PopupSetbufCond')
+  assert_match(        '<SNR>\d*_PopupSetbufCond\_s*' ..
+        'if popup_setbuf(id, buf)\_s*' ..
+        '0 LOAD arg\[-2\]\_s*' ..
+        '1 LOAD arg\[-1\]\_s*' ..
+        '2 BCALL popup_setbuf(argc 2)\_s*' ..
+        '3 JUMP_IF_FALSE -> 6\_s*' ..
+        'return ''set''\_s*' ..
+        '4 PUSHS "set"\_s*' ..
+        '5 RETURN\_s*' ..
+        'endif\_s*' ..
+        'if popup_setbuf(id, buf) && bufexists(buf)\_s*' ..
+        '6 LOAD arg\[-2\]\_s*' ..
+        '7 LOAD arg\[-1\]\_s*' ..
+        '8 BCALL popup_setbuf(argc 2)\_s*' ..
+        '9 JUMP_IF_COND_FALSE -> 13\_s*' ..
+        '10 LOAD arg\[-1\]\_s*' ..
+        '11 BCALL bufexists(argc 1)\_s*' ..
+        '12 COND2BOOL\_s*' ..
+        '13 JUMP_IF_FALSE -> 16\_s*' ..
+        'return ''both''\_s*' ..
+        '14 PUSHS "both"\_s*' ..
+        '15 RETURN\_s*' ..
+        'endif\_s*' ..
+        'return ''no''\_s*' ..
+        '16 PUSHS "no"\_s*' ..
+        '17 RETURN',
+        instr)
+enddef
+
 def WithFunc()
   var Funky1: func
   var Funky2: func = function("len")
