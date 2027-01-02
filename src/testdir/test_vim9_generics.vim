@@ -444,6 +444,27 @@ def Test_generic_func_single_arg()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" exists() with type arguments of a generic function
+def Test_generic_exists_with_type_args()
+  var lines =<< trim END
+    vim9script
+    def Foo<T, U>(x: T): U
+      return x
+    enddef
+    def Bar(x: number): number
+      return x
+    enddef
+    assert_equal(1, exists('*Foo<number, string>'))
+    assert_equal(1, exists('*Foo<list<number>, dict<any>>'))
+    assert_equal(0, exists('*Foo<number>'))
+    assert_equal(0, exists('*Foo<number, Unknown>'))
+    assert_equal(0, exists('*Foo<number, string>xyz'))
+    assert_equal(0, exists('*Bar<number>'))
+    assert_equal(0, exists('*NoSuchFunc<number>'))
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " Test for using a generic type as the type of a function argument
 def Test_generic_func_arg_type()
   var lines =<< trim END
