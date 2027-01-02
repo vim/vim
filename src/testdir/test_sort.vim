@@ -1410,12 +1410,15 @@ func Test_sort_cmd()
     endif
   endfor
 
-  " Needs at least two lines for this test
-  call setline(1, ['line1', 'line2'])
-  call assert_fails('sort no', 'E474:')
-  call assert_fails('sort c', 'E475:')
-  call assert_fails('sort #pat%', 'E654:')
-  call assert_fails('sort /\%(/', 'E53:')
+  " Invalid arguments should fail on both multi-line and single-line ranges
+  for lines in [['line1', 'line2'], ['only']]
+    enew!
+    call setline(1, lines)
+    call assert_fails('sort no', 'E474:')
+    call assert_fails('sort c', 'E475:')
+    call assert_fails('sort #pat%', 'E654:')
+    call assert_fails('sort /\%(/', 'E53:')
+  endfor
 
   enew!
 endfunc
@@ -1527,6 +1530,25 @@ func Test_sort_followed_by_cmd()
   %sort | let var = "sortcmdtest"
   call assert_equal(var, "sortcmdtest")
   call assert_equal(['aa', 'bb', 'cc'], getline(1, '$'))
+  " Single-line buffer and single-line range (with and without bar in pattern)
+  enew!
+  call setline(1, ['only'])
+  setlocal nomodified
+  let var = ''
+  %sort | let var = 'one_line'
+  call assert_equal('one_line', var)
+  call assert_equal(['only'], getline(1, '$'))
+  call assert_false(&modified)
+  let var = ''
+  1,1sort /a|b/ | let var = 'one_line_pat'
+  call assert_equal('one_line_pat', var)
+  let var = ''
+  1,1sort /a\|b/ | let var = 'one_line_alt'
+  call assert_equal('one_line_alt', var)
+  call assert_false(&modified)
+  let var = 'unchanged'
+  call assert_fails('1,1sort no | let var = "after_err"', 'E474:')
+  call assert_equal('unchanged', var)
   " Test for :sort followed by a comment
   call setline(1, ['3b', '1c', '2a'])
   %sort /\d\+/ " sort alphabetically
@@ -1547,6 +1569,8 @@ endfunc
 " Test for :sort with no last search pattern
 func Test_sort_with_no_last_search_pat()
   let lines =<< trim [SCRIPT]
+    call setline(1, ['1c'])
+    call assert_fails('sort //', 'E35:')
     call setline(1, ['3b', '1c', '2a'])
     call assert_fails('sort //', 'E35:')
     call writefile(v:errors, 'Xresult')
@@ -1641,6 +1665,39 @@ func Test_uniq_disallow_mutate_during_compare()
   call uniq(g:uniqlist, 'RemoveWhileUniq')
   call assert_equal([1, 2, 3], g:uniqlist)
   unlet g:uniqlist
+endfunc
+
+" Test that :sort with an invalid argument does not add an undo state
+func Test_sort_invalid_arg_no_undo_state()
+  new
+  call setline(1, ['bb', 'aa', 'aa'])
+  " Start a new undo state for the next change
+  let &undolevels = &undolevels
+  let seq = undotree().seq_last
+  call assert_fails('%sort no', 'E474:')
+  call assert_fails('%sort c', 'E475:')
+  call assert_fails('%sort /\%(/', 'E53:')
+  call assert_equal(seq, undotree().seq_last)
+  call assert_equal(['bb', 'aa', 'aa'], getline(1, '$'))
+
+  " A valid :sort does add one
+  %sort
+  call assert_equal(seq + 1, undotree().seq_last)
+  undo
+  call assert_equal(['bb', 'aa', 'aa'], getline(1, '$'))
+  bw!
+endfunc
+
+" Test that :sort does nothing when the text cannot be saved for undo
+func Test_sort_undo_save_fails()
+  new
+  call setline(1, ['bb', 'aa', 'aa'])
+  setlocal nomodified readonly
+  " The buffer gets shorter just before the text is saved
+  autocmd FileChangedRO <buffer> ++once setlocal noreadonly | 2,3delete
+  call assert_fails('%sort', 'E881:')
+  call assert_equal(['bb'], getline(1, '$'))
+  bw!
 endfunc
 
 " vim: shiftwidth=2 sts=2 expandtab
