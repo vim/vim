@@ -1277,6 +1277,21 @@ def Test_nested_global_function()
       enddef
   END
   v9.CheckScriptFailure(lines, "E1073:", 5)
+
+  # a script variable can be used when the function is called at script level
+  lines =<< trim END
+    vim9script
+    var sv = 'script'
+    def Outer()
+      def g:Inner(): string
+        return sv
+      enddef
+    enddef
+    Outer()
+    assert_equal('script', g:Inner())
+  END
+  v9.CheckScriptSuccess(lines)
+  delfunc g:Inner
 enddef
 
 def DefListAll()
