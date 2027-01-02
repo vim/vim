@@ -2016,8 +2016,9 @@ isn_get_calltype(
     {
 	// Script-local funcs in a lambda may be redefined by re-sourcing;
 	// resolve by name at runtime.  Patched to ISN_DCALL on next call once
-	// recompiled.
-	if (ufunc->uf_name[0] == K_SPECIAL)
+	// recompiled.  Not for a generic function instance, the type names in
+	// its name cannot always be used to find it again.
+	if (ufunc->uf_name[0] == K_SPECIAL && !IS_GENERIC_FUNC(ufunc))
 	    return ISN_UCALL;
     }
 

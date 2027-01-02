@@ -3921,6 +3921,32 @@ def Test_generic_type_cast_in_lambda()
   v9.CheckSourceSuccess(lines)
 enddef
 
+" An imported class as a type argument of a generic function called in a
+" lambda
+def Test_generic_imported_class_type_arg_in_lambda()
+  var lines =<< trim END
+    vim9script
+    export class C
+    endclass
+  END
+  writefile(lines, 'XlambdaCls.vim', 'D')
+  lines =<< trim END
+    vim9script
+    import './XlambdaCls.vim' as a
+    def Foo<T>(x: T): T
+      return x
+    enddef
+    var L = () => typename(Foo<a.C>(a.C.new()))
+    assert_equal('object<C>', L())
+    def Fn(): string
+      var L2 = () => typename(Foo<a.C>(a.C.new()))
+      return L2()
+    enddef
+    assert_equal('object<C>', Fn())
+  END
+  v9.CheckSourceSuccess(lines)
+enddef
+
 " Test for the type arguments of a generic method inherited from the parent
 " class
 def Test_generic_inherited_method_type_args()
