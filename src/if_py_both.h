@@ -2973,6 +2973,8 @@ ListAssSlice(ListObject *self, Py_ssize_t first,
 	{
 	    Py_DECREF(iterator);
 	    Py_DECREF(item);
+	    // Put back the items that were already replaced.
+	    list_restore(numadded, numreplaced, slicelen, l, lis, lastaddedli);
 	    PyMem_Free(lis);
 	    return -1;
 	}
