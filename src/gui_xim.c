@@ -615,14 +615,8 @@ im_preedit_window_open(void)
 	    gtk_im_context_set_cursor_location(xic, &area);
 	}
 
-	// Pop down before re-anchoring: on compositors that lack
-	// xdg_popup.reposition (e.g. Weston), calling set_pointing_to() on
-	// a mapped popover triggers GDK's remap fallback and a warning.
-	// Doing the popdown ourselves makes the next popup land at the new
-	// anchor cleanly without that warning.
-	if (gtk_widget_get_mapped(preedit_window))
-	    gtk_popover_popdown(GTK_POPOVER(preedit_window));
-
+	// Keep a mapped popover mapped: popping it down here makes the preedit
+	// text flicker on every change.
 	im_preedit_window_set_position();
 
 	gtk_widget_queue_resize(preedit_window);
