@@ -1428,7 +1428,7 @@ call_prepare(int argcount, typval_T *argvars, ectx_T *ectx)
     static int
 call_bfunc(int func_idx, int argcount, ectx_T *ectx)
 {
-    typval_T	argvars[MAX_FUNC_ARGS];
+    typval_T	argvars[MAX_FUNC_ARGS + 1];
     int		idx;
     int		did_emsg_before = did_emsg;
     ectx_T	*prev_ectx = current_ectx;
@@ -1482,7 +1482,7 @@ call_ufunc(
 	isn_T	    *iptr,
 	dict_T	    *selfdict)
 {
-    typval_T	argvars[MAX_FUNC_ARGS];
+    typval_T	argvars[MAX_FUNC_ARGS + 1];
     funcexe_T   funcexe;
     funcerror_T	error;
     int		idx;
@@ -1519,6 +1519,13 @@ call_ufunc(
 	return call_dfunc(ufunc->uf_dfunc_idx, pt, argcount, ectx);
     }
 
+    // Bound arguments of a partial can make the count go over the limit.
+    if (argcount > MAX_FUNC_ARGS)
+    {
+	emsg_funcname(e_too_many_arguments_for_function_str_2,
+						   printable_func_name(ufunc));
+	return FAIL;
+    }
     if (call_prepare(argcount, argvars, ectx) == FAIL)
 	return FAIL;
     CLEAR_FIELD(funcexe);

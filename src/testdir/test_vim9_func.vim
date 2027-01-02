@@ -4417,6 +4417,30 @@ def Test_script_local_other_script()
   delfunc g:LegacyJob
 enddef
 
+" A :def function calling a legacy function with 20 arguments, and a partial
+" with bound arguments that make it more than 20.  This used to write past
+" the end of an array, only detected with ASan or valgrind.
+func Test_def_call_legacy_many_args()
+  let lines =<< trim END
+    vim9script
+    func g:Leg20(...)
+      return a:0
+    endfunc
+    def Caller(): number
+      return g:Leg20(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+    enddef
+    assert_equal(20, Caller())
+
+    var Pa = function(g:Leg20, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+    def CallPartial(): number
+      return Pa(1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+    enddef
+    assert_fails('CallPartial()', 'E740: Too many arguments for function Leg20')
+  END
+  call v9.CheckScriptSuccess(lines)
+  delfunc g:Leg20
+endfunc
+
 def Test_check_func_arg_types()
   var lines =<< trim END
       vim9script
