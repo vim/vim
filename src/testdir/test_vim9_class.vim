@@ -5420,6 +5420,46 @@ def Test_protected_class_method()
     endclass
   END
   v9.CheckSourceFailure(lines, 'E1366: Cannot access protected method: _Internal', 10)
+
+  # A funcref to a protected class method cannot be used in a child class,
+  # like calling the method.
+  lines =<< trim END
+    vim9script
+    class A
+      static def _Foo(): number
+        return 1234
+      enddef
+    endclass
+    class B extends A
+      def Bar(): func
+        return A._Foo
+      enddef
+    endclass
+    var b = B.new()
+    b.Bar()
+  END
+  v9.CheckSourceFailure(lines, 'E1366: Cannot access protected method: _Foo', 1)
+
+  # A funcref to a protected class method can be used in the class where it
+  # is defined, also in a lambda.
+  lines =<< trim END
+    vim9script
+    class A
+      static def _Foo(): number
+        return 1234
+      enddef
+      def Bar(): func
+        return A._Foo
+      enddef
+      def BarLambda(): number
+        var Fn = () => A._Foo
+        return Fn()()
+      enddef
+    endclass
+    assert_equal(1234, A.new().Bar()())
+    assert_equal(1234, A.new().BarLambda())
+  END
+  v9.CheckSourceSuccess(lines)
 enddef
 
 " Test for using the return value of a class/object method as a function

@@ -617,8 +617,9 @@ compile_class_object_index(cctx_T *cctx, char_u **arg, type_T *type)
 	if (m_idx >= 0)
 	{
 	    ufunc_T *fp = cl->class_class_functions[m_idx];
-	    // Private class methods are not accessible outside the class
-	    if (*name == '_' && !inside_class(cctx, cl))
+	    // A private class method can be used only in the class where it is
+	    // defined, like when calling it.
+	    if (*name == '_' && cctx->ctx_ufunc->uf_defclass != cl)
 	    {
 		semsg(_(e_cannot_access_protected_method_str), fp->uf_name);
 		goto done;
